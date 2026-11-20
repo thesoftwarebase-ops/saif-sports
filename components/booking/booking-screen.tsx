@@ -9,7 +9,7 @@
  */
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 
@@ -106,6 +106,8 @@ export function BookingScreen({
   const [picked, setPicked] = useState<string[]>([])
   const [part, setPart] = useState<'twilight' | 'morning' | 'noon' | 'evening' | null>(null)
   const [info, setInfo] = useState<{ courtName: string; start: string; end: string; price: number; status: string; note: string | null } | null>(null)
+  const rails = useRef(new Map<string, HTMLDivElement | null>())
+  const ticking = useRef(false)
 
   const PARTS = [
     { id: 'twilight', from: 0, to: 6 },
@@ -178,6 +180,48 @@ export function BookingScreen({
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
 
+  const onRailScroll = (e: { currentTarget: HTMLDivElement }) => {
+    if (ticking.current) return
+    ticking.current = true
+    requestAnimationFrame(() => {
+      ticking.current = false
+      try {
+        const el = e.currentTarget
+        const center = el.scrollLeft + el.clientWidth / 2
+        const kids = el.querySelectorAll('[data-bstart]')
+        for (const k of Array.from(kids)) {
+          const h = k as HTMLElement
+          if (center >= h.offsetLeft && center < h.offsetLeft + h.offsetWidth) {
+            const p = partOf(toMin(h.dataset.bstart ?? '12:00'))
+            setPart((prev) => (prev === p ? prev : (p as typeof part)))
+            break
+          }
+        }
+      } catch {
+        // Spy is decoration; rails scroll by hand regardless.
+      }
+    })
+  }
+
+  const jumpToPart = (id: 'twilight' | 'morning' | 'noon' | 'evening') => {
+    setPart(id)
+    try {
+      for (const el of rails.current.values()) {
+        if (!el) continue
+        const kids = el.querySelectorAll('[data-bstart]')
+        for (const k of Array.from(kids)) {
+          const h = k as HTMLElement
+          if (partOf(toMin(h.dataset.bstart ?? '12:00')) === id) {
+            el.scrollTo({ left: Math.max(0, h.offsetLeft - 16), behavior: 'smooth' })
+            break
+          }
+        }
+      }
+    } catch {
+      // Chips still mark the part; rails scroll by hand regardless.
+    }
+  }
+
   const togglePick = (courtId: string, start: string) => {
     const key = `${courtId}|${start}`
     setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]))
@@ -203,6 +247,7 @@ export function BookingScreen({
       return (
         <button
           key={s.start}
+          data-bstart={s.start}
           suppressHydrationWarning
           type="button"
           onClick={() => togglePick(courtId, s.start)}
@@ -230,6 +275,7 @@ export function BookingScreen({
       return (
         <div
           key={s.start}
+          data-bstart={s.start}
           aria-disabled="true"
           className="flex min-h-[62px] min-w-[76px] flex-1 flex-col items-center justify-center gap-0.5 text-white/30"
           style={{ backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 5px, rgba(255,255,255,0.07) 5px, rgba(255,255,255,0.07) 7px)' }}
@@ -242,6 +288,7 @@ export function BookingScreen({
     return (
       <button
         key={s.start}
+        data-bstart={s.start}
         suppressHydrationWarning
         type="button"
         onClick={() =>
@@ -344,7 +391,7 @@ export function BookingScreen({
               type="button"
               role="tab"
               aria-selected={on}
-              onClick={() => setPart(id)}
+              onClick={() => jumpToPart(id)}
               className={`flex min-h-[44px] shrink-0 items-center rounded-full px-5 text-[14px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.98] ${
                 on ? 'bg-white/[0.1] text-white ring-1 ring-white/25' : 'text-white/45 hover:text-white'
               }`}
@@ -358,12 +405,9 @@ export function BookingScreen({
       {!failed &&
         courts !== null &&
         courts
-          .map((court) => ({
-            court,
-            blocks: court.slots.filter((s) => partOf(toMin(s.start)) === activePart),
-          }))
-          .filter(({ blocks }) => blocks.length > 0)
-          .map(({ court, blocks }) => {
+          .filter((court) => court.slots.length > 0)
+          .map((court) => {
+            const blocks = court.slots
             const first = blocks[0]!
             const lastEnd = blocks[blocks.length - 1]!.end
             const showNow = isToday(date) && todayMin >= toMin(first.start) && todayMin < toMin(lastEnd)
@@ -374,7 +418,13 @@ export function BookingScreen({
                   <h3 className="text-xl font-black tracking-tight text-white">{court.name}</h3>
                   <p className="text-xs font-bold text-white/45">{court.slotLengthMinutes} min</p>
                 </div>
-                <div className="no-scrollbar mt-2 overflow-x-auto pb-1">
+                <div
+                  ref={(el) => {
+                    rails.current.set(court.id, el)
+                  }}
+                  onScroll={onRailScroll}
+                  className="no-scrollbar mt-2 overflow-x-auto pb-1"
+                >
                   <div className="w-max min-w-full">
                     <div className="flex items-end justify-between gap-2 px-1">
                       <div className="flex min-w-0 flex-1">
