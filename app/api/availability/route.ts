@@ -58,7 +58,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { getSports, getCourts, getSettings, getSlotPrice, getClosures } = await import('@/data/site')
+    const { getSports, getCourts, getSettings, getClosures } = await import('@/data/site')
     const { buildSlots } = await import('@/lib/slots.js')
     const { resolveSlotLengthMinutes, priceForSlot, resolvePeakPrice, isPeakSlot } = await import('@/lib/pricing.js')
     const { closureForBlock } = await import('@/lib/closures.js')
@@ -81,6 +81,7 @@ export async function GET(request: Request) {
     const courtIds = courts.map((c: { id: string }) => c.id)
     let holds: Array<{ courtId: string; slotStart: string }> = []
     let taken: Array<{ courtId: string; slotStart: string }> = []
+    const priceByBlock = new Map<string, { pricePaise: number }>()
     if (process.env.DATA_PROVIDER === 'atlas') {
       const { getDb } = await import('@/lib/db')
       const db = await getDb()
@@ -93,6 +94,16 @@ export async function GET(request: Request) {
         .collection('bookings')
         .find({ courtId: { $in: courtIds }, date, status: { $in: ['pending', 'paid'] } })
         .toArray()) as typeof taken
+      const prices = (await db
+        .collection('slotPrices')
+        .find({ courtId: { $in: courtIds }, date })
+        .toArray()) as Array<{ courtId: string; slotStart: string; pricePaise: number }>
+      for (const p of prices) priceByBlock.set(`${p.courtId}|${p.slotStart}`, p)
+    } else {
+      const { slotPrices } = await import('@/data/mock/catalog/slot-prices.js')
+      for (const p of slotPrices) {
+        if (p.date === date && courtIds.includes(p.courtId)) priceByBlock.set(`${p.courtId}|${p.slotStart}`, p)
+      }
     }
 
     const now = new Date()
@@ -121,7 +132,7 @@ export async function GET(request: Request) {
       const peak = resolvePeakPrice({ court, sport })
       const slots = []
       for (const b of blocks) {
-        const override = await getSlotPrice(court.id, date, b.start)
+        const override = priceByBlock.get(`${court.id}|${b.start}`) ?? null
         const pricePaise = priceForSlot({ slotPrice: override, slotStart: b.start, court, sport })
         const shut = closureForBlock(dayShuts, { sportId: court.sportId, courtId: court.id, start: b.start })
         const past = date === today && toMin(b.end) <= nowMin
