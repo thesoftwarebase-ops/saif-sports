@@ -188,25 +188,13 @@ export function BookingScreen({
   )
   const total = pickedSlots.reduce((n, s) => n + s.pricePaise, 0)
 
-  // 3-hour rows from the court's own blocks.
-  const rowsOf = (slots: AvailSlot[]): Array<{ label: string; slots: AvailSlot[] }> => {
-    const rows: AvailSlot[][] = []
-    if (slots.length === 0) return []
-    let rowStart = Math.floor(toMin(slots[0]!.start) / 180) * 180
-    let row: AvailSlot[] = []
-    for (const s of slots) {
-      if (toMin(s.start) >= rowStart + 180) {
-        rows.push(row)
-        row = []
-        rowStart = Math.floor(toMin(s.start) / 180) * 180
-      }
-      row.push(s)
-    }
-    if (row.length > 0) rows.push(row)
-    return rows.map((r) => ({ label: `${to12h(r[0]!.start)} – ${to12h(r[r.length - 1]!.end)}`, slots: r }))
-  }
-
   const todayMin = new Date().getHours() * 60 + new Date().getMinutes()
+
+  const pctAcross = (firstStart: string, lastEnd: string) => {
+    const span = toMin(lastEnd) - toMin(firstStart)
+    if (span <= 0) return 0
+    return Math.min(100, Math.max(0, ((todayMin - toMin(firstStart)) / span) * 100))
+  }
 
   const timeSeg = (courtId: string, courtName: string, s: AvailSlot) => {
     const key = `${courtId}|${s.start}`
@@ -221,15 +209,19 @@ export function BookingScreen({
           aria-pressed={on}
           aria-label={`${s.start} ${inr(s.pricePaise)}${s.peak ? ` ${copy.peakLabel}` : ''}`}
           className={`flex min-h-[62px] min-w-[76px] flex-1 flex-col items-center justify-center gap-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red active:scale-[0.97] ${
-            on ? 'bg-blue-600 text-white' : s.peak ? 'text-white hover:bg-amber-400/15' : 'text-white hover:bg-blue-600/15'
-          } ${s.peak && !on ? 'shadow-[inset_0_3px_0_rgba(251,191,36,0.9)]' : ''}`}
+            on
+              ? 'bg-blue-600 text-white'
+              : s.peak
+                ? 'bg-amber-400/[0.16] text-white shadow-[inset_0_0_0_1px_rgba(251,191,36,0.55),inset_0_-4px_0_rgba(251,191,36,0.75)] hover:bg-amber-400/[0.25]'
+                : 'text-white hover:bg-blue-600/15'
+          }`}
         >
           <span className="text-[13px] font-black">{s.start}</span>
           <span className={`text-[11px] font-bold ${on ? 'text-white/85' : s.peak ? 'text-amber-200' : 'text-white/55'}`}>
             {inr(s.pricePaise)}
           </span>
           {s.peak && (
-            <span className="text-[9px] font-black uppercase tracking-widest text-amber-300">{copy.peakLabel}</span>
+            <span className={`rounded-full px-1.5 text-[9px] font-black uppercase tracking-widest ${on ? 'bg-white/20 text-white' : 'bg-amber-400/20 text-amber-200'}`}>{copy.peakLabel}</span>
           )}
         </button>
       )
@@ -365,73 +357,59 @@ export function BookingScreen({
 
       {!failed &&
         courts !== null &&
-        courts.map((court) => (
-          <section key={court.id} aria-label={court.name} className="mt-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
-              <h3 className="text-xl font-black tracking-tight text-white">{court.name}</h3>
-              <p className="text-xs font-bold text-white/45">{court.slotLengthMinutes} min</p>
-            </div>
-            <div className="mt-2.5 space-y-5">
-              {rowsOf(court.slots)
-                .filter((row) => partOf(toMin(row.slots[0]!.start)) === activePart)
-                .map((row) => {
-                const showNow =
-                  isToday(date) &&
-                  row.slots.length > 0 &&
-                  todayMin >= toMin(row.slots[0]!.start) &&
-                  todayMin < toMin(row.slots[row.slots.length - 1]!.end)
-                const pct = showNow
-                  ? Math.min(
-                      100,
-                      Math.max(
-                        0,
-                        ((todayMin - toMin(row.slots[0]!.start)) /
-                          (toMin(row.slots[row.slots.length - 1]!.end) - toMin(row.slots[0]!.start))) *
-                          100,
-                      ),
-                    )
-                  : 0
-                return (
-                  <div key={row.label}>
-                    <div className="no-scrollbar overflow-x-auto pb-1">
-                      <div className="w-max min-w-full">
-                        <div className="flex items-end justify-between gap-2 px-1">
-                          <div className="flex min-w-0 flex-1">
-                            {row.slots.map((s) => (
-                              <p key={s.start} className="min-w-[76px] flex-1 text-[12px] font-bold text-white/60">
-                                {to12h(s.start).replace(' ', '')}
-                              </p>
-                            ))}
-                            <p className="min-w-[44px] shrink-0 text-right text-[12px] font-bold text-white/60">
-                              {to12h(row.slots[row.slots.length - 1]!.end).replace(' ', '')}
-                            </p>
-                          </div>
-                          {showNow && (
-                            <p className="ml-2 shrink-0 rounded-full bg-red px-2.5 py-0.5 text-[11px] font-black text-white">
-                              {nowLabel()}
-                            </p>
-                          )}
-                        </div>
-                        <div className="relative mt-1">
-                          {showNow && (
-                            <span
-                              aria-hidden
-                              className="pointer-events-none absolute -top-1 bottom-0 z-10 w-[2px] rounded-full bg-red shadow-[0_0_10px_rgba(220,38,38,0.9)]"
-                              style={{ left: `calc(${pct}% - 1px)` }}
-                            />
-                          )}
-                          <div className="flex divide-x divide-blue-400/60 overflow-hidden rounded-full ring-1 ring-blue-400/60">
-                            {row.slots.map((s) => timeSeg(court.id, court.name, s))}
-                          </div>
-                        </div>
+        courts
+          .map((court) => ({
+            court,
+            blocks: court.slots.filter((s) => partOf(toMin(s.start)) === activePart),
+          }))
+          .filter(({ blocks }) => blocks.length > 0)
+          .map(({ court, blocks }) => {
+            const first = blocks[0]!
+            const lastEnd = blocks[blocks.length - 1]!.end
+            const showNow = isToday(date) && todayMin >= toMin(first.start) && todayMin < toMin(lastEnd)
+            const pct = showNow ? pctAcross(first.start, lastEnd) : 0
+            return (
+              <section key={court.id} aria-label={court.name} className="mt-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
+                  <h3 className="text-xl font-black tracking-tight text-white">{court.name}</h3>
+                  <p className="text-xs font-bold text-white/45">{court.slotLengthMinutes} min</p>
+                </div>
+                <div className="no-scrollbar mt-2 overflow-x-auto pb-1">
+                  <div className="w-max min-w-full">
+                    <div className="flex items-end justify-between gap-2 px-1">
+                      <div className="flex min-w-0 flex-1">
+                        {blocks.map((s) => (
+                          <p key={s.start} className="min-w-[76px] flex-1 text-[12px] font-bold text-white/60">
+                            {to12h(s.start).replace(' ', '')}
+                          </p>
+                        ))}
+                        <p className="min-w-[44px] shrink-0 text-right text-[12px] font-bold text-white/60">
+                          {to12h(blocks[blocks.length - 1]!.end).replace(' ', '')}
+                        </p>
+                      </div>
+                      {showNow && (
+                        <p className="ml-2 shrink-0 rounded-full bg-red px-2.5 py-0.5 text-[11px] font-black text-white">
+                          {nowLabel()}
+                        </p>
+                      )}
+                    </div>
+                    <div className="relative mt-1">
+                      {showNow && (
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute -top-1 bottom-0 z-10 w-[2px] rounded-full bg-red shadow-[0_0_10px_rgba(220,38,38,0.9)]"
+                          style={{ left: `calc(${pct}% - 1px)` }}
+                        />
+                      )}
+                      <div className="flex divide-x divide-blue-400/60 overflow-hidden rounded-full ring-1 ring-blue-400/60">
+                        {blocks.map((s) => timeSeg(court.id, court.name, s))}
                       </div>
                     </div>
                   </div>
-                )
-              })}
-            </div>
-          </section>
-        ))}
+                </div>
+              </section>
+            )
+          })}
 
       {info !== null && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`${info.courtName} ${info.start}`}>
