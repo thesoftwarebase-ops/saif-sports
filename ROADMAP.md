@@ -674,6 +674,11 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   block with free/held/booked/past/closed + price + note. Proven
   live: 2 courts × 18 free with correct prices; 404/422/401 guards.
   Held/booked light up once holds/bookings exist.
+- **Booking screen shell (Phase 4):** `/dashboard/[slug]` with back
+  header + date strip (window days, `Mon 9 Nov` style, shut dates
+  hatched unpickable, today preselected); unknown sport bounces to
+  the cards. Proven live as a temp player: 7 pills, strip, back;
+  account wiped. Timelines next.
 - **Dashboard landing rebuilt (owner: godlike):** cinematic dark
   sport cards (cover or gradient, hours/courts/advance chips, From
   price hero, Book pill) + pending-payments strip (owed total or

@@ -881,6 +881,9 @@ export const uiSchema = z.object({
     pendingTitle: z.string().max(100),
     pendingEmptyLabel: z.string().max(200),
     pendingViewLabel: z.string().max(50),
+    pickDateLabel: z.string().max(100),
+    closedLabel: z.string().max(50),
+    backLabel: z.string().max(50),
   }),
   profile: z.object({
     avatarHeading: z.string().max(100),

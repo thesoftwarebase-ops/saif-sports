@@ -269,6 +269,9 @@ export const ui = {
     pendingTitle: 'Pending payments',
     pendingEmptyLabel: 'All clear — nothing owed.',
     pendingViewLabel: 'View all',
+    pickDateLabel: 'Pick a date',
+    closedLabel: 'Closed',
+    backLabel: 'Back',
   },
   profile: {
     avatarHeading: 'Choose your avatar',

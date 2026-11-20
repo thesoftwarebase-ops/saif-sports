@@ -1,0 +1,56 @@
+import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { getClosures, getSettings, getSports, getUi } from '@/data/site'
+import { BookingScreen } from '@/components/booking/booking-screen'
+
+export const dynamic = 'force-dynamic'
+
+function toLocal(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+// Player booking screen: header + date strip first; timelines land next.
+// Unknown sport goes back to the cards, strangers to login.
+export default async function DashboardSportPage({ params }: { params: Promise<{ slug: string }> }) {
+  const jar = await cookies()
+  const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
+  const session =
+    (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
+  if (!session) redirect('/login')
+  if (session.role !== 'player') redirect('/super-admin')
+
+  const { slug } = await params
+  const [sports, settings, closures, ui] = await Promise.all([getSports(), getSettings(), getClosures(), getUi()])
+  const sport = sports.find((s: { slug: string }) => s.slug === slug) ?? null
+  if (!sport) redirect('/dashboard')
+
+  const days = []
+  const start = new Date()
+  for (let i = 0; i < settings.bookingWindowDays; i += 1) {
+    const d = new Date(start.getTime() + i * 86400000)
+    const date = toLocal(d)
+    const shut =
+      closures.find(
+        (c: { date: string; sport: string | null; court: string | null; start: string | null }) =>
+          c.date === date &&
+          c.start === null &&
+          (c.sport === null || (c.sport === sport.slug && c.court === null)),
+      ) ?? null
+    days.push({ date, closed: shut !== null, note: shut ? (shut as { note: string }).note : null })
+  }
+
+  const d = ui.dashboard
+  return (
+    <section className="mx-auto max-w-5xl px-4 py-6">
+      <BookingScreen
+        sport={{ slug: sport.slug, name: sport.name }}
+        days={days}
+        copy={{
+          backLabel: d.backLabel,
+          pickDateLabel: d.pickDateLabel,
+          closedLabel: d.closedLabel,
+        }}
+      />
+    </section>
+  )
+}
