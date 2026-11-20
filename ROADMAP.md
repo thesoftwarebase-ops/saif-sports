@@ -669,6 +669,11 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   box state was shared between editor and panels (now split).
   Checked clean: scope resolver ranks, id preservation for Reopen,
   elapsed/venue guard order, mock parity, no TODOs. 33 green.
+- **Phase 4 availability read:** `GET /api/availability?sport=&date=`
+  (signed-in users, 120/min; window-bounded, past refused) — every
+  block with free/held/booked/past/closed + price + note. Proven
+  live: 2 courts × 18 free with correct prices; 404/422/401 guards.
+  Held/booked light up once holds/bookings exist.
 - **Still open in Phase 3:** cache allowlist on save (no calls exist;
   moot today — every page is `force-dynamic`, real work when static
   caching lands).
