@@ -782,6 +782,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - **Repo:** local git on main (secrets excluded, verified), every
   finished step committed; gitignore hardened (all env variants,
   windows, editors); CI workflow kept deliberately.
+- **Fixes worth remembering:** availability batched to 3 reads after
+  an N+1 hunt (36+ hits per call before); hidden scrollbars must use
+  the app's `.no-scrollbar` rail class — the global scrollbar styling
+  repaints utility-class attempts.
 - **State (2026-11-21):** Phase 3 closed except cache polish (moot
   while dynamic). Phase 4 done: availability, landing, shell, strip,
   timelines, picking + picked bar. Next: pay sheet, hold + create,
