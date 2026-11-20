@@ -187,12 +187,14 @@ export function BookingScreen({
       ticking.current = false
       try {
         const el = e.currentTarget
-        const center = el.scrollLeft + el.clientWidth / 2
+        const rail = el.getBoundingClientRect()
+        const center = rail.left + rail.width / 2
         const kids = el.querySelectorAll('[data-bstart]')
         for (const k of Array.from(kids)) {
-          const h = k as HTMLElement
-          if (center >= h.offsetLeft && center < h.offsetLeft + h.offsetWidth) {
-            const p = partOf(toMin(h.dataset.bstart ?? '12:00'))
+          const r = (k as HTMLElement).getBoundingClientRect()
+          if (center >= r.left && center < r.right) {
+            const bstart = (k as HTMLElement).dataset.bstart ?? '12:00'
+            const p = partOf(toMin(bstart))
             setPart((prev) => (prev === p ? prev : (p as typeof part)))
             break
           }
@@ -208,11 +210,13 @@ export function BookingScreen({
     try {
       for (const el of rails.current.values()) {
         if (!el) continue
+        const rail = el.getBoundingClientRect()
         const kids = el.querySelectorAll('[data-bstart]')
         for (const k of Array.from(kids)) {
           const h = k as HTMLElement
           if (partOf(toMin(h.dataset.bstart ?? '12:00')) === id) {
-            el.scrollTo({ left: Math.max(0, h.offsetLeft - 16), behavior: 'smooth' })
+            const r = h.getBoundingClientRect()
+            el.scrollTo({ left: el.scrollLeft + (r.left - rail.left) - 16, behavior: 'smooth' })
             break
           }
         }
