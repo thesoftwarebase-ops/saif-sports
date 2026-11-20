@@ -26,9 +26,11 @@ export interface BookingScreenCopy {
 function fmtDay(iso: string) {
   const [y, m, d] = iso.split('-').map(Number)
   const dt = new Date(y!, m! - 1, d!)
-  const wd = dt.toLocaleDateString('en-GB', { weekday: 'short' })
-  const md = dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-  return { wd, md }
+  return {
+    wd: dt.toLocaleDateString('en-GB', { weekday: 'short' }),
+    day: String(dt.getDate()),
+    mon: dt.toLocaleDateString('en-GB', { month: 'short' }),
+  }
 }
 
 export function BookingScreen({
@@ -68,11 +70,12 @@ export function BookingScreen({
               aria-selected="false"
               aria-disabled="true"
               title={d.note ?? copy.closedLabel}
-              className="flex min-h-[72px] min-w-[66px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-full bg-white/[0.02] px-3 ring-1 ring-white/10 opacity-45"
+              className="flex min-h-[86px] min-w-[72px] shrink-0 flex-col items-center justify-center rounded-2xl bg-white/[0.02] px-3 ring-1 ring-white/10 opacity-45"
               style={{ backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 7px, rgba(255,255,255,0.06) 7px, rgba(255,255,255,0.06) 9px)' }}
             >
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/40">{f.wd}</span>
-              <span className="text-[15px] font-bold text-white/40">{f.md}</span>
+              <span className="text-[11px] font-extrabold uppercase tracking-widest text-white/40">{f.wd}</span>
+              <span className="text-[26px] font-black leading-none text-white/40">{f.day}</span>
+              <span className="text-[11px] font-bold text-white/40">{f.mon}</span>
             </div>
           ) : (
             <button
@@ -82,14 +85,15 @@ export function BookingScreen({
               role="option"
               aria-selected={selected}
               onClick={() => setDate(d.date)}
-              className={`flex min-h-[72px] min-w-[66px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.97] ${
+              className={`flex min-h-[86px] min-w-[72px] shrink-0 flex-col items-center justify-center rounded-2xl px-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.97] ${
                 selected
                   ? 'bg-red text-white'
-                  : 'bg-white/[0.05] text-white ring-1 ring-white/10 hover:bg-white/[0.1]'
+                  : 'bg-white/[0.04] text-white ring-1 ring-white/10 hover:bg-white/[0.09] hover:ring-white/20'
               }`}
             >
-              <span className={`text-[11px] font-extrabold uppercase tracking-wider ${selected ? 'text-white/75' : 'text-white/50'}`}>{f.wd}</span>
-              <span className="text-[15px] font-black">{f.md}</span>
+              <span className={`text-[11px] font-extrabold uppercase tracking-widest ${selected ? 'text-white/80' : 'text-red-300/90'}`}>{f.wd}</span>
+              <span className="text-[26px] font-black leading-none">{f.day}</span>
+              <span className={`text-[11px] font-bold ${selected ? 'text-white/80' : 'text-white/55'}`}>{f.mon}</span>
             </button>
           )
         })}
