@@ -756,3 +756,33 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   and the grid showed blank while waiting. Now every `authedFetch`
   call caps at 25s into the normal failed + Retry path, and the grid
   shows Loading first. Refresh 8s + probe 10s caps stay.
+- **Questions save label:** edit button wrongly reused Save sport —
+  dedicated Save question key, seeded, page 200 live.
+- **Closures write + display + all three homes (owner: careful):**
+  write API with scope/target/past validation (proven 201/409/404/
+  422 matrix); grids flag shut blocks with notes (narrower wins,
+  tested); court page shuts blocks + full court; sport page shuts
+  the sport (proven 18/18 shut, other sport 0); sports list page
+  Shut days for venue days (proven add → all shut → reopen clean).
+  Past means started (owner catch): started blocks read past and
+  refuse writes on both dashboards.
+- **Settings screen + trim:** console Settings tab with hero numeral,
+  live date-range preview, icon cards; fallback cards removed after
+  audit proved them unreachable (screen is window + hold only).
+- **Dashboard landing:** cinematic name + image cards (several
+  owner-directed passes: chips version → minimal → ghost text
+  (rejected) → clean pro cards), pending strip shown only when owed.
+- **Booking screen:** shell + windowed date strip (rectangular day
+  cards, hidden scrollbar rail, shut dates hatched); reference-style
+  timelines rebuilt twice (chart prototyped then fully reverted;
+  rails → single continuous rail per court, no snapping, scroll-spy
+  day chips fixed to viewport rects after a small-screen failure);
+  list view removed with its dead copy; peak blocks glow amber with
+  tags; taken blocks open a reason sheet; empty-part courts hidden.
+- **Repo:** local git on main (secrets excluded, verified), every
+  finished step committed; gitignore hardened (all env variants,
+  windows, editors); CI workflow kept deliberately.
+- **State (2026-11-21):** Phase 3 closed except cache polish (moot
+  while dynamic). Phase 4 done: availability, landing, shell, strip,
+  timelines, picking + picked bar. Next: pay sheet, hold + create,
+  pending fill.
