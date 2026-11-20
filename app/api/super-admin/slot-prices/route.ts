@@ -112,8 +112,8 @@ async function blockContext(courtId: string, date: string, slotStart: string) {
   }
   if (date === today) {
     const nowMin = now.getHours() * 60 + now.getMinutes()
-    const [eh, em] = (block as { end: string }).end.split(':').map(Number)
-    if (eh! * 60 + em! <= nowMin) {
+    const [sh, sm] = slotStart.split(':').map(Number)
+    if (sh! * 60 + sm! < nowMin) {
       return { error: NextResponse.json({ ok: false, code: 'elapsed' }, { status: 422 }) }
     }
   }

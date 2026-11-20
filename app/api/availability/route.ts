@@ -135,7 +135,7 @@ export async function GET(request: Request) {
         const override = priceByBlock.get(`${court.id}|${b.start}`) ?? null
         const pricePaise = priceForSlot({ slotPrice: override, slotStart: b.start, court, sport })
         const shut = closureForBlock(dayShuts, { sportId: court.sportId, courtId: court.id, start: b.start })
-        const past = date === today && toMin(b.end) <= nowMin
+        const past = date === today && toMin(b.start) < nowMin
         const status = shut !== null ? 'closed' : past ? 'past' : taken.some((t) => t.courtId === court.id && t.slotStart === b.start) ? 'booked' : holds.some((h) => h.courtId === court.id && h.slotStart === b.start) ? 'held' : 'free'
         slots.push({
           start: b.start,

@@ -144,14 +144,14 @@ export function SlotsGrid({
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
 
-  // Elapsed blocks are history: past dates, or today's blocks already ended.
+  // Elapsed blocks are history: past dates, or today's blocks already started.
   const todayStr = todayLocal()
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes()
   const toMin = (t: string) => {
     const [h, m] = t.split(':').map(Number)
     return h! * 60 + m!
   }
-  const isElapsed = (s: SlotBlock) => date < todayStr || (date === todayStr && toMin(s.end) <= nowMin)
+  const isElapsed = (s: SlotBlock) => date < todayStr || (date === todayStr && toMin(s.start) < nowMin)
 
   useEffect(() => {
     let live = true
