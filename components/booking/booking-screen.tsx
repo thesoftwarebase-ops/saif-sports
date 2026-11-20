@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, LayoutGrid, List } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
+import { SlotChart } from '@/components/booking/slot-chart'
 
 export interface BookingDay {
   date: string
@@ -40,6 +41,7 @@ interface AvailSlot {
   end: string
   pricePaise: number
   peak: boolean
+  special: boolean
   status: 'free' | 'held' | 'booked' | 'past' | 'closed'
   note: string | null
 }
@@ -67,21 +69,10 @@ function toMin(t: string) {
 }
 
 function to12h(t: string) {
-  const [h, m] = t.split(':').map(Number)
+  const [h] = t.split(':').map(Number)
   const ap = h! >= 12 ? 'PM' : 'AM'
   const hh = h! % 12 === 0 ? 12 : h! % 12
   return `${hh} ${ap}`
-}
-
-function nowLabel() {
-  const n = new Date()
-  return to12h(`${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`)
-}
-
-function isToday(iso: string) {
-  const n = new Date()
-  const t = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
-  return iso === t
 }
 
 export function BookingScreen({
@@ -176,8 +167,6 @@ export function BookingScreen({
     if (row.length > 0) rows.push(row)
     return rows.map((r) => ({ label: `${to12h(r[0]!.start)} – ${to12h(r[r.length - 1]!.end)}`, slots: r }))
   }
-
-  const todayMin = new Date().getHours() * 60 + new Date().getMinutes()
 
   const cellFor = (courtId: string, s: AvailSlot, wide: boolean) => {
     const key = `${courtId}|${s.start}`
@@ -334,45 +323,37 @@ export function BookingScreen({
         courts !== null &&
         courts.map((court) => (
           <section key={court.id} aria-label={court.name} className="mt-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
+            <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2 px-0.5">
               <h3 className="text-xl font-black tracking-tight text-white">{court.name}</h3>
               <p className="text-xs font-bold text-white/45">{court.slotLengthMinutes} min</p>
             </div>
-            <div className="mt-2.5 space-y-4">
-              {rowsOf(court.slots).map((row) => {
-                const showNow =
-                  isToday(date) &&
-                  row.slots.length > 0 &&
-                  todayMin >= toMin(row.slots[0]!.start) &&
-                  todayMin < toMin(row.slots[row.slots.length - 1]!.end)
-                return (
+            {view === 'grid' ? (
+              <SlotChart
+                courtId={court.id}
+                slots={court.slots}
+                picked={picked}
+                onToggle={togglePick}
+                inr={inr}
+                closedLabel={copy.closedLabel}
+                heldLabel={copy.heldLabel}
+                bookedLabel={copy.bookedLabel}
+              />
+            ) : (
+              <div className="space-y-3">
+                {rowsOf(court.slots).map((row) => (
                   <div key={row.label}>
-                    <div className="mb-1.5 flex items-center justify-between px-0.5">
-                      <p className="text-xs font-extrabold uppercase tracking-widest text-white/45">{row.label}</p>
-                      {showNow && (
-                        <p className="rounded-full bg-red px-2.5 py-0.5 text-[11px] font-black text-white">
-                          {nowLabel()}
-                        </p>
-                      )}
-                    </div>
-                    {view === 'grid' ? (
-                      <div
-                        data-rail
-                        className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1"
-                      >
-                        {row.slots.map((s) => cellFor(court.id, s, false))}
-                      </div>
-                    ) : (
-                      <ul className="space-y-1.5">
-                        {row.slots.map((s) => (
-                          <li key={s.start}>{cellFor(court.id, s, true)}</li>
-                        ))}
-                      </ul>
-                    )}
+                    <p className="mb-1.5 px-0.5 text-xs font-extrabold uppercase tracking-widest text-white/45">
+                      {row.label}
+                    </p>
+                    <ul className="space-y-1.5">
+                      {row.slots.map((s) => (
+                        <li key={s.start}>{cellFor(court.id, s, true)}</li>
+                      ))}
+                    </ul>
                   </div>
-                )
-              })}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
         ))}
 
