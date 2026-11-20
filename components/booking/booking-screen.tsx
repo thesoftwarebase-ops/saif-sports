@@ -53,6 +53,7 @@ export interface BookingScreenCopy {
   payPaidLabel: string
   payPaymentFailedLabel: string
   payTakenLabel: string
+  payBalanceLabel: string
   loadFailedLabel: string
   retryLabel: string
   loadingLabel: string
@@ -664,8 +665,8 @@ export function BookingScreen({
 
       {payOpen && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={copy.payTitle}>
-          <span aria-hidden className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={closePay} />
-          <div className="safe-bottom relative flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-[#0a1735] ring-1 ring-white/15 sm:rounded-[28px]">
+          <span aria-hidden className="veil-fade absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={closePay} />
+          <div className="sheet-rise safe-bottom relative flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-[#0a1735] ring-1 ring-white/15 sm:rounded-[28px]">
             <span aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/20" />
             <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-1 pt-2">
               <div className="min-w-0">
@@ -764,15 +765,25 @@ export function BookingScreen({
                 {payMode === 'advance' ? copy.payAdvanceLabel : copy.payFullLabel}
               </p>
               <p className="mt-1 text-4xl font-black tracking-tight text-white tabular-nums">{inr(dueNow)}</p>
-              <p className="mt-1 text-[12px] font-bold text-white/50 tabular-nums">
-                {copy.payTotalLabel} {inr(total)}
+              <p className="mt-2 flex items-center justify-center gap-2.5 text-[12px] font-bold text-white/50 tabular-nums">
+                <span>
+                  {copy.payTotalLabel} {inr(total)}
+                </span>
+                {payMode === 'advance' && total - dueNow > 0 && (
+                  <>
+                    <span aria-hidden className="h-3 w-px bg-white/15" />
+                    <span>
+                      {copy.payBalanceLabel} {inr(total - dueNow)}
+                    </span>
+                  </>
+                )}
               </p>
             </div>
 
             {orderId !== null && (
               <>
                 <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[13px] font-bold text-white/70 ring-1 ring-white/10">
-                  {copy.payOrderLabel}: {orderId}
+                  {copy.payOrderLabel}: <span className="font-mono">{orderId}</span>
                 </p>
                 <p className="mt-2 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payDoneLabel}</p>
               </>

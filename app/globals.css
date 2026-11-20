@@ -220,6 +220,42 @@ h3 {
   animation: toast-life 4.5s linear forwards;
 }
 
+/* Pay-sheet entrance: veil fades, panel rises. Transform/opacity only. */
+@keyframes veil-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-rise {
+  from {
+    opacity: 0;
+    transform: translateY(56px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.veil-fade {
+  animation: veil-fade 250ms ease-out;
+}
+
+.sheet-rise {
+  animation: sheet-rise 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .veil-fade,
+  .sheet-rise {
+    animation: none;
+  }
+}
+
 /* Hero carousel: progress bar + accent-word swap. */
 @keyframes hero-progress {
   from {
