@@ -10,7 +10,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Check, X } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { quoteForSlots } from '@/lib/pricing'
 
@@ -96,6 +96,20 @@ function to12h(t: string) {
   const ap = h! >= 12 ? 'PM' : 'AM'
   const hh = h! % 12 === 0 ? 12 : h! % 12
   return `${hh} ${ap}`
+}
+
+function fmtT(t: string) {
+  const [h, m] = t.split(':').map(Number)
+  const ap = h! >= 12 ? 'PM' : 'AM'
+  const hh = h! % 12 === 0 ? 12 : h! % 12
+  return { text: `${hh}:${String(m).padStart(2, '0')}`, ap }
+}
+
+function fmtRange(start: string, end: string) {
+  const a = fmtT(start)
+  const b = fmtT(end)
+  if (a.ap === b.ap) return `${a.text} – ${b.text} ${b.ap}`
+  return `${a.text} ${a.ap} – ${b.text} ${b.ap}`
 }
 
 function nowLabel() {
@@ -272,6 +286,14 @@ export function BookingScreen({
   const total = quote.totalPaise
   const advance = quote.advancePaise
   const dueNow = payMode === 'advance' ? advance : total
+  const dayFmt = date ? fmtDay(date) : null
+  const rangeStr =
+    pickedSlots.length > 0
+      ? fmtRange(
+          pickedSlots.map((s) => s.start).sort()[0]!,
+          pickedSlots.map((s) => s.end).sort()[pickedSlots.length - 1]!,
+        )
+      : ''
 
   const openPay = () => {
     setOrderFailed(false)
@@ -609,11 +631,12 @@ export function BookingScreen({
         <div className="fixed inset-x-4 bottom-24 z-40 md:bottom-6">
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 rounded-[20px] bg-[#0a1735]/95 px-5 py-3.5 ring-1 ring-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur">
             <div className="min-w-0">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45">
-                {picked.length} {copy.pickedLabel}
+              <p className="truncate text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45 tabular-nums">
+                {dayFmt ? `${dayFmt.wd} ${dayFmt.day} ${dayFmt.mon} · ` : ''}
+                {picked.length} {copy.pickedLabel} · {inr(total)}
               </p>
-              <p className="mt-0.5 truncate text-[22px] font-black leading-none tracking-tight text-white tabular-nums">
-                {inr(total)}
+              <p className="mt-1 truncate text-[20px] font-black leading-none tracking-tight text-white tabular-nums">
+                {rangeStr}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -642,20 +665,44 @@ export function BookingScreen({
       {payOpen && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={copy.payTitle}>
           <span aria-hidden className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={closePay} />
-          <div className="safe-bottom relative max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-[24px] bg-[#0a1735] p-5 ring-1 ring-white/15 sm:rounded-[24px]">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/45">{copy.payTitle}</p>
-            <p className="mt-1 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payHelp}</p>
+          <div className="safe-bottom relative flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-[#0a1735] ring-1 ring-white/15 sm:rounded-[28px]">
+            <span aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/20" />
+            <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-1 pt-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-red-300/90">{copy.payTitle}</p>
+                <p className="mt-1 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payHelp}</p>
+              </div>
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={closePay}
+                aria-label={copy.payCloseLabel}
+                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
+              >
+                <X aria-hidden className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3">
 
-            <ul className="mt-4 space-y-2">
-              {pickedSlots.map((s) => (
-                <li key={`${s.courtId}|${s.start}`} className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 ring-1 ring-white/10">
-                  <p className="text-[13px] font-bold text-white">
-                    {s.courtName} · {s.start}–{s.end}
-                  </p>
-                  <p className="shrink-0 text-[13px] font-extrabold text-white tabular-nums">{inr(s.pricePaise)}</p>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-3 overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10">
+              <p className="truncate px-4 pb-1 pt-3 text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40 tabular-nums">
+                {dayFmt ? `${dayFmt.wd} ${dayFmt.day} ${dayFmt.mon} · ` : ''}
+                {picked.length} {copy.pickedLabel}
+              </p>
+              <ul className="divide-y divide-dashed divide-white/10 px-4">
+                {pickedSlots.map((s) => (
+                  <li key={`${s.courtId}|${s.start}`} className="flex items-center justify-between gap-3 py-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-[14px] font-extrabold text-white tabular-nums">
+                        {fmtRange(s.start, s.end)}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[12px] font-semibold text-white/50">{s.courtName}</span>
+                    </span>
+                    <span className="shrink-0 text-[14px] font-black text-white tabular-nums">{inr(s.pricePaise)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
             <div className="mt-3 grid gap-2" role="radiogroup" aria-label={copy.payTitle}>
               <button
@@ -664,15 +711,25 @@ export function BookingScreen({
                 role="radio"
                 aria-checked={payMode === 'advance'}
                 onClick={() => setPayMode('advance')}
-                className={`flex min-h-[60px] items-center justify-between gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
-                  payMode === 'advance' ? 'bg-red/15 ring-1 ring-red/60' : 'bg-white/[0.03] ring-1 ring-white/10 hover:ring-white/25'
+                className={`flex min-h-[64px] items-center gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
+                  payMode === 'advance'
+                    ? 'bg-red/[0.12] shadow-[0_0_0_1px_rgba(220,38,38,0.65),0_10px_30px_rgba(220,38,38,0.15)]'
+                    : 'bg-white/[0.03] ring-1 ring-white/10 hover:ring-white/25'
                 }`}
               >
-                <span>
+                <span
+                  aria-hidden
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-all ${
+                    payMode === 'advance' ? 'bg-red shadow-[0_0_12px_rgba(220,38,38,0.8)]' : 'ring-2 ring-white/25'
+                  }`}
+                >
+                  {payMode === 'advance' && <Check aria-hidden className="h-3 w-3 text-white" strokeWidth={4} />}
+                </span>
+                <span className="min-w-0 flex-1">
                   <span className="block text-[14px] font-extrabold text-white">{copy.payAdvanceLabel}</span>
                   <span className="mt-0.5 block text-[12px] font-semibold text-white/55">{copy.payAdvanceHint}</span>
                 </span>
-                <span className="shrink-0 text-[15px] font-black text-white tabular-nums">{inr(advance)}</span>
+                <span className="shrink-0 text-[16px] font-black text-white tabular-nums">{inr(advance)}</span>
               </button>
               <button
                 suppressHydrationWarning
@@ -680,15 +737,25 @@ export function BookingScreen({
                 role="radio"
                 aria-checked={payMode === 'full'}
                 onClick={() => setPayMode('full')}
-                className={`flex min-h-[60px] items-center justify-between gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
-                  payMode === 'full' ? 'bg-red/15 ring-1 ring-red/60' : 'bg-white/[0.03] ring-1 ring-white/10 hover:ring-white/25'
+                className={`flex min-h-[64px] items-center gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
+                  payMode === 'full'
+                    ? 'bg-red/[0.12] shadow-[0_0_0_1px_rgba(220,38,38,0.65),0_10px_30px_rgba(220,38,38,0.15)]'
+                    : 'bg-white/[0.03] ring-1 ring-white/10 hover:ring-white/25'
                 }`}
               >
-                <span>
+                <span
+                  aria-hidden
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-all ${
+                    payMode === 'full' ? 'bg-red shadow-[0_0_12px_rgba(220,38,38,0.8)]' : 'ring-2 ring-white/25'
+                  }`}
+                >
+                  {payMode === 'full' && <Check aria-hidden className="h-3 w-3 text-white" strokeWidth={4} />}
+                </span>
+                <span className="min-w-0 flex-1">
                   <span className="block text-[14px] font-extrabold text-white">{copy.payFullLabel}</span>
                   <span className="mt-0.5 block text-[12px] font-semibold text-white/55">{copy.payFullHint}</span>
                 </span>
-                <span className="shrink-0 text-[15px] font-black text-white tabular-nums">{inr(total)}</span>
+                <span className="shrink-0 text-[16px] font-black text-white tabular-nums">{inr(total)}</span>
               </button>
             </div>
 
@@ -759,36 +826,36 @@ export function BookingScreen({
               </div>
             )}
             {payStatus === 'captured' && (
-              <p className="mt-3 rounded-2xl bg-emerald-500/10 px-4 py-2.5 text-[14px] font-extrabold text-emerald-200 ring-1 ring-emerald-400/40">
-                {copy.payPaidLabel} · {inr(dueNow)}
-              </p>
+              <div className="mt-3 flex flex-col items-center rounded-2xl bg-emerald-500/10 px-4 py-5 text-center ring-1 ring-emerald-400/40">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-400/20 ring-1 ring-emerald-300/50">
+                  <Check aria-hidden className="h-5 w-5 text-emerald-200" strokeWidth={3} />
+                </span>
+                <p className="mt-2 text-lg font-black tracking-tight text-emerald-100 tabular-nums">
+                  {copy.payPaidLabel} · {inr(dueNow)}
+                </p>
+              </div>
             )}
             {payStatus === 'failed' && (
               <p className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
                 {copy.payPaymentFailedLabel}
               </p>
             )}
-
+            </div>
             {orderId === null && !taken && (
-              <button
-                suppressHydrationWarning
-                type="button"
-                onClick={startOrder}
-                disabled={ordering}
-                aria-disabled={ordering}
-                className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-red px-5 text-[15px] font-extrabold text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
-              >
-                {copy.payNowLabel} · {inr(dueNow)}
-              </button>
+              <div className="shrink-0 border-t border-white/10 bg-[#0a1735] px-5 pb-5 pt-3">
+                <button
+                  suppressHydrationWarning
+                  type="button"
+                  onClick={startOrder}
+                  disabled={ordering}
+                  aria-disabled={ordering}
+                  className="flex min-h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-red px-5 text-[15px] font-black tracking-tight text-white shadow-[0_10px_35px_rgba(220,38,38,0.5)] transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+                >
+                  <span>{copy.payNowLabel}</span>
+                  <span className="tabular-nums">{inr(dueNow)}</span>
+                </button>
+              </div>
             )}
-            <button
-              suppressHydrationWarning
-              type="button"
-              onClick={closePay}
-              className="mt-2 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-white/[0.06] px-5 text-[15px] font-extrabold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.1] active:scale-[0.99]"
-            >
-              {copy.payCloseLabel}
-            </button>
           </div>
         </div>
       )}
