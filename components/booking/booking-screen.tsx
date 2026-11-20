@@ -607,16 +607,22 @@ export function BookingScreen({
 
       {picked.length > 0 && !payOpen && (
         <div className="fixed inset-x-4 bottom-24 z-40 md:bottom-6">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-2xl bg-[#0a1735]/95 px-4 py-3 ring-1 ring-red/40 backdrop-blur">
-            <p className="text-[14px] font-extrabold text-white">
-              {picked.length} {copy.pickedLabel} · {inr(total)}
-            </p>
-            <div className="flex items-center gap-2">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 rounded-[20px] bg-[#0a1735]/95 px-5 py-3.5 ring-1 ring-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur">
+            <div className="min-w-0">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45">
+                {picked.length} {copy.pickedLabel}
+              </p>
+              <p className="mt-0.5 truncate text-[22px] font-black leading-none tracking-tight text-white tabular-nums">
+                {inr(total)}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 suppressHydrationWarning
                 type="button"
                 onClick={() => setPicked([])}
-                className="flex min-h-[44px] items-center rounded-full px-4 text-[13px] font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white"
+                aria-label={copy.clearLabel}
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-3 text-[13px] font-bold text-white/60 transition-all hover:bg-white/[0.06] hover:text-white"
               >
                 {copy.clearLabel}
               </button>
@@ -624,7 +630,7 @@ export function BookingScreen({
                 suppressHydrationWarning
                 type="button"
                 onClick={openPay}
-                className="flex min-h-[44px] items-center rounded-full bg-red px-5 text-[13px] font-extrabold text-white transition-all hover:brightness-110 active:scale-[0.98]"
+                className="flex min-h-[48px] items-center rounded-full bg-red px-6 text-[14px] font-black tracking-tight text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)] transition-all hover:brightness-110 active:scale-[0.98]"
               >
                 {copy.payOpenLabel}
               </button>
