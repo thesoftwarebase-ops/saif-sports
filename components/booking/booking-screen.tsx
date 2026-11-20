@@ -59,7 +59,7 @@ export function BookingScreen({
       </div>
 
       <p className="mt-5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-white/55">{copy.pickDateLabel}</p>
-      <div className="mt-3 flex gap-2.5 overflow-x-auto px-0.5 py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="listbox" aria-label={copy.pickDateLabel}>
+      <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto px-0.5 py-1" role="listbox" aria-label={copy.pickDateLabel}>
         {days.map((d) => {
           const f = fmtDay(d.date)
           const selected = d.date === date
