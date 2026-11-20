@@ -57,7 +57,7 @@ export function BookingScreen({
       </div>
 
       <p className="mt-5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-white/55">{copy.pickDateLabel}</p>
-      <div className="mt-2 flex gap-2 overflow-x-auto pb-2" role="listbox" aria-label={copy.pickDateLabel}>
+      <div className="mt-3 flex gap-2.5 overflow-x-auto px-0.5 py-1" role="listbox" aria-label={copy.pickDateLabel}>
         {days.map((d) => {
           const f = fmtDay(d.date)
           const selected = d.date === date
@@ -68,12 +68,11 @@ export function BookingScreen({
               aria-selected="false"
               aria-disabled="true"
               title={d.note ?? copy.closedLabel}
-              className="flex min-h-[64px] min-w-[68px] shrink-0 flex-col items-center justify-center rounded-2xl bg-white/[0.02] px-3 ring-1 ring-white/10 opacity-50"
-              style={{ backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(255,255,255,0.05) 6px, rgba(255,255,255,0.05) 8px)' }}
+              className="flex min-h-[72px] min-w-[66px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-full bg-white/[0.02] px-3 ring-1 ring-white/10 opacity-45"
+              style={{ backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 7px, rgba(255,255,255,0.06) 7px, rgba(255,255,255,0.06) 9px)' }}
             >
-              <span className="text-[11px] font-extrabold uppercase tracking-wide text-white/40">{f.wd}</span>
-              <span className="text-[13px] font-bold text-white/40">{f.md}</span>
-              <span className="text-[10px] font-extrabold uppercase tracking-wide text-white/35">{copy.closedLabel}</span>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/40">{f.wd}</span>
+              <span className="text-[15px] font-bold text-white/40">{f.md}</span>
             </div>
           ) : (
             <button
@@ -83,13 +82,13 @@ export function BookingScreen({
               role="option"
               aria-selected={selected}
               onClick={() => setDate(d.date)}
-              className={`flex min-h-[64px] min-w-[68px] shrink-0 flex-col items-center justify-center rounded-2xl px-3 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.98] ${
+              className={`flex min-h-[72px] min-w-[66px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.97] ${
                 selected
-                  ? 'bg-gradient-to-b from-red to-[#a31212] text-white shadow-[0_8px_24px_rgba(220,38,38,0.45)] ring-red/40'
-                  : 'bg-white/[0.04] text-white ring-white/10 hover:bg-white/[0.08]'
+                  ? 'bg-red text-white'
+                  : 'bg-white/[0.05] text-white ring-1 ring-white/10 hover:bg-white/[0.1]'
               }`}
             >
-              <span className={`text-[11px] font-extrabold uppercase tracking-wide ${selected ? 'text-white/80' : 'text-white/50'}`}>{f.wd}</span>
+              <span className={`text-[11px] font-extrabold uppercase tracking-wider ${selected ? 'text-white/75' : 'text-white/50'}`}>{f.wd}</span>
               <span className="text-[15px] font-black">{f.md}</span>
             </button>
           )
