@@ -674,6 +674,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   block with free/held/booked/past/closed + price + note. Proven
   live: 2 courts × 18 free with correct prices; 404/422/401 guards.
   Held/booked light up once holds/bookings exist.
+- **Dashboard landing rebuilt (owner: godlike):** cinematic dark
+  sport cards (cover or gradient, hours/courts/advance chips, From
+  price hero, Book pill) + pending-payments strip (owed total or
+  All-clear empty state). Proven live as a registered temp player:
+  200 with hero, strip, both cards, booking links; account wiped
+  after. Two self-inflicted false trails on the way (truncated
+  output hid courts; question ids are sq1-style, not hex) — app was
+  right both times.
 - **Still open in Phase 3:** cache allowlist on save (no calls exist;
   moot today — every page is `force-dynamic`, real work when static
   caching lands).
