@@ -25,6 +25,10 @@ export interface BookingScreenCopy {
   pickSlotLabel: string
   gridLabel: string
   listLabel: string
+  twilightLabel: string
+  morningLabel: string
+  noonLabel: string
+  eveningLabel: string
   heldLabel: string
   bookedLabel: string
   pickedLabel: string
@@ -101,6 +105,42 @@ export function BookingScreen({
   const [failed, setFailed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [picked, setPicked] = useState<string[]>([])
+  const [part, setPart] = useState<'twilight' | 'morning' | 'noon' | 'evening' | null>(null)
+
+  const PARTS = [
+    { id: 'twilight', from: 0, to: 6 },
+    { id: 'morning', from: 6, to: 12 },
+    { id: 'noon', from: 12, to: 17 },
+    { id: 'evening', from: 17, to: 24 },
+  ] as const
+
+  const partLabel: Record<string, string> = {
+    twilight: copy.twilightLabel,
+    morning: copy.morningLabel,
+    noon: copy.noonLabel,
+    evening: copy.eveningLabel,
+  }
+
+  const partOf = (startMin: number) =>
+    PARTS.find((p) => startMin >= p.from * 60 && startMin < p.to * 60)?.id ?? 'evening'
+
+  const presentParts = (() => {
+    const seen: string[] = []
+    for (const c of courts ?? []) {
+      for (const s of c.slots) {
+        const p = partOf(toMin(s.start))
+        if (!seen.includes(p)) seen.push(p)
+      }
+    }
+    return PARTS.map((p) => p.id).filter((id) => seen.includes(id as string))
+  })()
+
+  const activePart = (() => {
+    if (part && presentParts.includes(part)) return part
+    const n = new Date().getHours() * 60 + new Date().getMinutes()
+    const nowP = partOf(n)
+    return presentParts.includes(nowP) ? nowP : (presentParts[0] ?? 'evening')
+  })()
 
   useEffect(() => {
     if (!date) return
@@ -136,18 +176,55 @@ export function BookingScreen({
     }
   }, [sport.slug, date, reloadKey])
 
-  useEffect(() => {
-    if (!courts || view !== 'grid') return
-    try {
-      const rail = document.querySelector('[data-rail]')
-      const target = rail?.querySelector('button[aria-pressed="false"]')
-      target?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
-    } catch {
-      // Best-effort nudge; the rail scrolls by hand regardless.
-    }
-  }, [courts, date, view])
-
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+
+  const timeCell = (courtId: string, s: AvailSlot) => {
+    const key = `${courtId}|${s.start}`
+    const on = picked.includes(key)
+    const seg = 'flex min-h-[58px] w-full flex-col items-center justify-center gap-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red'
+    if (s.status === 'free') {
+      return (
+        <button
+          key={s.start}
+          suppressHydrationWarning
+          type="button"
+          onClick={() => togglePick(courtId, s.start)}
+          aria-pressed={on}
+          aria-label={`${s.start} ${inr(s.pricePaise)}`}
+          className={`${seg} ${on ? 'bg-blue-600 text-white' : 'text-white hover:bg-blue-600/15 active:scale-[0.98]'}`}
+        >
+          <span className="text-[12px] font-black">{s.start}</span>
+          <span className={`text-[11px] font-bold ${on ? 'text-white/85' : 'text-white/55'}`}>{inr(s.pricePaise)}</span>
+        </button>
+      )
+    }
+    const words =
+      s.status === 'held' ? copy.heldLabel : s.status === 'booked' ? copy.bookedLabel : s.status === 'closed' ? copy.closedLabel : ''
+    return (
+      <div
+        key={s.start}
+        aria-disabled="true"
+        title={s.note ?? words}
+        className={`${seg} ${
+          s.status === 'past'
+            ? 'text-white/30'
+            : s.status === 'held'
+              ? 'bg-amber-400/10 text-amber-200/70'
+              : s.status === 'closed'
+                ? 'bg-slate-500/10 text-slate-300/70'
+                : 'bg-white/[0.07] text-white/40'
+        }`}
+        style={
+          s.status === 'past'
+            ? { backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 5px, rgba(255,255,255,0.07) 5px, rgba(255,255,255,0.07) 7px)' }
+            : undefined
+        }
+      >
+        <span className="text-[12px] font-black">{s.start}</span>
+        <span className="text-[10px] font-bold uppercase tracking-widest">{words}</span>
+      </div>
+    )
+  }
 
   const togglePick = (courtId: string, start: string) => {
     const key = `${courtId}|${start}`
@@ -275,6 +352,7 @@ export function BookingScreen({
               onClick={() => {
                 setDate(d.date)
                 setPicked([])
+                setPart(null)
               }}
               className={`flex min-h-[86px] min-w-[72px] shrink-0 flex-col items-center justify-center rounded-2xl px-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.97] ${
                 selected
@@ -330,6 +408,27 @@ export function BookingScreen({
         </p>
       )}
 
+      <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto px-0.5 py-1" role="tablist" aria-label={copy.pickSlotLabel}>
+        {presentParts.map((id) => {
+          const on = id === activePart
+          return (
+            <button
+              key={id}
+              suppressHydrationWarning
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setPart(id)}
+              className={`flex min-h-[44px] shrink-0 items-center rounded-full px-5 text-[14px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.98] ${
+                on ? 'bg-white/[0.1] text-white ring-1 ring-white/25' : 'text-white/45 hover:text-white'
+              }`}
+            >
+              {partLabel[id] ?? id}
+            </button>
+          )
+        })}
+      </div>
+
       {!failed &&
         courts !== null &&
         courts.map((court) => (
@@ -338,37 +437,65 @@ export function BookingScreen({
               <h3 className="text-xl font-black tracking-tight text-white">{court.name}</h3>
               <p className="text-xs font-bold text-white/45">{court.slotLengthMinutes} min</p>
             </div>
-            <div className="mt-2.5 space-y-4">
-              {rowsOf(court.slots).map((row) => {
+            <div className="mt-2.5 space-y-5">
+              {rowsOf(court.slots)
+                .filter((row) => partOf(toMin(row.slots[0]!.start)) === activePart)
+                .map((row) => {
                 const showNow =
                   isToday(date) &&
                   row.slots.length > 0 &&
                   todayMin >= toMin(row.slots[0]!.start) &&
                   todayMin < toMin(row.slots[row.slots.length - 1]!.end)
+                const pct = showNow
+                  ? Math.min(
+                      100,
+                      Math.max(
+                        0,
+                        ((todayMin - toMin(row.slots[0]!.start)) /
+                          (toMin(row.slots[row.slots.length - 1]!.end) - toMin(row.slots[0]!.start))) *
+                          100,
+                      ),
+                    )
+                  : 0
                 return (
                   <div key={row.label}>
-                    <div className="mb-1.5 flex items-center justify-between px-0.5">
-                      <p className="text-xs font-extrabold uppercase tracking-widest text-white/45">{row.label}</p>
+                    <div className="mb-1.5 flex items-end justify-between gap-2 px-1">
+                      <div className="flex min-w-0 flex-1">
+                        {row.slots.map((s) => (
+                          <p key={s.start} className="min-w-0 flex-1 text-[12px] font-bold text-white/60">
+                            {to12h(s.start).replace(' ', '')}
+                          </p>
+                        ))}
+                        <p className="shrink-0 text-[12px] font-bold text-white/60">
+                          {to12h(row.slots[row.slots.length - 1]!.end).replace(' ', '')}
+                        </p>
+                      </div>
                       {showNow && (
-                        <p className="rounded-full bg-red px-2.5 py-0.5 text-[11px] font-black text-white">
+                        <p className="ml-2 shrink-0 rounded-full bg-red px-2.5 py-0.5 text-[11px] font-black text-white">
                           {nowLabel()}
                         </p>
                       )}
                     </div>
-                    {view === 'grid' ? (
-                      <div
-                        data-rail
-                        className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1"
-                      >
-                        {row.slots.map((s) => cellFor(court.id, s, false))}
-                      </div>
-                    ) : (
-                      <ul className="space-y-1.5">
-                        {row.slots.map((s) => (
-                          <li key={s.start}>{cellFor(court.id, s, true)}</li>
-                        ))}
-                      </ul>
-                    )}
+                    <div className="relative">
+                      {showNow && (
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute -top-1 bottom-0 z-10 w-[2px] rounded-full bg-red shadow-[0_0_10px_rgba(220,38,38,0.9)]"
+                          style={{ left: `calc(${pct}% - 1px)` }}
+                        />
+                      )}
+                      {view === 'grid' ? (
+                        <div className="flex divide-x divide-blue-400/60 overflow-hidden rounded-full ring-1 ring-blue-400/60">
+                          {row.slots.map((s) => timeCell(court.id, s))}
+                        </div>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {row.slots.map((s) => (
+                            <li key={s.start}>{cellFor(court.id, s, true)}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                 )
               })}
