@@ -803,4 +803,21 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   SDK import outside `lib/payments.js` by contract. Proven live as
   a temp player: advance 201 (38000 on 190000 @20%), full 201,
   bad slot 422, unknown court 404, page 200 with pay copy; account
-  wiped. Next: hold + create, then pending fill.
+  wiped. (Folded into `POST /api/bookings` next — no dead route.)
+- **Hold + create (owner: what next after the order id):** `POST
+  /api/bookings` does the whole reservation — shared `lib/quote.js`
+  (server-side re-price, both money routes validate through it), 5-min
+  holds tagged by batch, mock order via the adapter, pending bookings
+  (paid 0) + created payments (one per booking, `orderId` added as an
+  optional payment field), then holds consumed. One-winner without
+  transactions (M0-class clusters can't run them): `active_hold_unique`
+  + new `booked_slot_unique` partial indexes serialize racers, sequential
+  writes with batch cleanup. Quote endpoint folded into this call and
+  deleted — no dead route minting order ids. Sheet Pay now books for
+  real: success shows order id + saved line, close clears picks and
+  repaints rails. Live race as two temp players: book 201 → rails read
+  booked → same slot 409 → concurrent race exactly one 201 → bad slot
+  422 → expired hold ignored → landing 200 with owed strip → wiped to
+  zero. Date-vs-string trap caught live (`createdAt` Date broke the
+  landing parse — ISO strings now). Next: mock capture (success/fail)
+  + pending fill.

@@ -79,6 +79,20 @@ async function main() {
   // TTL is cleanup only. Availability queries always filter expiresAt > now.
   await db.collection('slotHolds').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 
+  // One live booking per slot. Cancelled / refund-done rows stay as
+  // history but never block a resale (same guard shape as holds).
+  const bookingIndexes = await db.collection('bookings').listIndexes().toArray()
+  if (!bookingIndexes.some((ix) => ix.name === 'booked_slot_unique')) {
+    await db.collection('bookings').createIndex(
+      { courtId: 1, date: 1, slotStart: 1 },
+      {
+        unique: true,
+        partialFilterExpression: { status: { $in: ['pending', 'paid'] } },
+        name: 'booked_slot_unique',
+      },
+    )
+  }
+
   await db.collection('bookings').createIndex({ userPhone: 1, date: -1 })
   await db.collection('bookings').createIndex({ date: 1, courtId: 1, status: 1 })
   await db.collection('payments').createIndex({ bookingId: 1 })

@@ -46,6 +46,7 @@ export interface BookingScreenCopy {
   payCloseLabel: string
   payFailedLabel: string
   payOrderLabel: string
+  payDoneLabel: string
   loadFailedLabel: string
   retryLabel: string
   loadingLabel: string
@@ -267,12 +268,21 @@ export function BookingScreen({
     setPayOpen(true)
   }
 
+  const closePay = () => {
+    if (orderId !== null) {
+      setPicked([])
+      setPayMode('advance')
+      setReloadKey((k) => k + 1)
+    }
+    setPayOpen(false)
+  }
+
   const startOrder = async () => {
     if (ordering) return
     setOrdering(true)
     setOrderFailed(false)
     try {
-      const res = await authedFetch('/api/payments/orders', {
+      const res = await authedFetch('/api/bookings', {
         method: 'POST',
         session: true,
         body: JSON.stringify({
@@ -581,7 +591,7 @@ export function BookingScreen({
 
       {payOpen && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={copy.payTitle}>
-          <span aria-hidden className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setPayOpen(false)} />
+          <span aria-hidden className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={closePay} />
           <div className="safe-bottom relative max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-[24px] bg-[#0a1735] p-5 ring-1 ring-white/15 sm:rounded-[24px]">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/45">{copy.payTitle}</p>
             <p className="mt-1 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payHelp}</p>
@@ -638,9 +648,12 @@ export function BookingScreen({
             </div>
 
             {orderId !== null && (
-              <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[13px] font-bold text-white/70 ring-1 ring-white/10">
-                {copy.payOrderLabel}: {orderId}
-              </p>
+              <>
+                <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[13px] font-bold text-white/70 ring-1 ring-white/10">
+                  {copy.payOrderLabel}: {orderId}
+                </p>
+                <p className="mt-2 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payDoneLabel}</p>
+              </>
             )}
             {orderFailed && (
               <p role="alert" className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
@@ -664,7 +677,7 @@ export function BookingScreen({
             <button
               suppressHydrationWarning
               type="button"
-              onClick={() => setPayOpen(false)}
+              onClick={closePay}
               className="mt-2 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-white/[0.06] px-5 text-[15px] font-extrabold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.1] active:scale-[0.99]"
             >
               {copy.payCloseLabel}

@@ -298,6 +298,7 @@ export const ui = {
     payCloseLabel: 'Close',
     payFailedLabel: 'Could not start payment.',
     payOrderLabel: 'Order id',
+    payDoneLabel: 'Booking saved. Payment step is next.',
   },
   profile: {
     avatarHeading: 'Choose your avatar',

@@ -166,6 +166,7 @@ export const bookingSchema = z.object({
 export const paymentSchema = z.object({
   id: z.string(),
   bookingId: z.string(),
+  orderId: z.string().optional(),
   razorpayPaymentId: z.string(),
   amountPaise: paiseSchema,
   currency: z.literal('INR'),
@@ -910,6 +911,7 @@ export const uiSchema = z.object({
     payCloseLabel: z.string().max(50),
     payFailedLabel: z.string().max(200),
     payOrderLabel: z.string().max(50),
+    payDoneLabel: z.string().max(300),
   }),
   profile: z.object({
     avatarHeading: z.string().max(100),
