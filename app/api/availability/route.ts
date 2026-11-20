@@ -60,7 +60,7 @@ export async function GET(request: Request) {
   try {
     const { getSports, getCourts, getSettings, getClosures } = await import('@/data/site')
     const { buildSlots } = await import('@/lib/slots.js')
-    const { resolveSlotLengthMinutes, priceForSlot, resolvePeakPrice, isPeakSlot } = await import('@/lib/pricing.js')
+    const { resolveAdvancePercent, resolveSlotLengthMinutes, priceForSlot, resolvePeakPrice, isPeakSlot } = await import('@/lib/pricing.js')
     const { closureForBlock } = await import('@/lib/closures.js')
     const [sports, courts, settings, closures] = await Promise.all([
       getSports(),
@@ -130,6 +130,11 @@ export async function GET(request: Request) {
         slotLengthMinutes: length,
       })
       const peak = resolvePeakPrice({ court, sport })
+      const advancePercent = resolveAdvancePercent({
+        court,
+        sport,
+        settings: { defaultAdvancePercent: settings.defaultAdvancePercent },
+      })
       const slots = []
       for (const b of blocks) {
         const override = priceByBlock.get(`${court.id}|${b.start}`) ?? null
@@ -146,7 +151,7 @@ export async function GET(request: Request) {
           note: shut ? (shut as { note: string }).note : null,
         })
       }
-      out.push({ id: court.id, name: court.name, slotLengthMinutes: length, slots })
+      out.push({ id: court.id, name: court.name, slotLengthMinutes: length, advancePercent, slots })
     }
     return NextResponse.json({ ok: true, sport: sportSlug, date, courts: out }, { status: 200 })
   } catch {

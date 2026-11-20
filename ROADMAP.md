@@ -790,3 +790,17 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   while dynamic). Phase 4 done: availability, landing, shell, strip,
   timelines, picking + picked bar. Next: pay sheet, hold + create,
   pending fill.
+- **Pay sheet (owner: step by step, Razorpay swap must stay easy):**
+  `quoteForSlots` pure helper (per-line price × advance, tested —
+  suite 33 → 37); availability carries resolved `advancePercent` per
+  court; bottom sheet from the picked bar (slot rows, total, advance/
+  full radios with live amounts, Pay → order id inline, failed +
+  retry); `POST /api/payments/orders` (player-only, CSRF, 30/hr,
+  audit; recomputes every paise server-side, refuses closed/elapsed/
+  taken/off-grid; mock order via the adapter). Razorpay seam: this
+  route is the only `createOrder` caller — live swap is
+  `PAYMENTS_PROVIDER=razorpay` + keys, zero call-site changes; no
+  SDK import outside `lib/payments.js` by contract. Proven live as
+  a temp player: advance 201 (38000 on 190000 @20%), full 201,
+  bad slot 422, unknown court 404, page 200 with pay copy; account
+  wiped. Next: hold + create, then pending fill.

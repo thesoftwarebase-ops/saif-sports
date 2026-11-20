@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
+import { quoteForSlots } from '@/lib/pricing'
 
 export interface BookingDay {
   date: string
@@ -33,6 +34,18 @@ export interface BookingScreenCopy {
   bookedLabel: string
   pickedLabel: string
   clearLabel: string
+  payOpenLabel: string
+  payTitle: string
+  payHelp: string
+  payAdvanceLabel: string
+  payAdvanceHint: string
+  payFullLabel: string
+  payFullHint: string
+  payTotalLabel: string
+  payNowLabel: string
+  payCloseLabel: string
+  payFailedLabel: string
+  payOrderLabel: string
   loadFailedLabel: string
   retryLabel: string
   loadingLabel: string
@@ -52,6 +65,7 @@ interface AvailCourt {
   id: string
   name: string
   slotLengthMinutes: number
+  advancePercent: number
   slots: AvailSlot[]
 }
 
@@ -106,6 +120,11 @@ export function BookingScreen({
   const [picked, setPicked] = useState<string[]>([])
   const [part, setPart] = useState<'twilight' | 'morning' | 'noon' | 'evening' | null>(null)
   const [info, setInfo] = useState<{ courtName: string; start: string; end: string; price: number; status: string; note: string | null } | null>(null)
+  const [payOpen, setPayOpen] = useState(false)
+  const [payMode, setPayMode] = useState<'advance' | 'full'>('advance')
+  const [ordering, setOrdering] = useState(false)
+  const [orderFailed, setOrderFailed] = useState(false)
+  const [orderId, setOrderId] = useState<string | null>(null)
   const rails = useRef(new Map<string, HTMLDivElement | null>())
   const ticking = useRef(false)
 
@@ -232,9 +251,53 @@ export function BookingScreen({
   }
 
   const pickedSlots = (courts ?? []).flatMap((c) =>
-    c.slots.filter((s) => picked.includes(`${c.id}|${s.start}`)).map((s) => ({ ...s, courtId: c.id })),
+    c.slots
+      .filter((s) => picked.includes(`${c.id}|${s.start}`))
+      .map((s) => ({ ...s, courtId: c.id, courtName: c.name, advancePercent: c.advancePercent ?? 0 })),
   )
-  const total = pickedSlots.reduce((n, s) => n + s.pricePaise, 0)
+  const quote = quoteForSlots(pickedSlots.map((s) => ({ pricePaise: s.pricePaise, advancePercent: s.advancePercent })))
+  const total = quote.totalPaise
+  const advance = quote.advancePaise
+  const dueNow = payMode === 'advance' ? advance : total
+
+  const openPay = () => {
+    setOrderFailed(false)
+    setOrderId(null)
+    setOrdering(false)
+    setPayOpen(true)
+  }
+
+  const startOrder = async () => {
+    if (ordering) return
+    setOrdering(true)
+    setOrderFailed(false)
+    try {
+      const res = await authedFetch('/api/payments/orders', {
+        method: 'POST',
+        session: true,
+        body: JSON.stringify({
+          sport: sport.slug,
+          date,
+          mode: payMode,
+          slots: picked.map((key) => {
+            const i = key.lastIndexOf('|')
+            return { courtId: key.slice(0, i), slotStart: key.slice(i + 1) }
+          }),
+        }),
+      })
+      if (!res.ok) {
+        setOrderFailed(true)
+        setOrdering(false)
+        return
+      }
+      const data = await res.json()
+      setOrderId(data.order?.id ?? null)
+      setOrdering(false)
+    } catch {
+      setOrderFailed(true)
+      setOrdering(false)
+    }
+  }
 
   const todayMin = new Date().getHours() * 60 + new Date().getMinutes()
 
@@ -488,19 +551,123 @@ export function BookingScreen({
         </div>
       )}
 
-      {picked.length > 0 && (
+      {picked.length > 0 && !payOpen && (
         <div className="fixed inset-x-4 bottom-24 z-40 md:bottom-6">
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-2xl bg-[#0a1735]/95 px-4 py-3 ring-1 ring-red/40 backdrop-blur">
             <p className="text-[14px] font-extrabold text-white">
               {picked.length} {copy.pickedLabel} · {inr(total)}
             </p>
+            <div className="flex items-center gap-2">
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={() => setPicked([])}
+                className="flex min-h-[44px] items-center rounded-full px-4 text-[13px] font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white"
+              >
+                {copy.clearLabel}
+              </button>
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={openPay}
+                className="flex min-h-[44px] items-center rounded-full bg-red px-5 text-[13px] font-extrabold text-white transition-all hover:brightness-110 active:scale-[0.98]"
+              >
+                {copy.payOpenLabel} · {inr(total)}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {payOpen && (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={copy.payTitle}>
+          <span aria-hidden className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setPayOpen(false)} />
+          <div className="safe-bottom relative max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-[24px] bg-[#0a1735] p-5 ring-1 ring-white/15 sm:rounded-[24px]">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/45">{copy.payTitle}</p>
+            <p className="mt-1 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payHelp}</p>
+
+            <ul className="mt-4 space-y-2">
+              {pickedSlots.map((s) => (
+                <li key={`${s.courtId}|${s.start}`} className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 ring-1 ring-white/10">
+                  <p className="text-[13px] font-bold text-white">
+                    {s.courtName} · {s.start}–{s.end}
+                  </p>
+                  <p className="shrink-0 text-[13px] font-extrabold text-white">{inr(s.pricePaise)}</p>
+                </li>
+              ))}
+            </ul>
+
+            <p className="mt-4 flex items-center justify-between text-[14px] font-extrabold text-white">
+              <span>{copy.payTotalLabel}</span>
+              <span>{inr(total)}</span>
+            </p>
+
+            <div className="mt-3 grid gap-2" role="radiogroup" aria-label={copy.payTitle}>
+              <button
+                suppressHydrationWarning
+                type="button"
+                role="radio"
+                aria-checked={payMode === 'advance'}
+                onClick={() => setPayMode('advance')}
+                className={`flex min-h-[60px] items-center justify-between gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
+                  payMode === 'advance' ? 'bg-red/15 ring-1 ring-red/60' : 'bg-white/[0.03] ring-1 ring-white/10 hover:ring-white/25'
+                }`}
+              >
+                <span>
+                  <span className="block text-[14px] font-extrabold text-white">{copy.payAdvanceLabel}</span>
+                  <span className="mt-0.5 block text-[12px] font-semibold text-white/55">{copy.payAdvanceHint}</span>
+                </span>
+                <span className="shrink-0 text-[15px] font-black text-white">{inr(advance)}</span>
+              </button>
+              <button
+                suppressHydrationWarning
+                type="button"
+                role="radio"
+                aria-checked={payMode === 'full'}
+                onClick={() => setPayMode('full')}
+                className={`flex min-h-[60px] items-center justify-between gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
+                  payMode === 'full' ? 'bg-red/15 ring-1 ring-red/60' : 'bg-white/[0.03] ring-1 ring-white/10 hover:ring-white/25'
+                }`}
+              >
+                <span>
+                  <span className="block text-[14px] font-extrabold text-white">{copy.payFullLabel}</span>
+                  <span className="mt-0.5 block text-[12px] font-semibold text-white/55">{copy.payFullHint}</span>
+                </span>
+                <span className="shrink-0 text-[15px] font-black text-white">{inr(total)}</span>
+              </button>
+            </div>
+
+            {orderId !== null && (
+              <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[13px] font-bold text-white/70 ring-1 ring-white/10">
+                {copy.payOrderLabel}: {orderId}
+              </p>
+            )}
+            {orderFailed && (
+              <p role="alert" className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
+                {copy.payFailedLabel}{' '}
+                <button suppressHydrationWarning type="button" onClick={startOrder} className="underline underline-offset-2">
+                  {copy.retryLabel}
+                </button>
+              </p>
+            )}
+
             <button
               suppressHydrationWarning
               type="button"
-              onClick={() => setPicked([])}
-              className="flex min-h-[44px] items-center rounded-full px-4 text-[13px] font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white"
+              onClick={startOrder}
+              disabled={ordering}
+              aria-disabled={ordering}
+              className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-red px-5 text-[15px] font-extrabold text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
             >
-              {copy.clearLabel}
+              {copy.payNowLabel} · {inr(dueNow)}
+            </button>
+            <button
+              suppressHydrationWarning
+              type="button"
+              onClick={() => setPayOpen(false)}
+              className="mt-2 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-white/[0.06] px-5 text-[15px] font-extrabold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.1] active:scale-[0.99]"
+            >
+              {copy.payCloseLabel}
             </button>
           </div>
         </div>

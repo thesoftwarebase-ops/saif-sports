@@ -4,6 +4,7 @@ import {
   effectiveSlotPrice,
   isPeakSlot,
   priceForSlot,
+  quoteForSlots,
   resolveAdvancePercent,
   resolveBasePrice,
   resolveCourtView,
@@ -37,6 +38,34 @@ describe('advanceFor', () => {
 
   it('rejects non-integer paise', () => {
     expect(() => advanceFor(99.99, 30)).toThrow()
+  })
+})
+
+describe('quoteForSlots (pay-sheet totals, weighted per court)', () => {
+  it('sums prices and weights advance per line', () => {
+    // Court A: ₹800 at 30%, Court B: ₹300 at 50%.
+    expect(
+      quoteForSlots([
+        { pricePaise: 80000, advancePercent: 30 },
+        { pricePaise: 30000, advancePercent: 50 },
+      ]),
+    ).toEqual({ totalPaise: 110000, advancePaise: 24000 + 15000 })
+  })
+
+  it('floors each line before summing', () => {
+    expect(quoteForSlots([{ pricePaise: 999, advancePercent: 30 }])).toEqual({
+      totalPaise: 999,
+      advancePaise: 299,
+    })
+  })
+
+  it('treats a missing advance as 0', () => {
+    expect(quoteForSlots([{ pricePaise: 50000 }])).toEqual({ totalPaise: 50000, advancePaise: 0 })
+  })
+
+  it('rejects bad lines', () => {
+    expect(() => quoteForSlots([{ pricePaise: -1, advancePercent: 30 }])).toThrow()
+    expect(() => quoteForSlots('nope')).toThrow()
   })
 })
 
