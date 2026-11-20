@@ -1,0 +1,13 @@
+// Mock site settings. Shape mirrors the `settings` document.
+// Everything the Super-Admin controls (STACK §3 / brief §8) defaults here.
+
+export const settings = {
+  venueName: 'Saif Sports Club',
+  venueArea: 'Thanjavur, Tamil Nadu',
+  bookingWindowDays: 7,
+  defaultSlotLengthMinutes: 30,
+  defaultAdvancePercent: 30,
+  holdMinutes: 5,
+  otpExpiryMinutes: 10,
+  currency: 'INR',
+}

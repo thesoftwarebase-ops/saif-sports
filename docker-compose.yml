@@ -1,0 +1,49 @@
+services:
+  app:
+    image: ghcr.io/${GH_IMAGE:-you/saif-sports}:${TAG:-latest}
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    stop_grace_period: 30s
+    env_file: [.env]
+    depends_on:
+      app-health:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  # One-shot gate: compose waits for a healthy app before finishing the deploy.
+  app-health:
+    image: ghcr.io/${GH_IMAGE:-you/saif-sports}:${TAG:-latest}
+    profiles: ["tools"]
+    depends_on: [app]
+    command: ["node", "-e", "setTimeout(()=>process.exit(0),1000)"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    mem_limit: 128m
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [app]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+volumes:
+  caddy-data:
+  caddy-config:

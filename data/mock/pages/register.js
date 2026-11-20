@@ -1,0 +1,62 @@
+// Mock Register page content. All register copy lives here; JSX never holds literals.
+// Registration is a stepped form: details → phone OTP → done.
+// Field validation shapes live in data/schemas.js (registerInputSchema, otpInputSchema).
+
+export const registerPage = {
+  eyebrow: 'Join the club',
+  heading: 'Create your player account.',
+  subheading: 'One account for bookings, passes, and your game history.',
+  steps: {
+    detailsLabel: 'Your details',
+    otpLabel: 'Verify phone',
+    doneLabel: 'Done',
+  },
+  form: {
+    usernameLabel: 'Username',
+    usernamePlaceholder: 'Pick a display name',
+    phoneLabel: 'Phone number',
+    phonePlaceholder: 'Your 10-digit mobile number',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'Minimum 8 characters',
+    passwordHint: 'At least 8 characters. Anything you can remember.',
+    showPasswordLabel: 'Show password',
+    hidePasswordLabel: 'Hide password',
+    taglineLabel: 'Tagline',
+    taglinePlaceholder: 'Something about your game (optional)',
+    securityQuestionLabel: 'Security question',
+    securityAnswerLabel: 'Your answer',
+    securityAnswerPlaceholder: 'Type your answer',
+    continueLabel: 'Send OTP',
+    sendingLabel: 'Sending…',
+    backLabel: 'Back',
+    invalidUsernameLabel: 'Username must be one word — no spaces.',
+    invalidPhoneLabel: 'Enter a valid 10-digit number',
+    invalidPasswordLabel: 'Password needs at least 8 characters',
+    requiredLabel: 'Required',
+  },
+  otp: {
+    heading: 'Check your messages.',
+    body: 'We sent a 6-digit code to your phone. Enter it below.',
+    codeLabel: 'OTP code',
+    codePlaceholder: '6-digit code',
+    verifyLabel: 'Verify & create account',
+    verifyingLabel: 'Verifying…',
+    resendLabel: 'Resend code',
+    resentLabel: 'Code resent.',
+    invalidLabel: 'That code does not match. Try again.',
+    expiredLabel: 'That code expired. Ask for a new one.',
+  },
+  outcome: {
+    successHeading: 'You are in.',
+    successBody: 'Your player account is ready. Book your first slot.',
+    failureHeading: 'Could not create.',
+    failureBody: 'Something went wrong on our side. Try again in a bit.',
+    slowDownLabel: 'Too many tries — wait a bit and retry.',
+    takenLabel: 'That phone number already has an account.',
+    redirectLabel: 'Taking you to your dashboard…',
+  },
+  switchBlock: {
+    loginPromptLabel: 'Already have an account?',
+    loginLinkLabel: 'Log in',
+  },
+}

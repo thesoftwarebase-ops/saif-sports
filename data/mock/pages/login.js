@@ -1,0 +1,57 @@
+// Mock Login page content. All login + recovery copy lives here; JSX never holds literals.
+// Login is phone + password. Forgot password recovers through the security
+// question chosen at registration: phone → question → answer → new password.
+
+export const loginPage = {
+  eyebrow: 'Welcome back',
+  heading: 'Log in to play.',
+  subheading: 'Your bookings, passes, and game history are waiting.',
+  form: {
+    phoneLabel: 'Phone number',
+    phonePlaceholder: 'Your 10-digit mobile number',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'Your password',
+    submitLabel: 'Log in',
+    sendingLabel: 'Logging in…',
+    showPasswordLabel: 'Show password',
+    hidePasswordLabel: 'Hide password',
+    invalidPhoneLabel: 'Enter a valid 10-digit number',
+    requiredLabel: 'Required',
+  },
+  outcome: {
+    failureHeading: 'Could not log in.',
+    failureBody: 'Something went wrong on our side. Try again in a bit.',
+    slowDownLabel: 'Too many tries — wait a bit and retry.',
+    noAccountLabel: 'No account on that number. Register first.',
+    wrongPasswordLabel: 'Wrong password. Try again.',
+    lockedLabel: 'Too many wrong tries — locked for 15 minutes.',
+    successHeading: 'Welcome back.',
+    successBody: 'Taking you to your dashboard…',
+  },
+  switchBlock: {
+    registerPromptLabel: 'New here?',
+    registerLinkLabel: 'Create account',
+  },
+  forgot: {
+    linkLabel: 'Forgot password?',
+    heading: 'Reset your password.',
+    body: 'Answer the security question you picked at registration.',
+    phoneLabel: 'Phone number',
+    phonePlaceholder: 'Your 10-digit mobile number',
+    continueLabel: 'Continue',
+    sendingLabel: 'Checking…',
+    questionLabel: 'Security question',
+    answerLabel: 'Your answer',
+    answerPlaceholder: 'Type your answer',
+    newPasswordLabel: 'New password',
+    newPasswordPlaceholder: 'Minimum 8 characters',
+    resetLabel: 'Reset password',
+    resettingLabel: 'Resetting…',
+    backLabel: 'Back to login',
+    invalidAnswerLabel: 'That answer does not match.',
+    invalidPasswordLabel: 'Password needs at least 8 characters.',
+    noAccountLabel: 'No account on that number. Register first.',
+    successHeading: 'Password reset.',
+    successBody: 'Log in with your new password.',
+  },
+}

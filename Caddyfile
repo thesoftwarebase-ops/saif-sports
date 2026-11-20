@@ -1,0 +1,43 @@
+{
+  apps {
+    http {
+      servers {
+        protocols h1 h2 h3
+      }
+    }
+  }
+}
+
+{$DOMAIN:localhost} {
+  encode zstd gzip
+
+  # Security headers (STACK §5, §10).
+  header {
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy strict-origin-when-cross-origin
+    Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+    # CSP is finalized before launch; report-only until then.
+    Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'"
+  }
+
+  # Phase 2: serve uploads from the volume with immutable caching.
+  # handle /media/* {
+  #   root * /media
+  #   file_server
+  #   header Cache-Control "public, max-age=31536000, immutable"
+  # }
+
+  # Dynamic app: never cache HTML or API responses here.
+  handle {
+    reverse_proxy app:3000 {
+      lb_policy first
+    }
+  }
+
+  log {
+    output stdout
+    format json
+  }
+}

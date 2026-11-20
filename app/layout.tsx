@@ -1,0 +1,152 @@
+import type { Metadata, Viewport } from 'next'
+import localFont from 'next/font/local'
+import './globals.css'
+import { Navbar } from '@/components/nav/navbar'
+import { Footer } from '@/components/nav/footer'
+import { BottomNav } from '@/components/nav/bottom-nav'
+import { AppTopBar } from '@/components/nav/app-topbar'
+import { StaffChrome, StaffSidebar } from '@/components/nav/staff-chrome'
+import { DashboardSidebar } from '@/components/nav/dashboard-sidebar'
+import { ScrollStroke } from '@/components/ui/scroll-stroke'
+import { Toaster } from '@/components/ui/toaster'
+import { SessionGuard } from '@/components/lib/session-guard'
+import { getSettings, getUi } from '@/data/site'
+
+// Self-hosted Plus Jakarta Sans (variable, latin): committed under
+// public/fonts so the brand type renders with zero network — online,
+// offline, installed PWA, everywhere. No Google Fonts fetch at
+// build time or runtime.
+const jakarta = localFont({
+  src: '../public/fonts/plus-jakarta-sans-latin-variable.woff2',
+  variable: '--font-plus-jakarta',
+  display: 'swap',
+})
+
+export async function generateMetadata(): Promise<Metadata> {
+  const [settings, ui] = await Promise.all([getSettings(), getUi()])
+  return {
+    title: {
+      default: `${ui.app.name} — ${ui.dashboard.heading}`,
+      template: `%s · ${ui.app.name}`,
+    },
+    description: ui.app.description,
+    applicationName: ui.app.name,
+    manifest: '/manifest.webmanifest',
+    icons: {
+      icon: [
+        { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      ],
+      apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    },
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: 'black-translucent',
+      title: ui.app.shortName,
+    },
+    other: { 'venue-area': settings.venueArea },
+  }
+}
+
+export const viewport: Viewport = {
+  themeColor: '#0B1F4D',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const [settings, ui] = await Promise.all([getSettings(), getUi()])
+  // Chrome visibility lives inside each component (pathname guards), so
+  // client navigations swap instantly. The layout always mounts everything —
+  // conditional mounting here would go stale on client-side transitions.
+  return (
+    <html lang="en" className={jakarta.variable}>
+      <body className="min-h-dvh bg-[#060f28] font-sans text-white antialiased">
+        <ScrollStroke />
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-navy focus:px-4 focus:py-2 focus:text-white"
+        >
+          {ui.navigation.skipLabel}
+        </a>
+        <Navbar
+          brandName={settings.venueName}
+          links={ui.navigation.links}
+          ctaHref="/register"
+          ctaLabel={ui.navigation.loginLabel}
+          dashboardHref="/dashboard"
+          dashboardLabel={ui.navigation.dashboardLabel}
+          menuOpenLabel={ui.navigation.menuOpenLabel}
+          menuCloseLabel={ui.navigation.menuCloseLabel}
+          publicPagesLabel={ui.navigation.publicPagesLabel}
+          installTitle={ui.install.title}
+          installCaption={ui.install.caption}
+        />
+        <div className="md:flex md:items-start">
+          <DashboardSidebar
+            tabs={ui.tabs}
+            logoutLabel={ui.dashboard.logoutLabel}
+            logoutToastTitle={ui.dashboard.logoutToastTitle}
+            logoutToastBody={ui.dashboard.logoutToastBody}
+          />
+          <StaffSidebar
+            tabs={ui.staffTabs}
+            copy={{
+              title: ui.staff.title,
+              menuOpenLabel: ui.staff.menuOpenLabel,
+              menuCloseLabel: ui.staff.menuCloseLabel,
+              drawerLabel: ui.staff.drawerLabel,
+              roleAdminLabel: ui.staff.roleAdminLabel,
+              roleSuperAdminLabel: ui.staff.roleSuperAdminLabel,
+              logoutLabel: ui.staff.logoutLabel,
+              logoutToastTitle: ui.staff.logoutToastTitle,
+              logoutToastBody: ui.staff.logoutToastBody,
+            }}
+          />
+          <main id="main" className="min-w-0 flex-1 pb-20 md:pb-0">
+            <AppTopBar
+              copy={{
+                refreshLabel: ui.dashboard.refreshLabel,
+                doneTitle: ui.dashboard.refreshDoneTitle,
+                doneBody: ui.dashboard.refreshDoneBody,
+                failedTitle: ui.dashboard.refreshFailedTitle,
+                failedBody: ui.dashboard.refreshFailedBody,
+              }}
+            />
+            <StaffChrome
+              tabs={ui.staffTabs}
+              copy={{
+                title: ui.staff.title,
+                menuOpenLabel: ui.staff.menuOpenLabel,
+                menuCloseLabel: ui.staff.menuCloseLabel,
+                drawerLabel: ui.staff.drawerLabel,
+                roleAdminLabel: ui.staff.roleAdminLabel,
+                roleSuperAdminLabel: ui.staff.roleSuperAdminLabel,
+                logoutLabel: ui.staff.logoutLabel,
+                logoutToastTitle: ui.staff.logoutToastTitle,
+                logoutToastBody: ui.staff.logoutToastBody,
+              }}
+            />
+            {children}
+          </main>
+        </div>
+        <Footer
+          brandName={settings.venueName}
+          area={settings.venueArea}
+          links={ui.navigation.links}
+          linksHeading={ui.footer.linksHeading}
+          contactHeading={ui.footer.contactHeading}
+          socialHeading={ui.footer.socialHeading}
+          directionsLabel={ui.footer.directionsLabel}
+          rightsLabel={ui.footer.rightsLabel}
+          address={ui.footer.address}
+          socials={ui.footer.socials}
+        />
+        <BottomNav tabs={ui.tabs} label={ui.navigation.primaryLabel} />
+        <Toaster />
+        <SessionGuard />
+      </body>
+    </html>
+  )
+}

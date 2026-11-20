@@ -1,0 +1,418 @@
+/**
+ * Single data doorway (STACK §2).
+ *
+ * Every page, component, and action reads data through these fetchers.
+ * Nothing else touches the DB driver or the mock files.
+ *
+ * `DATA_PROVIDER=mock`  → validated `data/mock/*` rows.
+ * `DATA_PROVIDER=atlas` → MongoDB Atlas via `lib/db.js` (same shapes).
+ * DB errors always throw — never silently fall back to mocks.
+ */
+import 'server-only'
+
+// Mock layout (data/mock/):
+//   pages/   — page content modules (home, about, testimonials, site-content
+//              for module-less pages). One module per page.
+//   catalog/ — bookable inventory rows (sports, courts, slot-prices).
+//   booking/ — transactional rows (bookings, payments, extra-charges,
+//              disabled-days).
+//   people/   — account + identity rows (users, avatars, security-questions,
+//              enquiries).
+//   settings.js, ui.js — globals (site config, chrome strings).
+// Nothing outside this doorway imports mock files directly.
+import { siteContent } from './mock/pages/site-content.js'
+import { homeHero, homeSlideSeconds, homeSections } from './mock/pages/home.js'
+import { aboutHero, aboutCloser, aboutVideo, aboutFaq, aboutOwner } from './mock/pages/about.js'
+import { enquiryPage } from './mock/pages/enquiry.js'
+import { eventsPage } from './mock/pages/events.js'
+import { registerPage } from './mock/pages/register.js'
+import { superAdminLoginPage } from './mock/pages/super-admin.js'
+import { loginPage } from './mock/pages/login.js'
+import { testimonials } from './mock/pages/testimonials.js'
+import { sports } from './mock/catalog/sports.js'
+import { courts } from './mock/catalog/courts.js'
+import { slotPrices } from './mock/catalog/slot-prices.js'
+import { settings } from './mock/settings.js'
+import { securityQuestions } from './mock/people/security-questions.js'
+import { avatars } from './mock/people/avatars.js'
+import { users, admins } from './mock/people/users.js'
+import { bookings } from './mock/booking/bookings.js'
+import { payments } from './mock/booking/payments.js'
+import { extraCharges } from './mock/booking/extra-charges.js'
+import { enquiries } from './mock/people/enquiries.js'
+import { disabledDays } from './mock/booking/disabled-days.js'
+import { closures } from './mock/booking/closures.js'
+import { ui } from './mock/ui.js'
+import {
+  pageContentSchema,
+  sportSchema,
+  courtSchema,
+  slotPriceSchema,
+  settingsSchema,
+  securityQuestionSchema,
+  avatarSchema,
+  bookingSchema,
+  paymentSchema,
+  extraChargeSchema,
+  enquirySchema,
+  disabledDaySchema,
+  closureSchema,
+  homeHeroSchema,
+  homeSectionsSchema,
+  testimonialSchema,
+  aboutHeroSchema,
+  aboutCloserSchema,
+  aboutVideoSchema,
+  aboutFaqSchema,
+  aboutOwnerSchema,
+  enquiryPageSchema,
+  eventsPageSchema,
+  registerPageSchema,
+  loginPageSchema,
+  superAdminLoginPageSchema,
+  uiSchema,
+} from './schemas.js'
+import { getDb, toPlain } from '../lib/db.js'
+import { ObjectId } from 'mongodb'
+
+function provider() {
+  return process.env.DATA_PROVIDER === 'atlas' ? 'atlas' : 'mock'
+}
+
+// ── Public pages ─────────────────────────────────────
+
+export async function getPageContent(slug) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('siteContent').findOne({ slug })
+    if (!doc) return null
+    return pageContentSchema.parse(toPlain(doc))
+  }
+  const page = siteContent[slug]
+  if (!page) return null
+  return pageContentSchema.parse(page)
+}
+
+// ── Sports + courts ──────────────────────────────────
+
+export async function getSports() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('sports').find({}).sort({ order: 1 }).toArray()
+    return docs.map((d) => sportSchema.parse(toPlain(d)))
+  }
+  return sports.map((s) => sportSchema.parse(s))
+}
+
+export async function getCourts(sportId) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('courts').find({ sportId }).sort({ order: 1 }).toArray()
+    return docs.map((d) => courtSchema.parse(toPlain(d)))
+  }
+  return courts.filter((c) => c.sportId === sportId).map((c) => courtSchema.parse(c))
+}
+
+export async function getSlotPrice(courtId, date, slotStart) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('slotPrices').findOne({ courtId, date, slotStart })
+    return doc ? slotPriceSchema.parse(toPlain(doc)) : null
+  }
+  const row = slotPrices.find((s) => s.courtId === courtId && s.date === date && s.slotStart === slotStart)
+  return row ? slotPriceSchema.parse(row) : null
+}
+
+// ── Settings ─────────────────────────────────────────
+
+export async function getSettings() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('settings').findOne({ _id: 'site' })
+    if (!doc) throw new Error('settings document is missing')
+    return settingsSchema.parse(toPlain(doc))
+  }
+  return settingsSchema.parse(settings)
+}
+
+// ── Auth support ─────────────────────────────────────
+
+export async function getSecurityQuestions() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('securityQuestions').find({}).toArray()
+    return docs.map((d) => securityQuestionSchema.parse(toPlain(d)))
+  }
+  return securityQuestions.map((q) => securityQuestionSchema.parse(q))
+}
+
+export async function getAvatars() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('avatars').find({}).toArray()
+    return docs.map((d) => avatarSchema.parse(toPlain(d)))
+  }
+  return avatars.map((a) => avatarSchema.parse(a))
+}
+
+export async function getUserByPhone(phone) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc =
+      (await db.collection('users').findOne({ phone })) ??
+      (await db.collection('admins').findOne({ phone }))
+    return doc ? toPlain(doc) : null
+  }
+  return users.find((u) => u.phone === phone) ?? null
+}
+
+// Staff lookup by email. Admins are seeded email-only (migrate); players
+// may also carry an email. Atlas checks both collections.
+export async function getUserByEmail(email) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc =
+      (await db.collection('admins').findOne({ email })) ??
+      (await db.collection('users').findOne({ email }))
+    return doc ? toPlain(doc) : null
+  }
+  return admins.find((a) => a.email === email) ?? users.find((u) => u.email === email) ?? null
+}
+
+export async function getUserById(id) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    // Exact string match first (all app-created rows use string _ids).
+    // The ObjectId fallback tolerates hand-created Atlas docs — without
+    // it a seeded admin logs in (200) then bounces on every gate.
+    const direct =
+      (await db.collection('users').findOne({ _id: id })) ??
+      (await db.collection('admins').findOne({ _id: id }))
+    if (direct) return toPlain(direct)
+    if (typeof id === 'string' && /^[0-9a-fA-F]{24}$/.test(id)) {
+      try {
+        const oid = new ObjectId(id)
+        const legacy =
+          (await db.collection('users').findOne({ _id: oid })) ??
+          (await db.collection('admins').findOne({ _id: oid }))
+        if (legacy) return toPlain(legacy)
+      } catch {
+        // Malformed id — treated as unknown below.
+      }
+    }
+    return null
+  }
+  return users.find((u) => u.id === id) ?? admins.find((a) => a.id === id) ?? null
+}
+
+// ── Bookings + payments ──────────────────────────────
+
+export async function getBookingsByPhone(phone) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('bookings').find({ userPhone: phone }).sort({ date: -1 }).toArray()
+    return docs.map((d) => bookingSchema.parse(toPlain(d)))
+  }
+  return bookings.filter((b) => b.userPhone === phone).map((b) => bookingSchema.parse(b))
+}
+
+export async function getBooking(id) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('bookings').findOne({ _id: id })
+    return doc ? bookingSchema.parse(toPlain(doc)) : null
+  }
+  const row = bookings.find((b) => b.id === id)
+  return row ? bookingSchema.parse(row) : null
+}
+
+export async function getPaymentsByBooking(bookingId) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('payments').find({ bookingId }).toArray()
+    return docs.map((d) => paymentSchema.parse(toPlain(d)))
+  }
+  return payments.filter((p) => p.bookingId === bookingId).map((p) => paymentSchema.parse(p))
+}
+
+export async function getExtraChargesByBooking(bookingId) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('extraCharges').find({ bookingId }).toArray()
+    return docs.map((d) => extraChargeSchema.parse(toPlain(d)))
+  }
+  return extraCharges.filter((x) => x.bookingId === bookingId).map((x) => extraChargeSchema.parse(x))
+}
+
+// ── Home ─────────────────────────────────────────────
+
+export async function getHomeHero() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('siteContent').findOne({ slug: 'home-hero' })
+    if (!doc) throw new Error('home-hero content is missing')
+    const plain = toPlain(doc)
+    return {
+      hero: homeHeroSchema.parse(plain.hero),
+      slideSeconds: homeSlideSeconds,
+      sections: homeSectionsSchema.parse(plain.sections),
+    }
+  }
+  return {
+    hero: homeHeroSchema.parse(homeHero),
+    slideSeconds: homeSlideSeconds,
+    sections: homeSectionsSchema.parse(homeSections),
+  }
+}
+
+export async function getTestimonials() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('testimonials').find({}).toArray()
+    return docs.map((d) => testimonialSchema.parse(toPlain(d)))
+  }
+  return testimonials.map((t) => testimonialSchema.parse(t))
+}
+
+// ── About page ──────────────────────────────────────
+
+export async function getAboutHero() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('siteContent').findOne({ slug: 'about-hero' })
+    if (!doc) throw new Error('about-hero content is missing')
+    const plain = toPlain(doc)
+    return {
+      hero: aboutHeroSchema.parse(plain.hero),
+      video: aboutVideoSchema.parse(plain.video),
+      owner: aboutOwnerSchema.parse(plain.owner),
+      faq: aboutFaqSchema.parse(plain.faq),
+      closer: aboutCloserSchema.parse(plain.closer),
+    }
+  }
+  return {
+    hero: aboutHeroSchema.parse(aboutHero),
+    video: aboutVideoSchema.parse(aboutVideo),
+    owner: aboutOwnerSchema.parse(aboutOwner),
+    faq: aboutFaqSchema.parse(aboutFaq),
+    closer: aboutCloserSchema.parse(aboutCloser),
+  }
+}
+
+// ── Public pages (dedicated modules) ─────────────
+
+export async function getEventsPage() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('siteContent').findOne({ slug: 'events-page' })
+    if (!doc) throw new Error('events-page content is missing')
+    return eventsPageSchema.parse(toPlain(doc).page)
+  }
+  return eventsPageSchema.parse(eventsPage)
+}
+
+// ── UI strings ─────────────────────────────────────────
+
+// Deep-merge Atlas copy over the mock defaults: a doc seeded before a
+// new key ships still renders (with the mock word) instead of throwing
+// a ZodError and 500ing every page. Seeding refreshes the words later.
+export function mergeUi(base, override) {
+  if (Array.isArray(base)) return Array.isArray(override) ? override : base
+  if (base && typeof base === 'object') {
+    const out = { ...base }
+    if (override && typeof override === 'object' && !Array.isArray(override)) {
+      for (const key of Object.keys(override)) {
+        out[key] = key in base ? mergeUi(base[key], override[key]) : override[key]
+      }
+    }
+    return out
+  }
+  return override === undefined ? base : override
+}
+
+export async function getUi() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('settings').findOne({ _id: 'ui' })
+    if (!doc) throw new Error('ui strings document is missing')
+    return uiSchema.parse(mergeUi(ui, toPlain(doc).ui))
+  }
+  return uiSchema.parse(ui)
+}
+
+// ── Enquiries + disabled days ────────────────────────
+
+export async function getEnquiryPage() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('siteContent').findOne({ slug: 'enquiry-page' })
+    if (!doc) throw new Error('enquiry-page content is missing')
+    return enquiryPageSchema.parse(toPlain(doc).page)
+  }
+  return enquiryPageSchema.parse(enquiryPage)
+}
+
+export async function getRegisterPage() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('siteContent').findOne({ slug: 'register-page' })
+    if (!doc) throw new Error('register-page content is missing')
+    return registerPageSchema.parse(toPlain(doc).page)
+  }
+  return registerPageSchema.parse(registerPage)
+}
+
+export async function getLoginPage() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('siteContent').findOne({ slug: 'login-page' })
+    if (!doc) throw new Error('login-page content is missing')
+    return loginPageSchema.parse(toPlain(doc).page)
+  }
+  return loginPageSchema.parse(loginPage)
+}
+
+export async function getSuperAdminLoginPage() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('siteContent').findOne({ slug: 'super-admin-login' })
+    if (!doc) throw new Error('super-admin-login content is missing')
+    return superAdminLoginPageSchema.parse(toPlain(doc).page)
+  }
+  return superAdminLoginPageSchema.parse(superAdminLoginPage)
+}
+
+export async function getEnquiries() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('enquiries').find({}).sort({ createdAt: -1 }).toArray()
+    return docs.map((d) => enquirySchema.parse(toPlain(d)))
+  }
+  return enquiries.map((e) => enquirySchema.parse(e))
+}
+
+export async function getDisabledDays() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('disabledDays').find({}).toArray()
+    return docs.map((d) => disabledDaySchema.parse(toPlain(d)))
+  }
+  return disabledDays.map((d) => disabledDaySchema.parse(d))
+}
+
+export async function getClosures() {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('closures').find({}).toArray()
+    return docs.map((d) => {
+      const plain = toPlain(d)
+      return { ...closureSchema.parse(plain), id: plain.id }
+    })
+  }
+  return closures.map((c) => ({ ...closureSchema.parse(c), id: c.id ?? null }))
+}
+
+export async function isDateDisabled(date) {
+  const days = await getDisabledDays()
+  return days.some((d) => d.date === date)
+}

@@ -1,0 +1,740 @@
+# Saif Sports — Final Build Roadmap
+
+> Companion to `STACK.md`. Every requirement from `resources/project-features.pdf` is mapped below.
+> **Label key:** **[BRIEF]** = specified in the brief · **[ENG]** = engineering decision, not a brief requirement.
+
+## Ground rules
+
+- **Nothing hardcoded.** All content flows from `data/mock/` via `data/site.js`; JSX holds structure only. **[ENG]**
+- **Mobile feels like a native app.** Bottom tab bar, ≥44px targets, press states, `dvh` + safe-area, bottom sheets, sticky CTAs, standalone PWA from day one. **[ENG]**
+- **Mocks first.** Every external dependency (Atlas, ImageKit, Razorpay, WhatsApp) sits behind an adapter with a mock provider, so no phase blocks on keys. **[ENG]**
+- **Public website vs dashboard.** `/`, `/about`, `/enquiry`, `/events` are public brand pages per brief §3 (content-rich, no login, navbar with public links + Login + Install App). All functionality (Book / Pending / Profile) lives only inside the dashboard after login; the bottom tab bar renders on dashboard routes only. Dashboard gets its own authenticated header in Phase 2. **[BRIEF]**
+- **Optimizations never change features** (see `STACK.md` §15).
+
+## Optimization timing
+
+**Structural — Phase 0, never defer.** Deferring these means data migrations, customer-facing bugs, refunds, or rewrites:
+indexes + partial unique index + `disabledDays`; `data/site.js` doorway + mock provider; `lib/media.js` / `lib/payments.js` / `lib/notify.js` adapters; `images.unoptimized` / ImageKit `remotePatterns`; no runtime image optimization; money in paise; hold lifecycle (transaction + idempotent create); webhook idempotency + fast-200 + `after()`; cache allowlist + `no-store`; Docker hardening + health-gated deploy; hydration laws + `server-only`; `writeConcern` / `readConcern: majority`.
+
+**Tuning — Phase 8, safe to defer.** These are config edits and local tweaks with no data migration and no customer impact:
+VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); Caddy compression + HTTP fine-tuning; bundle cleanup (`knip`/`depcheck`, `next/dynamic`, bundle analyzer); React micro-opts (`React.memo`, `useMemo`/`useCallback`, `useDeferredValue`); caching polish (`use cache`/`unstable_cache`/`revalidateTag`); CSS micro-opts (`contain`, `content-visibility`, `will-change`); monitoring thresholds; backup restore drill; image variant + orphan-cleanup polish.
+
+---
+
+## Phase 0 — Project scaffolding & foundation
+
+### 0.1 Repository & tooling
+- Next.js 16 (pinned exact) App Router + TypeScript + strict ESLint; exact dependency versions only. **[ENG]**
+- ESLint: `react-hooks`, import restrictions (client code cannot import `data/site.js`, `lib/db.js`, or secrets). **[ENG]**
+- ~~Husky + lint-staged~~ — **not installed** (roadmap overclaimed; CI runs lint → typecheck → unit tests → build without local hooks). Install only on owner order. **[ENG]**
+- `.env.example` (every key), `.env` gitignored `600`; no `NEXT_PUBLIC_` secrets. **[ENG]**
+
+### 0.2 Configuration
+- `next.config.mjs`: `output: 'standalone'`, ImageKit `remotePatterns` (Phase 1) / `unoptimized` (Phase 2), `optimizePackageImports`, headers placeholder. **[ENG]**
+- `postcss.config.mjs` + `tailwindcss@4` CSS-first; `tsconfig` strict; path aliases `@/*`. **[ENG]**
+- `vitest.config.ts`, `playwright.config.ts` present; **k6 scripts not written yet** (referenced by Phase 4/8 exits — land with the booking race test). **[ENG]**
+- Asset cleanup: rename `public/logo.jpeg` → `logo.png` (transparent PNG, keep alpha). **[BRIEF]** (logo exists; rename is housekeeping)
+
+### 0.3 Design tokens
+- `@theme` from `STACK.md` §14: navy/blue/red/page/section/tint/text; status colors; darken fixes `#15803D` / `#0F766E`. **[BRIEF]**
+- Radius/shadow/spacing scale; focus-visible; `scrollbar-gutter: stable`; `motion-safe` / `motion-reduce`. **[ENG]**
+
+### 0.4 App shell (native-feel baseline)
+- Layout: metadata defaults, `next/font` Jakarta, viewport `viewport-fit=cover`. **[ENG]**
+- Navbar: raw transparent lockup as the home link (logo-only, no brand text, Home tab
+  removed — logo IS home), centred editorial links, red login pill (desktop), hero-language
+  install button (mobile only), full mobile drawer. **Owner-directed deviations from the
+  brief's "Download / Install App button in navbar": the owner ordered install mobile-only;
+  desktop players book, they don't get a download prompt in the chrome.** **[BRIEF]** (install button required) + **[ENG]** (placement)
+- Install prompt states: not-installed / installed / unsupported. **[ENG]**
+- **Mobile bottom tab bar**: Book / Pending / Profile (≥44px, press states); desktop uses navbar. **[ENG]**
+- `loading.js` skeletons (dimension-matched), skip link, semantic landmarks. *(Skeletons + toast / empty-state / error-boundary patterns **not built yet** — roadmap had claimed them; they land with Phase 2/4 flows.)* **[ENG]**
+- PWA: `manifest.ts` (standalone, maskable 192/512, shortcuts mirror `ui.tabs` labels — zero hardcoded fallback names), Apple meta tags. **[BRIEF]** (PWA required; shortcuts from palette/STACK)
+- Native feel: `dvh` + safe-area, `touch-action: manipulation`, bottom sheets for filters/payment. **[ENG]**
+
+### 0.5 Data doorway
+- `data/site.js` — server-only, typed fetchers + zod schemas + `DATA_PROVIDER=mock|atlas` (explicit switch, never silent fallback). **[ENG]**
+- `data/mock/` — complete rows: site pages/sections, security question list, 14 avatars, 2 sports (Cricket/Football as one card + Badminton with 2 courts), courts, timings, prices, advance %, settings, users, bookings, payments, extra charges, enquiries, disabled days. **[ENG]**
+- `lib/db.js` (pool `maxPoolSize:10` / `minPoolSize:2`); `scripts/migrate.cjs` — all `STACK.md` §3 indexes + `disabledDays` + **2 seeded super-admins**; idempotent. **[BRIEF]** (2 seeded super-admins required)
+
+### 0.6 Provider adapters (mock-first)
+- `lib/payments.js` — `createOrder`, `verifySignature`, `handleWebhook`; mock provider with real-shaped IDs/payloads; **dev-only test checkout panel** (success/fail/expired-hold), gated by `NODE_ENV=development` + admin flag, never deployed. **[ENG]**
+- `lib/notify.js` — `sendOtp`, `verifyOtp`, `sendBookingConfirmation` (player + admin); **mock inbox page** (dev-only route), rate-limited, template-shaped. **[ENG]**
+- `lib/media.js` — `uploadMedia`, `mediaUrl`; ImageKit (Phase 1) / local+Caddy (Phase 2). **[ENG]**
+
+### 0.7 Docker & deploy skeleton
+- Multi-stage Dockerfile (non-root); `docker-compose.yml` (Phase 1: app + Caddy); `Caddyfile` (TLS, zstd/gzip, security headers, proxy). **[ENG]**
+- GitHub Actions → GHCR → VPS health-gated pull. **[ENG]**
+- `/api/health`: reports DB connectivity + migration version. **[ENG]**
+
+### 0.8 Contracts **[ENG]**
+- API response shapes, status codes, error taxonomy. **[ENG]**
+- Route tree + layout nesting. Public (no login): `/`, `/about`, `/enquiry`, `/events`. Player dashboard (login required, gate lands in Phase 2): `/dashboard` (slot-booking landing), `/pending`, `/profile`. Staff (role-gated): `/admin/*`, `/super-admin/*`. **[ENG]**
+
+**Exit gate:** boots from mocks; installs as PWA; bottom nav works; hydration lint enforced; CI green; health reports DB + migration state.
+
+---
+
+## Phase 1 — Static pages **[BRIEF §3]**
+
+- Shared `CloserCta` component (`components/closer-cta.tsx`) closes every public page **except Enquiry** (form pages end in the form, not a CTA). Each page passes its own copy.
+
+- **Home** (brand advertising only: hero, venue showcase, sports showcase, how-it-works, CTA → login/dashboard — no booking interaction), **About**, **Enquiry** (Name, Email ID, Phone, Question → mock store), **Events** (placeholder content from mocks; no booking action; excluded from availability logic). **[BRIEF]**
+- All copy via `getSiteContent()`; Enquiry POST with zod + error states. **[ENG]**
+- **Language: English only** — all UI, content, and messages are English; no i18n layer. **[BRIEF]** (§1.1, §3)
+- ISR + `revalidateTag`; metadata/sitemap/robots/JSON-LD; contrast fixes. **[BRIEF]** (SEO/a11y from STACK §11)
+- **About** carries an Install-the-app guide (`#install-app`) with iOS (Share → Add to Home Screen) and Android (Install prompt) steps — the mobile hero download fallback links here. **[ENG]**
+- Native feel: skeletons, press states, sticky CTAs, bottom sheets, reduced-motion. **[ENG]**
+
+**Exit:** Lighthouse mobile >90 + axe a11y check on all pages; zero content literals in JSX (grep audit); Enquiry submission visible in mock super-admin feed (listing lands in Phase 7).
+
+---
+
+## Phase 2 — Auth & player profile **[BRIEF §4, §5.2]**
+
+- **Register:** username (free text), phone + **WhatsApp OTP via mock inbox**, password, **tagline** (free text), **security question chosen from a list + answer**. **[BRIEF]**
+- **Login:** phone + password. **Forgot password:** security-question recovery. **[BRIEF]**
+- Security-question answers hashed (treated as a second password); attempt limit + temporary lockout; audit log. **[ENG]** (brief requires the flow; hashing/lockout are security decisions)
+- **Profile:** avatar picker (14 transparent game-art portraits,
+  `public/avatars/fighter-01..14.webp`), details, **phone editable +
+  re-verification via mock OTP**, password + security question editable. **[BRIEF]**
+  (Supersedes the 12-SVG draft — owner directed the fighter set.)
+- JWT access (15 min) + rotating `__Host-` refresh (30 days, prod-only
+  prefix) + **reuse detection → revoke all sessions**; RBAC claims; audit
+  log; rate limits with retry-after messaging; CSRF double-submit. **[BRIEF]** (auth rules from STACK §5)
+- Rate-limit + lockout reset on restart is a known limit (in-memory, one instance). **[ENG]**
+- Super-Admin accounts seeded login-only (register can't create them);
+  the sign-in route ships with Phase 3 (owner call); password viewing via
+  encrypted vault + audit log lands with the Phase 7 users list. **[BRIEF]**
+
+**Exit:** auth E2E on mocks; rotation/reuse tests pass; numeric keypad attributes (`inputmode`, `enterkeyhint`) on phone/OTP.
+
+**Status (2026-11-17): Phase 2 COMPLETE except the super-admin sign-in
+route (moved to Phase 3).** Register / login / recovery / profile
+(avatar + details + phone + password + security), lockout, audit,
+rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
+7-test E2E suite are all live and green (unit 14 + E2E 7).
+
+---
+
+## Phase 3 — Catalog + settings **[BRIEF §8]**
+
+- Super-admin login route ships here (owner call): email + password,
+  login-only, role-gated — the key to the settings area below.
+  (Accounts are seeded since Phase 0; register can never create one.)
+
+- Sports CRUD (add/edit/remove cards); court counts; slot timings/operating hours per sport; slot length per court (**default 30 min**); **court base price applies to all slots of that court**, with **per-slot price increase/decrease** and **"Apply to all"** resetting every slot to the common price. **[BRIEF]**
+- Advance % **per sport + per court**. **[BRIEF]**
+- **Booking window default 7 days**, Super-Admin controlled. **[BRIEF]**
+- Disabled days + notes; **note visible to players, admins, and Super-Admin**. **[BRIEF]**
+- **No offers/discounts feature** — price edits are the only lever. **[BRIEF]**
+- **No per-sport/per-admin restriction** — state explicitly; RBAC tests assert absence. **[BRIEF]**
+- Security-question list is content (mock); whether it is editable is an **[ENG]** decision — default: editable via Super-Admin settings.
+- Server-side price/advance computation; cache allowlist + tag invalidation on every save. **[ENG]**
+
+**Exit:** config edits propagate with zero code changes; disabled day blocks booking with note visible everywhere.
+
+---
+
+## Phase 4 — Booking core **[BRIEF §2, §5.1, §6]**
+
+- **Dashboard** slot-booking tab: sport cards → date strip (**"Mon 9 Nov" format**, 7-day window) → per-court timelines (**"Pick a time slot" heading**, **grid/list toggle**, **3-hour rows** driven by operating hours, **red current-time marker with time label**, hatched past, blue-outline available, **"Court 1" / "Court 2" block headings per court**) → multi-slot/multi-court, **single-sport + single-date per session** → 5-min hold (partial unique index + transaction + idempotent "slot taken"). Booking screen has a **back arrow** in the header. **[BRIEF]**
+- **Advance % weighted by slot price per court** for multi-court bookings. **[BRIEF]** (owner answer)
+- SSE availability + refetch-after-mutation; slot grids never lazy/cached; pending-payments summary on landing page. **[BRIEF]** (pending summary required)
+- **Player dashboard tabs:** Slot Booking, Profile, Pending/Active Payments, **Events ("Coming soon" placeholder)**. **[BRIEF]** (§5 lists all four)
+- Native feel: instant `useOptimistic` selection, sticky selected-slots bar above bottom nav, bottom sheet for payment option. **[ENG]**
+
+**Exit:** k6 same-slot race — exactly one winner; hold expiry releases cleanly; one-handed mobile booking.
+
+---
+
+## Phase 5 — Payments + pending **[BRIEF §6]**
+
+- Razorpay **advance / full** via mock adapter (success/fail/expired-hold paths). **[BRIEF]**
+- Webhook verify + idempotency + fast-200 + `after()`. **[ENG]** (STACK §4)
+- Mock confirmations to **player + admin** via Meta-template-shaped messages; retry + failure-log + staff-alert. **No other WhatsApp activity** — OTP + booking confirmation only. **[BRIEF]** (confirmation to both required; two-uses-only rule)
+- Pending balances; player pays remaining from Pending Payments page. **No payment deadline** — the balance stays payable until settled or the booking is cancelled. **[BRIEF]** (§1.1 "Payment deadlines: None")
+- Extra charges: added manually by Admin/Super-Admin; **no equipment price list — every
+  charge is free-entered (what, how much, who, how paid)**; **two settlement modes** — (a) pending payment the player pays online, or (b) collected in cash and recorded in the player's payment record, noting it is an extra charge. **[BRIEF]**
+- Extra charges editable in **pending and completed** orders; record **what, how much, who recorded it, how paid**. **[BRIEF]**
+- **Cancel:** paid no-show booking cancelled by Admin/Super-Admin; amount not refunded; **pending balance removed from player's Pending Payments**. **[BRIEF]**
+- **Whole-day cancel:** bookings kept; manual refund; Super-Admin marks each **"Refund done"**; booking + payment record stay in history; pending balance removed. **[BRIEF]**
+- **No invoice/receipt** — Meta-template confirmation only. **[BRIEF]**
+- Daily reconciliation vs mock settlement export. **[ENG]**
+- Live-key swap (Razorpay) logged as pre-launch task. **[ENG]**
+
+**Exit:** register→book→pay→pending→cancel/refund-done E2E; duplicate webhook books once; cancel removes pending balance; "Refund done" keeps history.
+
+---
+
+## Phase 6 — Admin dashboard **[BRIEF §7.1]**
+
+- Ongoing orders / pending payments entry. **[BRIEF]**
+- Weekly calendar: bookings + pending orders for each day, **today up to 7 days ahead**; weekly view. **[BRIEF]**
+- **Walk-in booking:** player name + phone, **no account created**; booked slot reflected in player's dashboard. **[BRIEF]**
+- Manual payments; cancel paid no-show bookings (no refund); **reschedule into free slots only**. **[BRIEF]**
+- **Reschedule rule:** target slot must be free at that time; move is atomic (original slot released only after target secured). **[BRIEF]** (free-slot rule) + **[ENG]** (atomic ordering)
+- **Walk-in payment:** created unpaid → settled via manual payment (cash recorded) or a Razorpay payment link. **[ENG]** (brief does not specify walk-in payment collection)
+- Cash-settled extra charge recorded in the player's payment record, noting it is an extra charge. **[BRIEF]**
+- Admin scope: no restriction per sport or per Admin. **[BRIEF]**
+- Must stay in sync with players' calendar and slots. **[BRIEF]**
+- **Admin profile:** own details, "nothing fancy". **[BRIEF]** (§7.1)
+
+**Exit:** walk-in E2E; reschedule into taken slot rejected atomically; reschedule releases original slot only on success.
+
+---
+
+## Phase 7 — Super-Admin **[BRIEF §7.2]**
+
+- **Pending orders:** view + add additional charges; editable in pending and completed orders. **[BRIEF]**
+- **Transactions calendar (read-only "forever" history):** filters on all fields; **CSV download with all columns, filters applied to export, cursor-streamed** (never truncated). **[BRIEF]**
+- **Editable calendar (separate from transactions):** book manual slots; cancel paid no-show bookings; reschedule into free slots; **disable all slots on a day + note visible to all stakeholders**; whole-day cancel keeps bookings, manual refund, "Refund done" marking. **[BRIEF]**
+- Create admins / additional super-admins. **[BRIEF]**
+- Settings: all §8 items. **[BRIEF]**
+- Public page CRUD (Home/About/Enquiry/Events). **[BRIEF]**
+- Enquiries: submissions listed. **[BRIEF]**
+- Users list: all players + admins; Super-Admin can view any user's details including passwords via encrypted vault + audit log. **[BRIEF]** (password viewing required; vault is the secure implementation)
+- Events page content managed here (placeholder now, changed later). **[BRIEF]**
+
+**Exit:** CSV completeness + filter-application check; RBAC tests prove admins can't reach super-admin routes; every mutation audit-logged.
+
+---
+
+## Phase 8 — PWA polish + hardening + launch
+
+- SW strategies (NetworkOnly `/api/*`); deferred update prompt during holds/payments; **offline shell scope: shell + static pages + fonts + icons only; slot/availability data never offline-cached**. **[ENG]**
+- Security headers, Docker hardening, backups, uptime alerts with thresholds (RAM >85%, disk >80%, CPU >90%). **[ENG]**
+- Full Vitest + Playwright + k6 suite vs budgets (JS <150KB, CSS <30KB, LCP <2.5s, CLS <0.1, INP <200ms, TTFB <600ms, Lighthouse mobile >90, PWA 100). **[ENG]**
+- **Backup restore drill before launch, then monthly.** **[ENG]** (STACK says monthly; pre-launch drill added)
+- Live-key swap: Razorpay, WhatsApp templates — functionality already proven on mocks. **[ENG]**
+
+**Exit:** all suites green; restore drill done; live payments + OTP verified in production.
+
+---
+
+## Brief-to-roadmap coverage
+
+| Brief item | Phase |
+|---|---|
+| Register: username, phone+OTP, password, tagline, security Q&A | 2 |
+| Login / forgot password via security question | 2 |
+| Profile: 14 fighter avatars, details, phone re-verify, password/security edit | 2 |
+| Booking UI: sport cards, date strip, per-court timelines, grid/list, markers | 4 |
+| Multi-slot/court, one sport+date, 5-min hold | 4 |
+| Advance/full payment, pending balance, extra charges (2 modes, editable) | 5 |
+| Cancellation/refund/reschedule rules, "Refund done" | 5 |
+| WhatsApp: OTP + confirmation (player + admin), no invoice | 2, 5 |
+| Admin: orders, weekly calendar, walk-in, manual pay, cancel, reschedule | 6 |
+| Super-Admin: 8 pages incl. forever CSV, editable calendar, enquiries, users | 7 |
+| Settings: all §8 configurables, no offers, no per-sport admin scope | 3 |
+| Public pages: Home/About/Enquiry/Events, install app | 1 |
+| PWA, SEO, contrast, budgets | 1, 8 |
+
+## Out of scope
+
+- **VPS migration** (Atlas + ImageKit → self-hosted Hostinger) — separate plan, later day.
+- Real payment/OTP delivery until live keys are swapped in Phase 8.
+
+---
+
+## Build log
+
+### 2026-11-11 — Home page complete + site chrome overhauled (owner-directed, section-by-section)
+
+- **Home = 5 sections + 1 shared closer** (owner framing): video hero carousel →
+  experience band → booking steps (3 cards + Visit card) → 12-card testimonial
+  marquee wall → First Visit alternating rows → shared `CloserCta`. No footer
+  by original brief decision; no events section on home. **[BRIEF §3]**
+- **First Visit slabs**: flat navy "sliced slab" polygons (matte / sheen / hairline-grid
+  finishes cycling by row, folded back-slab, hover rotate) behind clean rectangular
+  photos; red dot dropped on owner order. All copy via `data/mock/home.js`. **[ENG]**
+- **Closer** extracted to shared `components/closer-cta.tsx` (all public pages except
+  Enquiry pass their own copy); reverted one unapproved enhancement pass. **[ENG]**
+- **404** rebuilt (~100 lines): ambient stage, solid numeral + red full stop, dual CTAs,
+  nav-destination recovery grid from `ui.navigation.links`; copy in `ui.stubs.notFound`
+  (+ `eyebrow`). Screenshot-verified. **[ENG]**
+- **Navbar rebuilt from scratch** (`components/nav/navbar.tsx`, 575 lines, single-file
+  system; old `install-button.tsx`/`mobile-menu.tsx` deleted): raw transparent lockup
+  as a huge logo-home-link (no chip/ring/crop, brightness-corrected), Home tab removed,
+  absolute-centred editorial links (natural case, red sweep hover, measured sliding
+  active bar), red login pill desktop-only, hero-language compact install button
+  mobile-only, full mobile drawer (stagger, numerals, real hero `PwaInstallButton`,
+  Escape/backdrop/route-close, scroll-lock, focus return). Menu open/close labels added
+  to `ui.navigation` (no hardcoded copy). **[ENG]**
+- **Scroll progress** (`components/ui/scroll-stroke.tsx`): bright track + vivid
+  glow-free gradient fill, re-seated under the taller bar (top-28). **[ENG]**
+- **Footer created** (`components/nav/footer.tsx`, ~513 lines — reverses the earlier
+  no-footer stance on explicit owner order): enlarged raw logo, tagline removed
+  (lives inside the mark), labeled Instagram/YouTube/Facebook pills with hand-drawn
+  stroke glyphs (installed lucide has no brand icons), canonical social URLs
+  (IG redirect wrappers + tracking params stripped), venue address card set as a
+  stacked signboard with Maps deep-link derived from the mock address, Explore links
+  with numerals + active-route state, watermark, centered copyright. New `ui.footer`
+  block (headings, directions/rights labels, address, socials) in mock + zod schema;
+  flows through `getUi()` with zero call-site changes. Rendered globally in
+  `app/layout.tsx` (`#contact` anchor, `print:hidden`). **[ENG]**
+- **Date-strip approach confirmed** (owner question): no date library in the tree
+  (no date-fns/dayjs) and no booking-date code exists yet — booking UI lands in
+  Phase 4. Dates will be a runtime-computed rolling window from
+  `settings.bookingWindowDays` (7, admin-tunable 1–30) minus `disabledDays`
+  (`isDateDisabled()` already exists), using plain `Date` + YYYY-MM-DD. Nothing
+  manual, nothing to install. **[ENG]**
+- Checks: `typecheck` + `lint` + 14 unit tests green (mock files live in
+  `pages/`/`catalog/`/`booking/`/`people/` folders + root globals; only
+  `data/site.js` imports them); navbar/footer screenshot-verified
+  (desktop + mobile) via temp Playwright spec (deleted after).
+- **Remaining dead code:** `components/ui/count-up.tsx` is unconsumed scaffolding —
+  removal pending owner call.
+- **Pending nits & assets:** `#install-app` anchor section missing — the mobile
+  install fallbacks (hero pill + navbar button) link to `/about#install-app`, which
+  renders nothing today (proposed, never approved); `owner.png` is 84×252px and soft
+  at display size — bigger export pending from owner; home hero's accent-word rotator
+  has the same width-follows-word issue fixed on About (one-line port, unapproved).
+- **Phase 1 exit gates still open:** no `robots`/`sitemap` routes, no JSON-LD, no
+  Lighthouse/axe pass yet (metadata + ISR + contrast are in; the audit gates wait
+  for all public pages to settle).
+- **Second roadmap audit fixed its own overclaims:** `output: 'standalone'` was missing
+  from `next.config.mjs` while the Dockerfile deploys `.next/standalone` (image build
+  was broken — now enabled); Husky/lint-staged, k6 scripts, and loading/toast/
+  empty-state/error-boundary patterns were claimed but never built — roadmap now marks
+  each pending instead of pretending (toast system since built for real — see below). Stale `date-fns` mention removed from the
+  `optimizePackageImports` comment (no date library in the tree).
+- **Font self-hosted** (owner: brand type failed offline): Google serves Plus Jakarta
+  Sans as a single variable file — committed it as
+  `public/fonts/plus-jakarta-sans-latin-variable.woff2` and switched `app/layout.tsx`
+  from `next/font/google` to `next/font/local`. Zero Google fetch at build or runtime
+  (verified: no gstatic/googleapis refs in the bundle); type renders offline and in the
+  installed PWA. Variable range covers all used weights (400/600/700/800).
+- **Mock folder reorganized** (owner: was confusing): `site-content.js` held stale
+  home/about copies contradicting the live `home.js`/`about.js` — removed, with a scope
+  header so only module-less pages (enquiry, events) live there; dead `sportsIntro`
+  block + schema removed (zero consumers); `numbers` kept and documented as reserved
+  for the About stats strip; tests updated (enquiry content, home/about null-split,
+  new About hero+closer test). (`numbers` later removed entirely with the rejected
+  stats strip.)
+- **About page complete** (owner-declared done, 5 sections, one-at-a-time review):
+  image hero carousel (`components/about/about-carousel.tsx`, full-bleed cover biased
+  to frame tops, mobile arrows, width-follows-word accent rotator) on owner shots from
+  `public/about-images/` → paused portrait walkthrough (`about-video.tsx`,
+  metadata-only preload, red-core play, labeled mute pill, click/arrow-key seek, live
+  duration badge) on `public/videos/about/about-portrait-video.mp4` → owner spotlight
+  (`about-owner.tsx`, compact framed `owner.png` + placeholder quote attributed to
+  Mr MK pending his real words) → FAQ accordion (`about-faq.tsx`, single-open,
+  grid-rows animation) → shared `CloserCta` with About copy. New
+  `data/mock/pages/about.js` module + `about*` schemas + `getAboutHero()` doorway
+  (hero/video/owner/faq/closer). Rejected along the way: stats strip, story card
+  (both fully reverted). Shared CTA now closes every public page that exists (Home +
+  About; Enquiry excluded per brief).
+- **Zero-hardcode audit** (owner order, scanner-written-then-deleted): every user-facing
+  literal now flows from mocks — skip link, both "Public pages" nav labels, bottom-nav
+  "Primary", 404 "Popular destinations", all five carousel a11y labels, testimonial
+  `@Saif Sports Club` mention (new `testimonialsMeta.mention`), manifest shortcuts
+  (fallback literals removed, mapped from `ui.tabs`). Retained and disclosed as
+  non-content: aria-hidden "LOST" watermark, `aria-roledescription` taxonomy terms,
+  API/technical attributes, glyphs/symbols/numerals.
+- **Enquiry page complete** (owner review loop, form-first build): `data/mock/pages/enquiry.js`
+  + `enquiryPageSchema` + `getEnquiryPage()` doorway; `POST /api/enquiries` (zod
+  re-validation, 10/hour per-IP limit, saves to mock rows / Atlas collection — the same
+  rows the Phase 7 dashboard feed will list; proven live: valid → 201 with unique id,
+  garbage → 422); `EnquiryForm` (Name / Phone / Email ID / Question, inline mock-worded
+  errors, sending/success/slow-down states, toast on success + form reset); `EnquirySide`
+  rail (social pills + stacked address card reusing `ui.footer` rows, sticky desktop);
+  page excludes the shared CTA per the brief (form pages end in the form). Platform
+  glyphs extracted to shared `components/ui/brand-glyphs.tsx` (footer imports them —
+  visuals identical).
+- **Enquiry email via Web3Forms adapter** (`lib/email.js`, mock-first): route saves
+  first, then `notifyEnquiry()` (never throws — mail can never lose a submission);
+  mock outbox today, live on `EMAIL_PROVIDER=web3forms` + `WEB3FORMS_ACCESS_KEY` +
+  `WEB3FORMS_TO_EMAIL` (keys in `.env.example`, pending from owner).
+- **Toaster system** (`components/ui/toaster.tsx`, mounted in root layout): dependency-free
+  pub/sub, dark glass pills, green success tone (theme `#15803D` family), 4.5s
+  auto-dismiss, tap-to-dismiss, reduced-motion safe. Copy always from the caller.
+- **Events page rebuilt to owner spec (approved):** hire banner (rent-the-turf +
+  Enquire CTA) → always-rendered Ongoing / Upcoming / Past sections (empty shows an
+  honest mock-worded line, never a hole) → per-event cards (title image, name,
+  date-range chip, photo count, hover View pill) → per-event lightbox (that event's
+  photos only, caption + details, no cover badge, arrows/counter/Escape/keys,
+  scroll-lock). Dates are display-range strings (`Nov 2`, `Dec 20 – 21`) — never Date
+  types, schema annotated. Title image = `photos[0]` by backend contract (no separate
+  `cover` field); UI shows nothing extra. New `data/mock/pages/events.js` + schemas +
+  `getEventsPage()`; old `siteContent.events` removed (empty-holder rule).
+- **CTA governance confirmed:** per-page closer blocks stay (Home/About/Events each own
+  their words; Phase 7 page-CRUD edits each with its page) — centralization offered and
+  declined. Enquiry stays CTA-free.
+- **Enquiry GET viewer** (dev-only, refused in production): lists saved rows so
+  submissions are inspectable before the Phase 7 dashboard exists. Owner-verified
+  live with his own trial submits.
+- **Navbar label:** `Login / Register` (single mock string, all placements follow).
+- **Atlas linked + verified:** cluster reachable (`ping=ok`, `db=saif-sports`), `migrate`
+  indexes created across 15 collections, `securityQuestions` seeded (5 rows, upsert by
+  id). ~~App still runs `DATA_PROVIDER=mock`~~ — **flipped: `DATA_PROVIDER=atlas`
+  in `.env` (Phase 2), all reads/writes live on Atlas.
+  Stacking rule: no bulk mock seeding — each collection gets created in its proper
+  shape going forward as its feature ships (schemas + doorway readers already fix the
+  shapes).
+- **Register data layer (separate `/register` route, owner call):**
+  `data/mock/pages/register.js` + `registerPageSchema` + `getRegisterPage()`
+  (mock now, Atlas `register-page` slug later). Password minimum stays 8+
+  (`registerInputSchema`); login stays hash-check-only.
+- **OTP + register endpoints (proven live):** `POST /api/otp/send` (taken → 409,
+  5/hr/IP) → `POST /api/register` (inline single-use verify, bcrypt 12, Atlas
+  `users` insert / mock push, access + refresh JWT cookies). A standalone verify
+  endpoint was built then removed — it consumed the code before register could,
+  contradicting the single "Verify & create account" action. Dev-only
+  `GET /api/otp/inbox` peephole (refused in production) completes flows without
+  reading the server terminal.
+- **WhatsApp branch ready in `lib/notify.js`** (researched from Meta docs):
+  template send per the auth schema, env-driven name, never throws; activation
+  is token + phone ID + approved `saif_otp` + provider flip. Account-side gate
+  stands: auth-template creation denied (`code 10 / 2388185`,
+  `is_transient: false`), utility creation works but OTP content is review
+  rejected, Direct Send not enabled — all evidenced, nothing left to probe.
+- **Persistence flip (owner: register must save):** missing Atlas collections
+  seeded in proper shapes (`siteContent` 5 slugs, `settings` site+ui, 12
+  testimonials, 12 avatars (later swapped to the 14-fighter set),
+  sports/courts/slotPrices, disabledDays),
+  `DATA_PROVIDER=atlas` in `.env` (needs dev-server restart). Catalog arrays
+  seed only when empty — live edits never overwritten.
+- **Login built (owner: gate + forgot password):** `login.js` mock +
+  `loginPageSchema` + `getLoginPage()` (Atlas `login-page` slug);
+  `POST /api/login` (bcrypt check, same session cookies), recovery
+  `start`/`reset` via security question (5/hr reset limit); login form with
+  forgot flow + register switch; `/login` gated like `/register`.
+- **App chrome split (SUPERSEDED — see "Chrome single mechanism" below):**
+  ~~middleware flags `/dashboard|/pending|/profile`~~ — `middleware.ts` deleted;
+  every chrome piece self-guards by pathname. Public pages untouched.
+- **Phone E.164 (`lib/phone.js`):** 10 digits → `+91`, UI shows a `+91` chip
+  on all phone inputs; every auth route normalizes before lookup/save.
+- **Dashboard sidebar (desktop, current design):** `DashboardSidebar` (gradient-border
+  identity card with huge avatar + name + tagline, no role pill per owner call,
+  icon-chip tabs with active glow, tap-active-tab refresh) mounts on app routes md+;
+  mobile keeps the bottom tab bar + sticky top bar (mini identity + refresh button).
+  Same `ui.tabs` source as mobile. (Supersedes the early brand-medallion draft.)
+- **Logout:** `POST /api/logout` kills the refresh token server-side and
+  clears both cookies; sidebar button toasts + routes to `/login`.
+- **Layout cookie-free (owner call):** navbar probes `GET /api/me` client-side
+  and swaps to a Dashboard CTA when signed in; gates stay server-side per page.
+- **Chrome self-guards (single mechanism):** navbar, footer, sidebar, and scroll
+  line each hide on app routes by pathname (BottomNav pattern) — instant on
+  client navs, no refresh lag, no layout conditionals, no middleware.
+- **Auth hardened (owner: deleted user stayed logged in):** `sessionUser()`
+  verifies signature AND account existence — deleted users drop out on next
+  load. Wired into all 5 page gates + `/api/me`.
+- **Avatar picker (owner: wire the fighters):** 14 transparent game-art
+  portraits (`fighter-01..14.webp`, bg stripped in-house) replaced the 8 SVG
+  emblems — mock + Atlas swapped. Picker grid on `/profile` (tap + save,
+  toast on persist), `POST /api/profile/avatar` (session + allowlist
+  validated, mock + Atlas). Gate proven live (anon → 401).
+- **Login parity:** show/hide on both password fields, login success toast,
+  card hairline + glow, gradient CTAs.
+- **Register polish (owner call):** integrated `+91` prefix with divider (input
+  sanitizes to digits, pasted prefixes stripped), show/hide password toggle
+  (mock-worded labels), card hairline + red glow, gradient CTAs, section
+  dividers, richer success panel. `avatarId` stays null at signup — picked
+  later in profile (picker shipped — see "Avatar picker" above).
+- **Seed-before-code rule:** page-doc seeds land in Atlas before the schema
+  that requires them ships (old schemas strip unknown keys; new schemas on
+  old docs throw). Kills the stale-read Zod window.
+- **Taken path honest (owner: 409 confusion):** registering with an existing
+  phone now shows a banner ("already has an account" + Log in link), not a
+  field scribble — same on send and on submit. Owner's own account confirmed
+  in Atlas `users`, which also proved persistence end to end.
+- **Toast redesign (owner: size + beauty):** content-hugging width, tone ring
+  + edge glow (green/red), top hairline, 4.5s lifetime drain bar, red error
+  medallion; entrance motion untouched.
+- **Chrome single mechanism (owner: sidebar refresh lag):** layout mounts all
+  chrome unconditionally; navbar/footer/sidebar/scroll-line self-guard by
+  pathname. `middleware.ts` deleted — nothing stale on client navs, any direction.
+- **Login +91 parity:** both login phone inputs got the integrated chip,
+  divider, sanitize-to-digits, and 10-cap, mirroring register.
+- **Mobile tab bar on palette:** dark navy glass, red pill + glow on the
+  active tab, hairline top accent — desktop sidebar language, thumb size.
+- **Profile details (owner: make it godlike):** `ProfileDetails` card on
+  `/profile` (display name + tagline, same gradient-border language as the
+  avatar picker, live 200-char counter, red-ring validation, pristine-aware
+  gradient save, success toast). `POST /api/profile/details` (session +
+  trim + 1–100/0–200 validated, mock + Atlas). Saves merge into the
+  `saif-me` tab cache + fire `saif-me-changed` — sidebar + mobile top bar
+  repaint instantly, no reload. Gate proven live (anon → 401).
+- **Username is one word (owner: no spaces):** `registerInputSchema` +
+  `profileDetailsInputSchema` enforce `^\S+$` server-side; register details
+  step + profile card show mock-worded errors before submit. Live-proven
+  (`Anish The Man` rejected, `AnishTheMan` accepted, both pages 200).
+- **Phone change + re-verify (owner: add these):** `ProfilePhone` card on
+  `/profile` (current number display, +91-chip new number, send-code →
+  6-digit verify, resend/back, taken banner). Reuses `POST /api/otp/send`
+  (409 on taken) + new `POST /api/profile/phone` (session, single-use OTP,
+  re-checks clashes, 5/hr). Old number stays live until the swap. Gate
+  proven live (anon → 401).
+- **OTP glitch hunt (owner: pasted code rejected):** server flow re-proven
+  end to end (register 201 → swap 200 → session intact). Three hardenings:
+  dev OTP hashes spill to a temp file so a restart/HMR between send and
+  verify can't orphan a correct code (dev-mock only, hashes only, expiry
+  enforced); code screen shows which number it went to (`sentToLabel`);
+  429 slow-downs map to an honest message instead of "invalid".
+- **Password & security (owner: proceed):** `ProfileSecurity` card on
+  `/profile` — password rotate (current + new, show/hide, bcrypt-checked)
+  + recovery swap (own current-password gate, allowlisted question,
+  answer re-hashed at 12). Full chain proven live: register 201 →
+  wrong-current/weak rejected → 200 → login with new 200 → security
+  swap 200 → recovery with new answer 200 → login 200.
+- **Audit log + login lockout (owner: finish phase 2):** `lib/audit.js`
+  (Atlas `auditLogs`, 365-day TTL already in migrate; mock memory; never
+  throws) wired into register/login/logout/recovery/profile routes.
+  5 wrong passwords per phone → 15-min lock (423 + Retry-After, `locked`
+  copy), proven live: 4×401 then 423 locked, correct password stays
+  locked. In-memory like the rate limits (restarts clear it; lock events
+  persist in audit).
+- **Bug + roadmap sweep (owner: check everything):** tsc/lint/14 tests
+  green; no TODOs; no dangerous HTML; dev peepholes refused in prod.
+  Fixed on the spot: all 7 rate limiters now return `Retry-After` +
+  `retryAfterSecs` (brief asked for it); `enterKeyHint` on every
+  phone/OTP/password input (exit criterion).
+- **Rotation + reuse + CSRF (owner: finish phase 2):** `POST /api/refresh`
+  (single-use rotation, valid-JWT + unknown-hash → revoke-all + 401
+  `reuse`), `GET /api/me` self-heals (dead access + live refresh rotates
+  inline), page gates accept a refresh boost (no more 15-min idle kicks),
+  `lib/csrf.js` double-submit on all 12 POST routes (+ `GET /api/csrf`
+  bootstrap), `__Host-` refresh cookie in production, `authedFetch`
+  client helper (CSRF attach + one silent rotation + login redirect on
+  death) wired into all 24 client call sites. Live proof: no-token 403s,
+  rotate 200 with a fresh token, old-token replay → 401 reuse, sessions
+  revoked. Caught + fixed live: refresh JWTs needed a `jti` — same-second
+  mints were byte-identical and rotation couldn't tell them apart.
+  Still open: super-admin login path (seeds are email-only, login is
+  phone-only — moved to Phase 3 with the settings area).
+- **Auth E2E exit (owner: proceed):** `tests/e2e/auth.spec.ts` — 7 tests,
+  all passing in CI mode against the live server: happy path + gates,
+  taken 409, lockout 423 + Retry-After, rotation + replay → 401 reuse +
+  revoked, CSRF 403, rate-limit Retry-After, full profile chain through
+  recovery. Isolated phones + IP buckets per test; output dir outside the
+  project. Unit 14 + E2E 7 green.
+- **Super-admin login route (owner: phase 3 starts now):** `/super-admin/login`
+  (email + password, login-only — register can never create an admin) +
+  `POST /api/super-admin/login` (staff-only email lookup, IP limit, per-email
+  15-min lockout, audit, CSRF, rotating cookies with role claim) + gated
+  `/super-admin` shell. Live proof with a temp Atlas admin (since removed):
+  no-token 403, unknown 404, wrong 401, login 200 super-admin, shell 200,
+  authed door 307 → console, 5 wrong → 423 locked. Caught live: Atlas
+  `_id`s must be strings (ObjectId never equals the JWT sub — login 200s
+  then bounces); migrate seeds string ids now + `getUserById` has an
+  ObjectId fallback for hand-made docs. Old `/api/admin/*` removed —
+  that namespace stays free for the Phase 6 Admin stakeholder.
+- **Staff hamburger console (owner: player layout + hamburger here):**
+  `/super-admin` routes hide the public navbar/footer and mount the staff
+  chrome — desktop gets a player-twin sidebar (`StaffSidebar`: identity
+  card + icon-chip tabs + logout), small screens get a hamburger top bar
+  + left drawer with the same identity card inside (`StaffChrome`, no
+  bottom tab bar here). Role pills from `ui.staff`, identity from
+  `/api/me`. Live: demo chief login 200 → shell 200 with hamburger +
+  Console, anon 307. (First pass was hamburger-everywhere with a plain
+  bar — owner rejected, rebuilt to the split above.)
+- **Demo chiefs seeded (owner: need 2 demo accounts):** `superadmin1@gmail.com` /
+  `superadmin2@gmail.com` live as `admin-1`/`admin-2` super-admins
+  (passwords `superadmin1` / `superadmin2` in the local `.env` only —
+  deliberately guessable dev toys, must be replaced before launch). Two real migrate bugs fixed on the way: it never read
+  `.env` (now loads it without overriding production env), and the partial
+  hold index broke idempotency with a fresh timestamp every run
+  (now create-once, skip-after).
+- **Role gates + separate profiles (owner: super-admin was showing in
+  /dashboard):** player pages demand `role === 'player'` (staff → console),
+  staff areas bounce players to `/dashboard`, login doors cross-route by
+  role. Preview mode and hat-switching were built, then deleted same day
+  as over-engineering — testing across hats is separate browser profiles,
+  one login each. Proven live both ways.
+- **Phase 3 catalog console (owner: step by step, then rebuilt twice):**
+  `staffTabs` gains Sports (Trophy icon). `/super-admin/sports` is a
+  linked cards grid (full-bleed cover, price, hours/slot/advance/peak
+  glass chips, courts pill, hover lift + red glow) with a dashed + card
+  opening the add modal (pushes to the new sport page on save).
+  Tapping a card opens `/super-admin/sports/[slug]` — cinematic cover
+  with identity panel (name, description, big price, AM/PM stat chips),
+  landscape details (Identity | Cover, Pricing | Timing | Rules), courts
+  as managed cards below, a "How this sport works" note with live values
+  at the foot, danger zone folded into the details panel. Anonymous
+  detail → 307.
+- **Sports CRUD (owner: full §8):** `POST|PATCH|DELETE
+  /api/super-admin/sports` (super-admin only, CSRF, 30/hr, audit; slug
+  server-derived and immutable; cover `image` stored; DELETE cascades
+  courts + slot prices but 409s on live bookings).
+- **Courts CRUD (owner: cards + add card):** `POST|PATCH|DELETE
+  /api/super-admin/courts` (same gates; ids `<sport>-cN` immutable;
+  DELETE cascades slot prices, 409s on live bookings). Court cards show
+  resolved price/advance/slot with `· default` markers; forms pre-fill
+  sport values (clear to inherit); per-field hints + advance-money math.
+- **Pricing model (owner: sport = reference, timing = limit):** sports
+  carry `basePricePaise` + `peakStart`/`peakEnd`/`peakPricePaise` (peak
+  window must sit inside opening hours — picker min/max, client clamp,
+  server 422). Courts carry nullable `basePricePaise`,
+  `advancePercent`, `slotLengthMinutes`, `peakPricePaise` — empty means
+  follow the sport (`lib/pricing.js`: `resolveBasePrice`,
+  `resolveAdvancePercent`, `resolveSlotLengthMinutes`,
+  `resolvePeakPrice`/`isPeakSlot`/`priceForSlot`,
+  `resolveCourtView`; 23 unit tests + 3 merge tests = 26 green).
+  Discounts were built on owner order, then removed on owner order —
+  no discount fields anywhere. Per-slot override UI was started
+  without orders and fully reverted (routes, lib, tests, UI gone).
+- **Forms (owner: no lazy fields):** explicit labels (Opening time,
+  Base price per slot, Advance percentage…), helper line + live
+  `Current:` value under every input, ₹ adornments, per-field error
+  messages (never a generic blob), AM/PM everywhere, peak picker
+  clamped to opening hours. All copy in `ui.staff`, plain simple
+  English, zero jargon verified.
+- **Cover uploads:** `POST /api/super-admin/uploads` (chief-only, CSRF,
+  30/hr, JPG/PNG/WebP/AVIF ≤5MB) to ImageKit at
+  `/saif-sports/sports/sport-NN-<stamp>.<ext>`; `MEDIA_PROVIDER=imagekit`;
+  browser shrinks big photos to 1600px JPEG first; failures name the
+  cause (too large / type / connection / session expired).
+- **Sessions (owner: dead session must log out):** `SessionGuard` on all
+  signed-in routes (mount, focus, visibility, 60s) clears cache and
+  redirects to the right login door; `authedFetch` single-flights
+  refresh (kills the self-race that wiped the chief's session) and sends
+  staff to `/super-admin/login`. Proven: 0 live tokens + 5 reuse audits
+  diagnosed from Atlas, then covered.
+- **Copy pipeline (owner: seed-before-code):** mock → Atlas → schema, in
+  that order, every time. `getUi` deep-merges Atlas over mock defaults
+  (`mergeUi`, tested) so a missing key renders the mock word instead of
+  500ing the site — the ZodError class is dead.
+- **Phase 3 data layer (owner: step by step):** catalog gaps closed —
+  sports gain `advancePercent`, `basePricePaise`, peak window/price;
+  courts gain nullable price/advance/slot/peak (all inherit). Atlas
+  backfilled before schemas required them. Public pages still 200.
+- **Parked (owner calls):** avatar portraits 10 + 12 re-roll when the free
+  image cap resets; demo + E2E test accounts wiped pre-launch; Phase 1
+  exits (robots/sitemap/JSON-LD, Lighthouse/axe); `count-up.tsx` removal;
+  `#install-app` anchor; bigger `owner.png`; home accent-word rotator port.
+- **Court save 404 root-caused (owner: edit kept failing):** hand-seeded
+  Atlas courts carry ObjectId `_id` plus a legacy `id` (`bd-1`/`bd-2`/`ctf-1`)
+  while the UI addresses courts by `id` — `updateCourt`/`removeCourt`
+  matched `_id` only, so every save 404d. Both now try string `_id`,
+  then legacy `id`, then ObjectId fallback. Proven live: `PATCH bd-1`,
+  `bd-2`, `ctf-1` all 200; temp-court POST 201 + DELETE 200.
+- **Mocks retired (owner order):** `mock/catalog/courts.js`,
+  `mock/catalog/slot-prices.js`, `mock/booking/bookings.js` emptied —
+  repo-wide zero `ctf-1`/`bd-1`/`bd-2` in `data/`; Atlas is the only source.
+- **Slots layer step 1 (owner: step by step):** `lib/slots.js`
+  (`buildSlots` — hours ÷ length, short tail dropped, bad input rejected)
+  + `tests/unit/slots.test.js` (3 tests; suite 26 → 29 green).
+- **Slots read API (owner: backend-connected):** `GET
+  /api/super-admin/slots?sport=&date=` (super-admin only, no writes;
+  optional `&court=` filter) — resolves length court → sport → settings,
+  builds blocks, prices each (override → peak → base) with peak flags,
+  returns disabled-day state + note. Proven live: badminton 2 courts ×
+  18 blocks, Court 1 ₹900 base honors the owner edit.
+- **Slots grid (owner: per-court pages):** `SlotsGrid` read-only section
+  on the sport page (date picker + live `Current:` + per-court blocks
+  with price + peak markers, closed/failed/empty states); auto-reloads
+  on any sport/court save (`saif-catalog-changed`) so sport length edits
+  repaint at once. Court cards gain **Open slots** → new court page
+  (`/super-admin/sports/[slug]/[courtId]`) with court summary + its own
+  grid. Copy via `ui.staff` slots keys, seeded to Atlas. Proven live:
+  court page 200, court API 200 (1 × 18).
+- **Scoped closures spec (owner-designed, approved to build):**
+  one closure store, four levels — picked blocks, full court, full
+  sport, entire day (all sports). Row shape: date + note + optional
+  sport + optional court + optional time window; blank means wider.
+  Narrower scope wins the display; prices underneath never change.
+  Homes: court page (blocks + full court), sport page (full sport),
+  sports list page (entire days). The existing venue-wide
+  `disabledDays` row (Nov 15 maintenance) migrates into the new
+  store as an all-sports row; old readers switch to the new reader.
+- **Closures write API (step 3a):** `GET|POST|DELETE
+  /api/super-admin/closures` (super-admin, CSRF, 30/hr, audit;
+  venue/sport/court/window scopes; target must exist; no past dates;
+  exact-duplicate 409). Proven live: court-scope 201 → dupe 409 →
+  bad court 404 → past 422 → day-read 1 → remove 200, zero residue.
+- **Scoped display + court-page shut UI (step 3b, careful):**
+  blocks carry closed + note (narrower wins, tested); shut blocks
+  render dimmed with note; full-shut courts get a banner. Block
+  editor shuts one block with a note or reopens it; per-court panel
+  lists the date's shuts with Reopen + shuts the full court. Price
+  writes on shut blocks refused server-side. Proven live: 2 blocks
+  shut with note, price 422, sister court 0 shut, reopen clean.
+  33 tests green. Sport-page + list-page shut UI next.
+- **Venue shut days (list page):** Shut days section under the sport
+  cards — venue dates + notes, add with confirm-free form, two-tap
+  reopen. Proven live: add tomorrow → whole venue shut on every
+  court, reopen clean, only the Nov 15 row remains.
+- **Sport shut UI:** sport page grid gains a Shut sport days panel
+  (note + close, active rows with Reopen). Proven live: whole
+  badminton shut 18/18 on both courts, cricket 0, reopen clean.
+- **Two UI bugs (owner eyeball):** peak hint called itself Special
+  price — reworded to Busy-hours price (Special now means only
+  per-block overrides; verified on the live sport page); clear
+  buttons stay disabled at 0 specials so empty confirms are gone.
+- **Trap audit (owner: check for traps):** two real finds, both
+  fixed and proven — closures had no uniqueness guard (exact dupes
+  possible under race; now a unique date/sport/court/window index,
+  old duplicate index dropped, verified in Atlas), and the shut-note
+  box state was shared between editor and panels (now split).
+  Checked clean: scope resolver ranks, id preservation for Reopen,
+  elapsed/venue guard order, mock parity, no TODOs. 33 green.
+- **Still open in Phase 3:** cache allowlist on save (no calls exist;
+  moot today — every page is `force-dynamic`, real work when static
+  caching lands).
+- **Closures store step 1 (owner: four levels, careful):**
+  `closures` collection (date + note + optional sport/court/window;
+  court needs its sport, window needs both ends) + schema tests
+  (suite 29 → 31) + one-time migrate from `disabledDays`.
+  Proven live twice: Nov 15 maintenance moved as an all-sports row,
+  old list untouched, re-run makes no duplicate. Readers switch next.
+- **Closures readers switched (owner: don't disturb flow):** staff
+  grid + price guards now read the new store; venue whole-day rows
+  keep the exact old meaning, mock store carries the same row.
+  Proven live on Nov 15: grid reads closed + note, price write still
+  refused. Nothing visible changed. Scoped display + writers next.
+- **Recovery questions CRUD (Phase 3 leftover):**
+  `GET|POST|PATCH|DELETE /api/super-admin/questions` (super-admin,
+  CSRF, 30/hr, audit; ids frozen, wording edits; hand-made ObjectId
+  rows matched like courts) + Recovery questions section on the
+  settings screen (numbered list, add/edit in place, two-tap
+  remove, toasts). Proven live: 5 → add → edit → remove → 5.
+- **Per-slot write API (owner: all properties apply):** `POST|DELETE
+  /api/super-admin/slot-prices` (super-admin, CSRF, 30/hr, audit; set
+  one block, clear one block, Apply-to-all clears the court's specials
+  court-wide). Each write is checked against the live properties: court
+  + sport exist, date not closed (422), block is a real derived block
+  from sport hours ÷ resolved length (422). Proven live: set 50000 →
+  reads back with override flag → clear → back to sport price →
+  apply-all cleared 1; off-grid 422, unknown court 404. UI editing on
+  the court page is next.
+- **Per-block editing UI (owner: on the court page):** the court's
+  blocks are touchable — tap a block to set its price (₹ in, paise
+  out, pre-filled + Current shown) or clear it back; specials wear a
+  violet marker, peak keeps amber. Apply-to-all bar with live special
+  count + two-tap confirm clears the court's specials court-wide.
+  Closed dates refuse with their own message; bad prices red-ring.
+  Sport-page grid stays read-only. Proven live: court page 200.
+- **Elapsed-block guard (owner: past dates were writable):**
+  past dates and already-ended blocks refuse with `elapsed` (422);
+  grid date picker starts at today and passed blocks are untappable
+  with the reason on them. Proven live: yesterday 422, today 200.
+- **Settings write route (numbers only, venue words excluded):**
+  `GET|PATCH /api/super-admin/settings` (super-admin, CSRF, 30/hr,
+  audit; window 1–30, length 15–240, advance 0–100, hold 1–30).
+  Proven live: 7 → 10 → 422 on 31 → back to 7. UI field next.
+- **Settings screen (numbers only):** new Settings tab in the console
+  (sidebar + drawer, gear icon) → Booking numbers page: hero numeral
+  with live pickable date range, one icon card per number with helper
+  + Current pill, per-field errors with red ring, toast on save.
+  Proven live: page 200, save 200.
+- **Fallback cards removed (owner: why complicate):** audit proved the
+  fallbacks unreachable — every sport carries its own length (schema
+  requires it) and its own advance (both live sports do). Screen is
+  now days-ahead + hold only; stored values stay as a silent safety
+  net, shown nowhere. Page 200 live with zero `Fallback` text.
+- **Loose ends flagged (not hidden):** `otpExpiryMinutes` sits in
+  storage but no code reads it (login flow uses the server env);
+  mock-mode catalog is hollow (courts/slots/bookings emptied);
+  hand-made court docs carry dual IDs (ObjectId + legacy string).
+- **Clear scope + wording (owner: Apply-to-all confused):** the
+  card now says Special prices on this court with two plain buttons —
+  Clear this day (this date only) and Clear all dates (whole court) —
+  each with its own confirm and a count in the success toast. Proven
+  live: day-clear kept tomorrow's special, all-clear removed it.
+- **Infinite-loading root-caused (owner: every file save stuck the
+  page):** only 2 calls in the app had timeouts — every data fetch
+  could hang forever with no message while the dev server recompiled,
+  and the grid showed blank while waiting. Now every `authedFetch`
+  call caps at 25s into the normal failed + Retry path, and the grid
+  shows Loading first. Refresh 8s + probe 10s caps stay.

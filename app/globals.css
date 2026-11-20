@@ -1,0 +1,255 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand (from palette-font.pdf) */
+  --color-navy: #0b1f4d;
+  --color-blue: #1f3a93;
+  --color-red: #dc2626;
+  --color-page: #ffffff;
+  --color-section: #f8fafc;
+  --color-tint: #eef2ff;
+  --color-highlight: #fef2f2;
+  --color-text: #0f172a;
+
+  /* Slot states */
+  --color-pending: #f59e0b;
+  --color-paid: #16a34a;
+  --color-refunded: #0d9488;
+  --color-booked: #e5e7eb;
+  --color-disabled: #475569;
+
+  /* AA-safe status colors on white (STACK §11) */
+  --color-paid-aa: #15803d;
+  --color-refunded-aa: #0f766e;
+
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 1rem;
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.06), 0 1px 3px 0 rgb(15 23 42 / 0.1);
+}
+
+:root {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html {
+  scrollbar-gutter: stable;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #060f28;
+  color: #fff;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Brand text selection. */
+::selection {
+  background-color: var(--color-red);
+  color: #fff;
+}
+
+/* Tight display headings, app-wide. */
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* Accessible focus, on-brand everywhere. */
+:focus-visible {
+  outline: 2px solid var(--color-red);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Slim dark scrollbar, app-wide. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #060f28;
+}
+::-webkit-scrollbar-thumb {
+  background: #1f3a93;
+  border-radius: 8px;
+  border: 2px solid #060f28;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #dc2626;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #1f3a93 #060f28;
+}
+
+/* Respect reduced motion globally (STACK §6). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .hero-drift {
+    animation: none;
+  }
+  .install-ping {
+    animation: none;
+  }
+  .wall-track {
+    animation: none;
+  }
+}
+
+/* Safe-area helpers for mobile chrome. */
+.safe-top {
+  padding-top: var(--safe-area-top);
+}
+
+.safe-bottom {
+  padding-bottom: calc(var(--safe-area-bottom) + 0.5rem);
+}
+
+/* Hide scrollbars on rails while keeping scrollability. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Install button pulse ring: slow attention draw on the action circle. */
+@keyframes install-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+.install-ping {
+  animation: install-ping 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Testimonial wall marquee: seamless vertical loop (content duplicated once). */
+@keyframes wall-up {
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+.wall-track {
+  animation-name: wall-up;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.wall-track:hover {
+  animation-play-state: paused;
+}
+
+/* Slab sheen sweep on hover (First Visit blade). */
+.slab-sheen {
+  opacity: 0;
+  transition: opacity 700ms ease-out;
+}
+
+.group:hover .slab-sheen {
+  opacity: 1;
+}
+
+/* Scroll reveal (Reveal component): transform + opacity only. */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Toast entrance (Toaster component): rise + fade, transform/opacity only. */
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-enter {
+  animation: toast-enter 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Toast lifetime bar (Toaster component): drains over the 4.5s auto-leave. */
+@keyframes toast-life {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.toast-life {
+  animation: toast-life 4.5s linear forwards;
+}
+
+/* Hero carousel: progress bar + accent-word swap. */
+@keyframes hero-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.hero-progress {
+  animation-name: hero-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  transform-origin: left;
+}
+
+/* Hero carousel: progress bar. */
+
+/* Slow cinematic drift on hero media (transform-only, GPU friendly). */
+@keyframes hero-drift {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+
+.hero-drift {
+  animation: hero-drift 9s ease-out forwards;
+  will-change: transform;
+}
