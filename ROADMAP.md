@@ -141,7 +141,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - **Dashboard** slot-booking tab: sport cards → date strip (**"Mon 9 Nov" format**, 7-day window) → per-court timelines (**"Pick a time slot" heading**, **grid/list toggle**, **3-hour rows** driven by operating hours, **red current-time marker with time label**, hatched past, blue-outline available, **"Court 1" / "Court 2" block headings per court**) → multi-slot/multi-court, **single-sport + single-date per session** → 5-min hold (partial unique index + transaction + idempotent "slot taken"). Booking screen has a **back arrow** in the header. **[BRIEF]**
 - **Advance % weighted by slot price per court** for multi-court bookings. **[BRIEF]** (owner answer)
 - SSE availability + refetch-after-mutation; slot grids never lazy/cached; pending-payments summary on landing page. **[BRIEF]** (pending summary required)
-- **Player dashboard tabs:** Slot Booking, Profile, Pending/Active Payments, **Events ("Coming soon" placeholder)**. **[BRIEF]** (§5 lists all four)
+- **Player dashboard tabs:** Slot Booking, Profile, Pending/Active Payments. **[BRIEF]** (§5 lists all four) — ~~Events ("Coming soon" placeholder)~~ **removed on owner order (2026-11-20): events are a Super-Admin-managed public page with full CRUD, not a player tab.**
 - Native feel: instant `useOptimistic` selection, sticky selected-slots bar above bottom nav, bottom sheet for payment option. **[ENG]**
 
 **Exit:** k6 same-slot race — exactly one winner; hold expiry releases cleanly; one-handed mobile booking.
