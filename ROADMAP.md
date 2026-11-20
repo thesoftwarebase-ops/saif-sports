@@ -678,18 +678,13 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   header + date strip (window days, `Mon 9 Nov` style, shut dates
   hatched unpickable, today preselected); unknown sport bounces to
   the cards. Proven live as a temp player: 7 pills, strip, back;
-  account wiped.
-- **Slot chart (owner spec, adapted to scope):** midnight panel
-  (Grotesk self-hosted, zero network) with 24 hourly columns;
-  bar height is the price tier (base 58, special 72, peak 92);
-  per-block tap targets; shut/held/booked/past each keep their
-  look; white bubble spans picked columns with range + total.
-  Grid/list toggle + picked bar kept. Proven live as a player.
+  account wiped. Timelines next.
 - **Dashboard landing rebuilt (owner: godlike):** cinematic dark
-  sport cards (cover or gradient, name only, red baseline, hover
-  lift) + pending-payments strip shown only when money is owed.
-  Proven live as a registered temp player; account wiped after.
-  Two self-inflicted false trails on the way (truncated
+  sport cards (cover or gradient, hours/courts/advance chips, From
+  price hero, Book pill) + pending-payments strip (owed total or
+  All-clear empty state). Proven live as a registered temp player:
+  200 with hero, strip, both cards, booking links; account wiped
+  after. Two self-inflicted false trails on the way (truncated
   output hid courts; question ids are sq1-style, not hex) — app was
   right both times.
 - **Still open in Phase 3:** cache allowlist on save (no calls exist;

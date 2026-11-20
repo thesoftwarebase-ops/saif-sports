@@ -22,14 +22,6 @@ const jakarta = localFont({
   display: 'swap',
 })
 
-// Self-hosted Space Grotesk (variable 400–700, latin) for the player
-// slot panels — same zero-network rule as the brand type.
-const grotesk = localFont({
-  src: '../public/fonts/space-grotesk-latin-variable.woff2',
-  variable: '--font-grotesk',
-  display: 'swap',
-})
-
 export async function generateMetadata(): Promise<Metadata> {
   const [settings, ui] = await Promise.all([getSettings(), getUi()])
   return {
@@ -69,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // client navigations swap instantly. The layout always mounts everything —
   // conditional mounting here would go stale on client-side transitions.
   return (
-    <html lang="en" className={`${jakarta.variable} ${grotesk.variable}`}>
+    <html lang="en" className={jakarta.variable}>
       <body className="min-h-dvh bg-[#060f28] font-sans text-white antialiased">
         <ScrollStroke />
         <a

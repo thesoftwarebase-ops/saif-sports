@@ -142,7 +142,6 @@ export async function GET(request: Request) {
           end: b.end,
           pricePaise,
           peak: peak.pricePaise !== null && isPeakSlot({ slotStart: b.start, window: peak.window }),
-          special: override !== null,
           status,
           note: shut ? (shut as { note: string }).note : null,
         })
