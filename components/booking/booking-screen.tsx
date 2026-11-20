@@ -52,6 +52,7 @@ export interface BookingScreenCopy {
   payMarkFailedLabel: string
   payPaidLabel: string
   payPaymentFailedLabel: string
+  payTakenLabel: string
   loadFailedLabel: string
   retryLabel: string
   loadingLabel: string
@@ -136,6 +137,7 @@ export function BookingScreen({
   const [payStatus, setPayStatus] = useState<'created' | 'captured' | 'failed' | null>(null)
   const [capturing, setCapturing] = useState(false)
   const [captureFailed, setCaptureFailed] = useState(false)
+  const [taken, setTaken] = useState(false)
   const rails = useRef(new Map<string, HTMLDivElement | null>())
   const ticking = useRef(false)
 
@@ -273,6 +275,7 @@ export function BookingScreen({
 
   const openPay = () => {
     setOrderFailed(false)
+    setTaken(false)
     setOrderId(null)
     setOrdering(false)
     setPayStatus(null)
@@ -282,8 +285,9 @@ export function BookingScreen({
   }
 
   const closePay = () => {
-    if (orderId !== null) {
+    if (orderId !== null || taken) {
       setPicked([])
+      setTaken(false)
       setPayMode('advance')
       setReloadKey((k) => k + 1)
     }
@@ -333,7 +337,9 @@ export function BookingScreen({
         }),
       })
       if (!res.ok) {
-        setOrderFailed(true)
+        const data = await res.json().catch(() => null)
+        if (data?.code === 'taken') setTaken(true)
+        else setOrderFailed(true)
         setOrdering(false)
         return
       }
@@ -693,12 +699,17 @@ export function BookingScreen({
                 <p className="mt-2 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payDoneLabel}</p>
               </>
             )}
-            {orderFailed && (
+            {orderFailed && !taken && (
               <p role="alert" className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
                 {copy.payFailedLabel}{' '}
                 <button suppressHydrationWarning type="button" onClick={startOrder} className="underline underline-offset-2">
                   {copy.retryLabel}
                 </button>
+              </p>
+            )}
+            {taken && (
+              <p role="alert" className="mt-3 rounded-2xl bg-amber-400/10 px-4 py-2.5 text-[13px] font-bold text-amber-200 ring-1 ring-amber-400/40">
+                {copy.payTakenLabel}
               </p>
             )}
             {dev && payStatus === 'created' && (
@@ -747,7 +758,7 @@ export function BookingScreen({
               </p>
             )}
 
-            {orderId === null && (
+            {orderId === null && !taken && (
               <button
                 suppressHydrationWarning
                 type="button"

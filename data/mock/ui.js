@@ -304,6 +304,7 @@ export const ui = {
     payMarkFailedLabel: 'Mark failed',
     payPaidLabel: 'Paid',
     payPaymentFailedLabel: 'Payment failed. The booking stays in Pending.',
+    payTakenLabel: 'These slots were just booked. Pick other blocks.',
   },
   profile: {
     avatarHeading: 'Choose your avatar',

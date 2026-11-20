@@ -835,3 +835,11 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   90000/90000; re-capture 200 applied 0; advance booking → failed stays
   pending 0/100000; bad webhook sig 403, good sig 200 noop; landing
   200 with owed strip; wiped to zero. Next: pending fill.
+- **Taken message (owner log read: 1× 201 then 3× 409):** the 201 was
+  real — two cricket-football blocks booked pending, zero orphan holds.
+  The 409s were re-book attempts on taken slots, but the sheet showed a
+  generic error + Retry, inviting the loop. The sheet now reads the
+  `taken` code and shows its own amber line with no Retry; Pay hides,
+  close clears picks and repaints. Live: foreign slot → 409 taken,
+  page 200 with the line; temp account wiped (owner's two pending
+  bookings left untouched).
