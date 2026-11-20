@@ -626,7 +626,7 @@ export function BookingScreen({
                 onClick={openPay}
                 className="flex min-h-[44px] items-center rounded-full bg-red px-5 text-[13px] font-extrabold text-white transition-all hover:brightness-110 active:scale-[0.98]"
               >
-                {copy.payOpenLabel} · {inr(total)}
+                {copy.payOpenLabel}
               </button>
             </div>
           </div>
@@ -646,15 +646,10 @@ export function BookingScreen({
                   <p className="text-[13px] font-bold text-white">
                     {s.courtName} · {s.start}–{s.end}
                   </p>
-                  <p className="shrink-0 text-[13px] font-extrabold text-white">{inr(s.pricePaise)}</p>
+                  <p className="shrink-0 text-[13px] font-extrabold text-white tabular-nums">{inr(s.pricePaise)}</p>
                 </li>
               ))}
             </ul>
-
-            <p className="mt-4 flex items-center justify-between text-[14px] font-extrabold text-white">
-              <span>{copy.payTotalLabel}</span>
-              <span>{inr(total)}</span>
-            </p>
 
             <div className="mt-3 grid gap-2" role="radiogroup" aria-label={copy.payTitle}>
               <button
@@ -671,7 +666,7 @@ export function BookingScreen({
                   <span className="block text-[14px] font-extrabold text-white">{copy.payAdvanceLabel}</span>
                   <span className="mt-0.5 block text-[12px] font-semibold text-white/55">{copy.payAdvanceHint}</span>
                 </span>
-                <span className="shrink-0 text-[15px] font-black text-white">{inr(advance)}</span>
+                <span className="shrink-0 text-[15px] font-black text-white tabular-nums">{inr(advance)}</span>
               </button>
               <button
                 suppressHydrationWarning
@@ -687,8 +682,18 @@ export function BookingScreen({
                   <span className="block text-[14px] font-extrabold text-white">{copy.payFullLabel}</span>
                   <span className="mt-0.5 block text-[12px] font-semibold text-white/55">{copy.payFullHint}</span>
                 </span>
-                <span className="shrink-0 text-[15px] font-black text-white">{inr(total)}</span>
+                <span className="shrink-0 text-[15px] font-black text-white tabular-nums">{inr(total)}</span>
               </button>
+            </div>
+
+            <div className="mt-3 rounded-2xl bg-red/[0.08] px-4 py-4 text-center ring-1 ring-red/30">
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/50">
+                {payMode === 'advance' ? copy.payAdvanceLabel : copy.payFullLabel}
+              </p>
+              <p className="mt-1 text-4xl font-black tracking-tight text-white tabular-nums">{inr(dueNow)}</p>
+              <p className="mt-1 text-[12px] font-bold text-white/50 tabular-nums">
+                {copy.payTotalLabel} {inr(total)}
+              </p>
             </div>
 
             {orderId !== null && (
