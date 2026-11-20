@@ -47,6 +47,11 @@ export interface BookingScreenCopy {
   payFailedLabel: string
   payOrderLabel: string
   payDoneLabel: string
+  payTestLabel: string
+  payMarkPaidLabel: string
+  payMarkFailedLabel: string
+  payPaidLabel: string
+  payPaymentFailedLabel: string
   loadFailedLabel: string
   retryLabel: string
   loadingLabel: string
@@ -107,10 +112,12 @@ export function BookingScreen({
   sport,
   days,
   copy,
+  dev,
 }: {
   sport: { slug: string; name: string }
   days: BookingDay[]
   copy: BookingScreenCopy
+  dev: boolean
 }) {
   const firstOpen = days.find((d) => !d.closed) ?? days[0]
   const [date, setDate] = useState(firstOpen?.date ?? '')
@@ -126,6 +133,9 @@ export function BookingScreen({
   const [ordering, setOrdering] = useState(false)
   const [orderFailed, setOrderFailed] = useState(false)
   const [orderId, setOrderId] = useState<string | null>(null)
+  const [payStatus, setPayStatus] = useState<'created' | 'captured' | 'failed' | null>(null)
+  const [capturing, setCapturing] = useState(false)
+  const [captureFailed, setCaptureFailed] = useState(false)
   const rails = useRef(new Map<string, HTMLDivElement | null>())
   const ticking = useRef(false)
 
@@ -265,6 +275,9 @@ export function BookingScreen({
     setOrderFailed(false)
     setOrderId(null)
     setOrdering(false)
+    setPayStatus(null)
+    setCaptureFailed(false)
+    setCapturing(false)
     setPayOpen(true)
   }
 
@@ -275,6 +288,30 @@ export function BookingScreen({
       setReloadKey((k) => k + 1)
     }
     setPayOpen(false)
+  }
+
+  const capture = async (outcome: 'captured' | 'failed') => {
+    if (capturing || !orderId) return
+    setCapturing(true)
+    setCaptureFailed(false)
+    try {
+      const res = await authedFetch('/api/payments/mock-capture', {
+        method: 'POST',
+        session: true,
+        body: JSON.stringify({ orderId, outcome }),
+      })
+      if (!res.ok) {
+        setCaptureFailed(true)
+        setCapturing(false)
+        return
+      }
+      setPayStatus(outcome)
+      setReloadKey((k) => k + 1)
+      setCapturing(false)
+    } catch {
+      setCaptureFailed(true)
+      setCapturing(false)
+    }
   }
 
   const startOrder = async () => {
@@ -302,6 +339,7 @@ export function BookingScreen({
       }
       const data = await res.json()
       setOrderId(data.order?.id ?? null)
+      setPayStatus('created')
       setOrdering(false)
     } catch {
       setOrderFailed(true)
@@ -663,17 +701,64 @@ export function BookingScreen({
                 </button>
               </p>
             )}
+            {dev && payStatus === 'created' && (
+              <div className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-3 ring-1 ring-dashed ring-white/15">
+                <p className="text-[12px] font-semibold text-white/55">{copy.payTestLabel}</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button
+                    suppressHydrationWarning
+                    type="button"
+                    onClick={() => capture('captured')}
+                    disabled={capturing}
+                    aria-disabled={capturing}
+                    className="flex min-h-[48px] items-center justify-center rounded-2xl bg-emerald-500/15 px-4 text-[14px] font-extrabold text-emerald-200 ring-1 ring-emerald-400/40 transition-all hover:bg-emerald-500/25 active:scale-[0.99] disabled:opacity-60"
+                  >
+                    {copy.payMarkPaidLabel}
+                  </button>
+                  <button
+                    suppressHydrationWarning
+                    type="button"
+                    onClick={() => capture('failed')}
+                    disabled={capturing}
+                    aria-disabled={capturing}
+                    className="flex min-h-[48px] items-center justify-center rounded-2xl bg-red/10 px-4 text-[14px] font-extrabold text-red-200 ring-1 ring-red/40 transition-all hover:bg-red/20 active:scale-[0.99] disabled:opacity-60"
+                  >
+                    {copy.payMarkFailedLabel}
+                  </button>
+                </div>
+                {captureFailed && (
+                  <p role="alert" className="mt-2 text-[13px] font-bold text-red-200">
+                    {copy.payFailedLabel}{' '}
+                    <button suppressHydrationWarning type="button" onClick={() => capture('captured')} className="underline underline-offset-2">
+                      {copy.retryLabel}
+                    </button>
+                  </p>
+                )}
+              </div>
+            )}
+            {payStatus === 'captured' && (
+              <p className="mt-3 rounded-2xl bg-emerald-500/10 px-4 py-2.5 text-[14px] font-extrabold text-emerald-200 ring-1 ring-emerald-400/40">
+                {copy.payPaidLabel} · {inr(dueNow)}
+              </p>
+            )}
+            {payStatus === 'failed' && (
+              <p className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
+                {copy.payPaymentFailedLabel}
+              </p>
+            )}
 
-            <button
-              suppressHydrationWarning
-              type="button"
-              onClick={startOrder}
-              disabled={ordering}
-              aria-disabled={ordering}
-              className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-red px-5 text-[15px] font-extrabold text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
-            >
-              {copy.payNowLabel} · {inr(dueNow)}
-            </button>
+            {orderId === null && (
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={startOrder}
+                disabled={ordering}
+                aria-disabled={ordering}
+                className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-red px-5 text-[15px] font-extrabold text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+              >
+                {copy.payNowLabel} · {inr(dueNow)}
+              </button>
+            )}
             <button
               suppressHydrationWarning
               type="button"

@@ -912,6 +912,11 @@ export const uiSchema = z.object({
     payFailedLabel: z.string().max(200),
     payOrderLabel: z.string().max(50),
     payDoneLabel: z.string().max(300),
+    payTestLabel: z.string().max(300),
+    payMarkPaidLabel: z.string().max(50),
+    payMarkFailedLabel: z.string().max(50),
+    payPaidLabel: z.string().max(50),
+    payPaymentFailedLabel: z.string().max(300),
   }),
   profile: z.object({
     avatarHeading: z.string().max(100),

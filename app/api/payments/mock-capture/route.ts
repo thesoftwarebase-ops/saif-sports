@@ -1,0 +1,78 @@
+import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
+
+/*
+ * POST /api/payments/mock-capture — dev-only stand-in for the Razorpay
+ * checkout + webhook round trip.
+ *
+ * Body: { orderId, outcome: 'captured' | 'failed' }. Builds the same
+ * normalized event the real webhook would and runs it through the SAME
+ * `applyCapture()` — so everything proven here holds when live keys land.
+ * Refused in production (404): real money only ever moves via webhooks.
+ */
+
+const WINDOW_MS = 60 * 60 * 1000
+const MAX_PER_WINDOW = 30
+const hits = new Map<string, { count: number; reset: number }>()
+
+function limited(ip: string) {
+  const now = Date.now()
+  const record = hits.get(ip)
+  if (!record || now > record.reset) {
+    hits.set(ip, { count: 1, reset: now + WINDOW_MS })
+    return 0
+  }
+  record.count += 1
+  if (record.count <= MAX_PER_WINDOW) return 0
+  return Math.ceil((record.reset - now) / 1000)
+}
+
+export async function POST(request: Request) {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ ok: false }, { status: 404 })
+  }
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+  const retryAfter = limited(ip)
+  if (retryAfter > 0) {
+    const res = NextResponse.json({ ok: false, code: 'slow-down', retryAfterSecs: retryAfter }, { status: 429 })
+    res.headers.set('Retry-After', String(retryAfter))
+    return res
+  }
+
+  const { verifyCsrf } = await import('@/lib/csrf.js')
+  if (!verifyCsrf(request)) {
+    return NextResponse.json({ ok: false, code: 'csrf' }, { status: 403 })
+  }
+
+  const jar = await cookies()
+  const { sessionUser } = await import('@/lib/auth.js')
+  const session = await sessionUser(jar.get('saif_access')?.value)
+  if (!session) return NextResponse.json({ ok: false, code: 'unauthorized' }, { status: 401 })
+  if (session.role !== 'player') return NextResponse.json({ ok: false, code: 'forbidden' }, { status: 403 })
+
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ ok: false, code: 'bad-body' }, { status: 400 })
+  }
+  const b = body as { orderId?: unknown; outcome?: unknown }
+  if (typeof b.orderId !== 'string' || (b.outcome !== 'captured' && b.outcome !== 'failed')) {
+    return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+  }
+
+  try {
+    const { applyCapture } = await import('@/lib/payments.js')
+    const result = await applyCapture({ orderId: b.orderId, outcome: b.outcome })
+    const { logAudit } = await import('@/lib/audit.js')
+    await logAudit({
+      actor: session.user.phone ?? session.user.id,
+      action: b.outcome === 'captured' ? 'payment.captured' : 'payment.failed',
+      target: b.orderId,
+      meta: { mock: true, applied: result.applied },
+    })
+    return NextResponse.json({ ok: true, applied: result.applied, status: result.status }, { status: 200 })
+  } catch {
+    return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
+  }
+}

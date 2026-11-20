@@ -299,6 +299,11 @@ export const ui = {
     payFailedLabel: 'Could not start payment.',
     payOrderLabel: 'Order id',
     payDoneLabel: 'Booking saved. Payment step is next.',
+    payTestLabel: 'Test only — no real money moves.',
+    payMarkPaidLabel: 'Mark paid',
+    payMarkFailedLabel: 'Mark failed',
+    payPaidLabel: 'Paid',
+    payPaymentFailedLabel: 'Payment failed. The booking stays in Pending.',
   },
   profile: {
     avatarHeading: 'Choose your avatar',

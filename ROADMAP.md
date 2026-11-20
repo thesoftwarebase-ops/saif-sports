@@ -819,5 +819,19 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   booked → same slot 409 → concurrent race exactly one 201 → bad slot
   422 → expired hold ignored → landing 200 with owed strip → wiped to
   zero. Date-vs-string trap caught live (`createdAt` Date broke the
-  landing parse — ISO strings now). Next: mock capture (success/fail)
-  + pending fill.
+  landing parse — ISO strings now).
+- **Mock capture (owner: stick with the phase):** `applyCapture()` in
+  `lib/payments.js` is the only money-state writer — mock-capture route
+  (dev-only, 404 in production) and the real `POST /api/payments/
+  webhook` (signature verify → normalize → persist raw → apply →
+  audit, always fast-200 on verified deliveries) share it. Captured:
+  payments flip, bookings gain paidPaise, fully-covered flip to paid,
+  advance leftovers stay pending with the smaller balance (no deadline).
+  Failed: payments fail, bookings stay pending with the balance owed.
+  Settled/unknown orders are 200 no-ops — idempotency lives in the
+  applier. Sheet gets dev-only Mark paid / Mark failed under a test
+  note (hidden in production via server `dev` flag), Paid / failed
+  states, Pay button gone once ordered. Live: full booking → paid
+  90000/90000; re-capture 200 applied 0; advance booking → failed stays
+  pending 0/100000; bad webhook sig 403, good sig 200 noop; landing
+  200 with owed strip; wiped to zero. Next: pending fill.

@@ -76,7 +76,13 @@ export default async function DashboardSportPage({ params }: { params: Promise<{
           retryLabel: d.retryLabel,
           loadingLabel: d.loadingLabel,
           closedLabel: d.closedLabel,
+          payTestLabel: d.payTestLabel,
+          payMarkPaidLabel: d.payMarkPaidLabel,
+          payMarkFailedLabel: d.payMarkFailedLabel,
+          payPaidLabel: d.payPaidLabel,
+          payPaymentFailedLabel: d.payPaymentFailedLabel,
         }}
+        dev={process.env.NODE_ENV !== 'production'}
       />
     </section>
   )
