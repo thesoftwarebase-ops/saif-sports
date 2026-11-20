@@ -48,6 +48,16 @@ export default async function DashboardSportPage({ params }: { params: Promise<{
         copy={{
           backLabel: d.backLabel,
           pickDateLabel: d.pickDateLabel,
+          pickSlotLabel: d.pickSlotLabel,
+          gridLabel: d.gridLabel,
+          listLabel: d.listLabel,
+          heldLabel: d.heldLabel,
+          bookedLabel: d.bookedLabel,
+          pickedLabel: d.pickedLabel,
+          clearLabel: d.clearLabel,
+          loadFailedLabel: d.loadFailedLabel,
+          retryLabel: d.retryLabel,
+          loadingLabel: d.loadingLabel,
           closedLabel: d.closedLabel,
         }}
       />
