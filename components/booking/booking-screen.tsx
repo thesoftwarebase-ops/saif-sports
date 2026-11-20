@@ -10,7 +10,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { ArrowLeft, LayoutGrid, List } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 
 export interface BookingDay {
@@ -23,8 +23,8 @@ export interface BookingScreenCopy {
   backLabel: string
   pickDateLabel: string
   pickSlotLabel: string
-  gridLabel: string
-  listLabel: string
+  peakLabel: string
+  popupCloseLabel: string
   twilightLabel: string
   morningLabel: string
   noonLabel: string
@@ -99,13 +99,13 @@ export function BookingScreen({
 }) {
   const firstOpen = days.find((d) => !d.closed) ?? days[0]
   const [date, setDate] = useState(firstOpen?.date ?? '')
-  const [view, setView] = useState<'grid' | 'list'>('grid')
   const [courts, setCourts] = useState<AvailCourt[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [picked, setPicked] = useState<string[]>([])
   const [part, setPart] = useState<'twilight' | 'morning' | 'noon' | 'evening' | null>(null)
+  const [info, setInfo] = useState<{ courtName: string; start: string; end: string; price: number; status: string; note: string | null } | null>(null)
 
   const PARTS = [
     { id: 'twilight', from: 0, to: 6 },
@@ -178,54 +178,6 @@ export function BookingScreen({
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
 
-  const timeCell = (courtId: string, s: AvailSlot) => {
-    const key = `${courtId}|${s.start}`
-    const on = picked.includes(key)
-    const seg = 'flex min-h-[58px] w-full flex-col items-center justify-center gap-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red'
-    if (s.status === 'free') {
-      return (
-        <button
-          key={s.start}
-          suppressHydrationWarning
-          type="button"
-          onClick={() => togglePick(courtId, s.start)}
-          aria-pressed={on}
-          aria-label={`${s.start} ${inr(s.pricePaise)}`}
-          className={`${seg} ${on ? 'bg-blue-600 text-white' : 'text-white hover:bg-blue-600/15 active:scale-[0.98]'}`}
-        >
-          <span className="text-[12px] font-black">{s.start}</span>
-          <span className={`text-[11px] font-bold ${on ? 'text-white/85' : 'text-white/55'}`}>{inr(s.pricePaise)}</span>
-        </button>
-      )
-    }
-    const words =
-      s.status === 'held' ? copy.heldLabel : s.status === 'booked' ? copy.bookedLabel : s.status === 'closed' ? copy.closedLabel : ''
-    return (
-      <div
-        key={s.start}
-        aria-disabled="true"
-        title={s.note ?? words}
-        className={`${seg} ${
-          s.status === 'past'
-            ? 'text-white/30'
-            : s.status === 'held'
-              ? 'bg-amber-400/10 text-amber-200/70'
-              : s.status === 'closed'
-                ? 'bg-slate-500/10 text-slate-300/70'
-                : 'bg-white/[0.07] text-white/40'
-        }`}
-        style={
-          s.status === 'past'
-            ? { backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 5px, rgba(255,255,255,0.07) 5px, rgba(255,255,255,0.07) 7px)' }
-            : undefined
-        }
-      >
-        <span className="text-[12px] font-black">{s.start}</span>
-        <span className="text-[10px] font-bold uppercase tracking-widest">{words}</span>
-      </div>
-    )
-  }
-
   const togglePick = (courtId: string, start: string) => {
     const key = `${courtId}|${start}`
     setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]))
@@ -256,10 +208,9 @@ export function BookingScreen({
 
   const todayMin = new Date().getHours() * 60 + new Date().getMinutes()
 
-  const cellFor = (courtId: string, s: AvailSlot, wide: boolean) => {
+  const timeSeg = (courtId: string, courtName: string, s: AvailSlot) => {
     const key = `${courtId}|${s.start}`
     const on = picked.includes(key)
-    const base = `relative flex min-h-[68px] ${wide ? 'w-full flex-row items-center justify-between px-4' : 'w-[96px] shrink-0 snap-start flex-col items-center justify-center px-2'} rounded-2xl text-center ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red`
     if (s.status === 'free') {
       return (
         <button
@@ -268,45 +219,50 @@ export function BookingScreen({
           type="button"
           onClick={() => togglePick(courtId, s.start)}
           aria-pressed={on}
-          aria-label={`${s.start} ${inr(s.pricePaise)}`}
-          className={`${base} ${
-            on
-              ? 'bg-blue-600 text-white ring-blue-300 shadow-[0_0_18px_rgba(37,99,235,0.55)]'
-              : 'bg-white/[0.04] text-white ring-blue-400/50 hover:bg-blue-600/15 active:scale-[0.96]'
-          }`}
+          aria-label={`${s.start} ${inr(s.pricePaise)}${s.peak ? ` ${copy.peakLabel}` : ''}`}
+          className={`flex min-h-[62px] min-w-[76px] flex-1 flex-col items-center justify-center gap-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red active:scale-[0.97] ${
+            on ? 'bg-blue-600 text-white' : s.peak ? 'text-white hover:bg-amber-400/15' : 'text-white hover:bg-blue-600/15'
+          } ${s.peak && !on ? 'shadow-[inset_0_3px_0_rgba(251,191,36,0.9)]' : ''}`}
         >
-          <span className="text-[14px] font-black tracking-tight">{s.start}</span>
-          <span className={`text-[12px] font-bold ${on ? 'text-white/85' : 'text-white/60'}`}>{inr(s.pricePaise)}</span>
+          <span className="text-[13px] font-black">{s.start}</span>
+          <span className={`text-[11px] font-bold ${on ? 'text-white/85' : s.peak ? 'text-amber-200' : 'text-white/55'}`}>
+            {inr(s.pricePaise)}
+          </span>
+          {s.peak && (
+            <span className="text-[9px] font-black uppercase tracking-widest text-amber-300">{copy.peakLabel}</span>
+          )}
         </button>
       )
     }
-    const words =
-      s.status === 'held'
-        ? copy.heldLabel
-        : s.status === 'booked'
-          ? copy.bookedLabel
-          : s.status === 'closed'
-            ? copy.closedLabel
-            : ''
+    if (s.status === 'past') {
+      return (
+        <div
+          key={s.start}
+          aria-disabled="true"
+          className="flex min-h-[62px] min-w-[76px] flex-1 flex-col items-center justify-center gap-0.5 text-white/30"
+          style={{ backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 5px, rgba(255,255,255,0.07) 5px, rgba(255,255,255,0.07) 7px)' }}
+        >
+          <span className="text-[13px] font-black">{s.start}</span>
+        </div>
+      )
+    }
+    const words = s.status === 'held' ? copy.heldLabel : s.status === 'booked' ? copy.bookedLabel : copy.closedLabel
     return (
-      <div
+      <button
         key={s.start}
-        aria-disabled="true"
-        title={s.note ?? undefined}
-        className={`${base} ${
-          s.status === 'past'
-            ? 'text-white/30 ring-white/10'
-            : 'bg-white/[0.02] text-white/40 ring-white/10'
-        }`}
-        style={
-          s.status === 'past'
-            ? { backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(255,255,255,0.06) 6px, rgba(255,255,255,0.06) 8px)' }
-            : undefined
+        suppressHydrationWarning
+        type="button"
+        onClick={() =>
+          setInfo({ courtName, start: s.start, end: s.end, price: s.pricePaise, status: words, note: s.note })
         }
+        aria-label={`${s.start} ${words}`}
+        className={`flex min-h-[62px] min-w-[76px] flex-1 flex-col items-center justify-center gap-0.5 transition-all active:scale-[0.97] ${
+          s.status === 'held' ? 'bg-amber-400/10 text-amber-200/80' : s.status === 'closed' ? 'bg-slate-500/10 text-slate-300/70' : 'bg-white/[0.07] text-white/45'
+        }`}
       >
-        <span className="text-[14px] font-black tracking-tight">{s.start}</span>
+        <span className="text-[13px] font-black">{s.start}</span>
         <span className="text-[10px] font-bold uppercase tracking-widest">{words}</span>
-      </div>
+      </button>
     )
   }
 
@@ -370,28 +326,6 @@ export function BookingScreen({
 
       <div className="mt-6 flex items-center justify-between gap-3">
         <h2 className="text-lg font-extrabold text-white">{copy.pickSlotLabel}</h2>
-        <div className="flex rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10" role="group" aria-label={copy.pickSlotLabel}>
-          {(
-            [
-              { v: 'grid', label: copy.gridLabel, Icon: LayoutGrid },
-              { v: 'list', label: copy.listLabel, Icon: List },
-            ] as const
-          ).map(({ v, label, Icon }) => (
-            <button
-              key={v}
-              suppressHydrationWarning
-              type="button"
-              onClick={() => setView(v)}
-              aria-pressed={view === v}
-              className={`flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-[13px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
-                view === v ? 'bg-red text-white' : 'text-white/60 hover:text-white'
-              }`}
-            >
-              <Icon aria-hidden className="h-4 w-4" />
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {loading && courts === null && !failed && (
@@ -459,42 +393,38 @@ export function BookingScreen({
                   : 0
                 return (
                   <div key={row.label}>
-                    <div className="mb-1.5 flex items-end justify-between gap-2 px-1">
-                      <div className="flex min-w-0 flex-1">
-                        {row.slots.map((s) => (
-                          <p key={s.start} className="min-w-0 flex-1 text-[12px] font-bold text-white/60">
-                            {to12h(s.start).replace(' ', '')}
-                          </p>
-                        ))}
-                        <p className="shrink-0 text-[12px] font-bold text-white/60">
-                          {to12h(row.slots[row.slots.length - 1]!.end).replace(' ', '')}
-                        </p>
-                      </div>
-                      {showNow && (
-                        <p className="ml-2 shrink-0 rounded-full bg-red px-2.5 py-0.5 text-[11px] font-black text-white">
-                          {nowLabel()}
-                        </p>
-                      )}
-                    </div>
-                    <div className="relative">
-                      {showNow && (
-                        <span
-                          aria-hidden
-                          className="pointer-events-none absolute -top-1 bottom-0 z-10 w-[2px] rounded-full bg-red shadow-[0_0_10px_rgba(220,38,38,0.9)]"
-                          style={{ left: `calc(${pct}% - 1px)` }}
-                        />
-                      )}
-                      {view === 'grid' ? (
-                        <div className="flex divide-x divide-blue-400/60 overflow-hidden rounded-full ring-1 ring-blue-400/60">
-                          {row.slots.map((s) => timeCell(court.id, s))}
+                    <div className="no-scrollbar overflow-x-auto pb-1">
+                      <div className="w-max min-w-full">
+                        <div className="flex items-end justify-between gap-2 px-1">
+                          <div className="flex min-w-0 flex-1">
+                            {row.slots.map((s) => (
+                              <p key={s.start} className="min-w-[76px] flex-1 text-[12px] font-bold text-white/60">
+                                {to12h(s.start).replace(' ', '')}
+                              </p>
+                            ))}
+                            <p className="min-w-[44px] shrink-0 text-right text-[12px] font-bold text-white/60">
+                              {to12h(row.slots[row.slots.length - 1]!.end).replace(' ', '')}
+                            </p>
+                          </div>
+                          {showNow && (
+                            <p className="ml-2 shrink-0 rounded-full bg-red px-2.5 py-0.5 text-[11px] font-black text-white">
+                              {nowLabel()}
+                            </p>
+                          )}
                         </div>
-                      ) : (
-                        <ul className="space-y-1.5">
-                          {row.slots.map((s) => (
-                            <li key={s.start}>{cellFor(court.id, s, true)}</li>
-                          ))}
-                        </ul>
-                      )}
+                        <div className="relative mt-1">
+                          {showNow && (
+                            <span
+                              aria-hidden
+                              className="pointer-events-none absolute -top-1 bottom-0 z-10 w-[2px] rounded-full bg-red shadow-[0_0_10px_rgba(220,38,38,0.9)]"
+                              style={{ left: `calc(${pct}% - 1px)` }}
+                            />
+                          )}
+                          <div className="flex divide-x divide-blue-400/60 overflow-hidden rounded-full ring-1 ring-blue-400/60">
+                            {row.slots.map((s) => timeSeg(court.id, court.name, s))}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )
@@ -502,6 +432,29 @@ export function BookingScreen({
             </div>
           </section>
         ))}
+
+      {info !== null && (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`${info.courtName} ${info.start}`}>
+          <span aria-hidden className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setInfo(null)} />
+          <div className="safe-bottom relative w-full max-w-sm rounded-t-[24px] bg-[#0a1735] p-5 ring-1 ring-white/15 sm:rounded-[24px]">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/45">
+              {info.courtName} · {info.start}–{info.end}
+            </p>
+            <p className="mt-1.5 text-2xl font-black tracking-tight text-white">
+              {info.status} · {inr(info.price)}
+            </p>
+            {info.note && <p className="mt-1.5 text-[13px] font-semibold leading-relaxed text-white/60">{info.note}</p>}
+            <button
+              suppressHydrationWarning
+              type="button"
+              onClick={() => setInfo(null)}
+              className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-white/[0.06] px-5 text-[15px] font-extrabold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.1] active:scale-[0.99]"
+            >
+              {copy.popupCloseLabel}
+            </button>
+          </div>
+        </div>
+      )}
 
       {picked.length > 0 && (
         <div className="fixed inset-x-4 bottom-24 z-40 md:bottom-6">
