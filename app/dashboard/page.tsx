@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getBookingsByPhone, getCourts, getSettings, getSports, getUi } from '@/data/site'
+import { getBookingsByPhone, getSports, getUi } from '@/data/site'
 
 // Player dashboard landing: cinematic sport cards (cover, price hero,
 // hours/courts/advance chips) plus the pending-payments summary strip.
@@ -16,24 +16,13 @@ export default async function DashboardPage() {
   if (!session) redirect('/login')
   // Players only — staff use a separate profile/tab.
   if (session.role !== 'player') redirect('/super-admin')
-  const [sports, ui, settings, bookings] = await Promise.all([
+  const [sports, ui, bookings] = await Promise.all([
     getSports(),
     getUi(),
-    getSettings(),
     getBookingsByPhone(session.user.phone),
   ])
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
-  const cards = await Promise.all(
-    sports.map(async (sport: { slug: string; name: string; description: string; image: string | null; operatingHours: { open: string; close: string }; slotLengthMinutes: number; basePricePaise: number; advancePercent: number | null }) => {
-      const courts = await getCourts(sport.slug)
-      return {
-        ...sport,
-        courtsCount: courts.length,
-        advance: sport.advancePercent ?? settings.defaultAdvancePercent,
-      }
-    }),
-  )
 
   const open = bookings.filter((b: { status: string }) => b.status === 'pending')
   const owed = open.reduce((n: number, b: { amountPaise: number; paidPaise: number }) => n + Math.max(0, b.amountPaise - b.paidPaise), 0)
@@ -61,13 +50,13 @@ export default async function DashboardPage() {
           </span>
         </Link>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {cards.map((sport) => (
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          {sports.map((sport: { slug: string; name: string; image: string | null }) => (
             <Link
               key={sport.slug}
               href={`/dashboard/${sport.slug}`}
               aria-label={`${d.bookLabel} ${sport.name}`}
-              className="group relative flex min-h-[220px] flex-col justify-end overflow-hidden rounded-[24px] ring-1 ring-white/10 transition-all hover:ring-red/50 active:scale-[0.99]"
+              className="group relative flex min-h-[240px] items-end overflow-hidden rounded-[28px] ring-1 ring-white/10 transition-all hover:ring-red/50 active:scale-[0.99]"
             >
               {sport.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -75,34 +64,16 @@ export default async function DashboardPage() {
                   src={sport.image}
                   alt=""
                   aria-hidden
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
                 />
               ) : (
-                <span aria-hidden className="absolute inset-0 bg-gradient-to-br from-[#16295c] via-[#0a1735] to-[#3d0a0a]" />
+                <span aria-hidden className="absolute inset-0 bg-gradient-to-br from-[#1b2f66] via-[#0a1735] to-[#4a0e0e]" />
               )}
-              <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
-              <span className="relative p-5">
-                <span className="flex flex-wrap gap-1.5">
-                  <span className="rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-bold text-white ring-1 ring-white/20">
-                    {d.hoursLabel} {sport.operatingHours.open}–{sport.operatingHours.close}
-                  </span>
-                  <span className="rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-bold text-white ring-1 ring-white/20">
-                    {sport.courtsCount} {d.courtsLabel}
-                  </span>
-                  <span className="rounded-full bg-red/25 px-2.5 py-1 text-[11px] font-bold text-red-100 ring-1 ring-red/50">
-                    {d.advanceLabel} {sport.advance}%
-                  </span>
-                </span>
-                <span className="mt-2.5 block text-xl font-black tracking-tight text-white">{sport.name}</span>
-                <span className="mt-0.5 block truncate text-[13px] font-semibold text-white/65">{sport.description}</span>
-                <span className="mt-2 flex items-baseline justify-between gap-2">
-                  <span className="text-2xl font-black tracking-tight text-white">
-                    {d.fromLabel} {inr(sport.basePricePaise)}{' '}
-                    <span className="text-xs font-bold text-white/55">{d.perSlotLabel}</span>
-                  </span>
-                  <span className="flex min-h-[44px] items-center rounded-full bg-red px-5 text-[13px] font-bold text-white shadow-[0_8px_24px_rgba(220,38,38,0.45)] transition-transform group-hover:scale-[1.04]">
-                    {d.bookLabel}
-                  </span>
+              <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+              <span aria-hidden className="absolute inset-x-8 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red/80 to-transparent" />
+              <span className="relative p-6">
+                <span className="block text-3xl font-black tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
+                  {sport.name}
                 </span>
               </span>
             </Link>
