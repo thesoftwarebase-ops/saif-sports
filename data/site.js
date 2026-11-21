@@ -240,23 +240,29 @@ export async function getRecentBookings(limit = 100) {
 // Staff pages: cursor-paged bookings by status group. Cursor is the
 // last seen `_id` (app ids embed creation time, newest first).
 // Returns the page plus the next cursor, or null at the end.
-/** @param {{ statuses: string[], cursor?: string | null, limit?: number }} args */
-export async function getBookingsPage({ statuses, cursor = null, limit = 20 }) {
+/** @param {{ statuses: string[], cursor?: string | null, limit?: number, date?: string | null }} args */
+export async function getBookingsPage({ statuses, cursor = null, limit = 20, date = null }) {
   if (provider() === 'atlas') {
     const db = await getDb()
     const query = { status: { $in: statuses } }
+    if (date) query.date = date
     if (cursor) query._id = { $lt: cursor }
     const docs = await db.collection('bookings').find(query).sort({ _id: -1 }).limit(limit + 1).toArray()
     const hasMore = docs.length > limit
     const page = hasMore ? docs.slice(0, limit) : docs
+    const countQuery = { status: { $in: statuses } }
+    if (date) countQuery.date = date
     return {
       items: page.map((d) => bookingSchema.parse(toPlain(d))),
       nextCursor: hasMore ? String(page[page.length - 1]._id) : null,
-      total: await db.collection('bookings').countDocuments({ status: { $in: statuses } }),
+      total: await db.collection('bookings').countDocuments(countQuery),
     }
   }
   const rows = bookings
-    .filter((b) => statuses.includes(b.status) && (cursor ? b.id < cursor : true))
+    .filter(
+      (b) =>
+        statuses.includes(b.status) && (!date || b.date === date) && (cursor ? b.id < cursor : true),
+    )
     .sort((a, b) => (a.id < b.id ? 1 : -1))
   const page = rows.slice(0, limit)
   return {
@@ -264,6 +270,21 @@ export async function getBookingsPage({ statuses, cursor = null, limit = 20 }) {
     nextCursor: rows.length > limit ? page[page.length - 1].id : null,
     total: rows.length,
   }
+}
+
+// Staff day rail: distinct booking dates, newest first, capped. Days
+// with zero bookings never appear — the rail is bookings, not calendar.
+export async function getBookingDates(limit = 60) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const dates = await db.collection('bookings').distinct('date')
+    return dates
+      .filter((d) => typeof d === 'string')
+      .sort()
+      .reverse()
+      .slice(0, limit)
+  }
+  return [...new Set(bookings.map((b) => b.date))].sort().reverse().slice(0, limit)
 }
 
 // Batched identity lookup for staff lists: one query for many phones.

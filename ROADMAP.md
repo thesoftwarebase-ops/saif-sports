@@ -924,6 +924,13 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Staff bookings by day (owner: days first, then pending vs
+  completed inside, godlike):** day rail (booking dates only,
+  newest default) → Active/Completed tabs with per-day counts →
+  cursor pages of identity cards. New indexed query
+  (`date + status + _id`), `getBookingDates` doorway. Live as chief:
+  2 dates → 3 day pills, day filter + face + completed tab all 200;
+  wiped.
 - **Staff bookings tabs + pages + identity (owner: layout, 1000s of
   rows, user details, godlike):** Active/Completed segmented tabs with
   live counts; cursor pages of 20 on an indexed query

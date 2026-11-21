@@ -236,6 +236,7 @@ export const ui = {
     bookingsTabCompletedLabel: 'Completed',
     bookingsNextLabel: 'Older',
     bookingsNewestLabel: 'Newest',
+    bookingsDayLabel: 'Day',
     logoutLabel: 'Log out',
     logoutToastTitle: 'Signed out.',
     logoutToastBody: 'Console locked.',

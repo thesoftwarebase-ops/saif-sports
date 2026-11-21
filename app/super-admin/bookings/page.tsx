@@ -1,7 +1,15 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getAvatars, getBookingsPage, getCourts, getSports, getUi, getUsersByPhones } from '@/data/site'
+import {
+  getAvatars,
+  getBookingDates,
+  getBookingsPage,
+  getCourts,
+  getSports,
+  getUi,
+  getUsersByPhones,
+} from '@/data/site'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +22,11 @@ const TABS = {
 function fmtDay(iso: string) {
   const [y, m, d] = iso.split('-').map(Number)
   const dt = new Date(y!, m! - 1, d!)
-  return `${dt.toLocaleDateString('en-GB', { weekday: 'short' })} ${dt.getDate()} ${dt.toLocaleDateString('en-GB', { month: 'short' })}`
+  return {
+    wd: dt.toLocaleDateString('en-GB', { weekday: 'short' }),
+    day: String(dt.getDate()),
+    mon: dt.toLocaleDateString('en-GB', { month: 'short' }),
+  }
 }
 
 function fmtRange(start: string, end: string) {
@@ -35,13 +47,22 @@ function initials(name: string) {
   return clean ? clean.slice(0, 1).toUpperCase() : '?'
 }
 
-// Staff bookings home: Active vs Completed tabs, cursor pages of 20,
-// every card carrying its player. The list query is indexed
-// (status + _id), so thousands of rows stay instant.
+function dayHref(date: string | null, tab: string) {
+  const q = new URLSearchParams()
+  if (date) q.set('date', date)
+  if (tab !== 'active') q.set('tab', tab)
+  const s = q.toString()
+  return s ? `/super-admin/bookings?${s}` : '/super-admin/bookings'
+}
+
+// Staff bookings home: day rail first, then Active vs Completed inside
+// the day, cursor-paged. Days with zero bookings never appear; every
+// query is indexed (date + status + _id), so thousands of rows stay
+// instant.
 export default async function SuperAdminBookingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; cursor?: string }>
+  searchParams: Promise<{ tab?: string; cursor?: string; date?: string }>
 }) {
   const jar = await cookies()
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
@@ -54,15 +75,19 @@ export default async function SuperAdminBookingsPage({
   const sp = await searchParams
   const tab = sp.tab === 'completed' ? 'completed' : 'active'
   const cursor = typeof sp.cursor === 'string' && sp.cursor ? sp.cursor : null
+  const dates = (await getBookingDates(60)) as string[]
+  const wantDate = typeof sp.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : null
+  const date = (wantDate && dates.includes(wantDate) ? wantDate : dates[0]) ?? null
 
-  const [ui, sports, activeCount, page] = await Promise.all([
-    getUi(),
-    getSports(),
-    getBookingsPage({ statuses: [...TABS.active], limit: 1 }).then((r) => r.total),
-    getBookingsPage({ statuses: [...TABS[tab]], cursor, limit: PAGE_SIZE }),
-  ])
-  const completedCount =
-    tab === 'completed' ? page.total : await getBookingsPage({ statuses: [...TABS.completed], limit: 1 }).then((r) => r.total)
+  const [ui, sports] = await Promise.all([getUi(), getSports()])
+  const page = date
+    ? await getBookingsPage({ statuses: [...TABS[tab]], date, cursor, limit: PAGE_SIZE })
+    : { items: [], nextCursor: null, total: 0 }
+  const otherTab = tab === 'active' ? 'completed' : 'active'
+  const otherTotal = date
+    ? await getBookingsPage({ statuses: [...TABS[otherTab]], date, limit: 1 }).then((r) => r.total)
+    : 0
+  const counts = { [tab]: page.total, [otherTab]: otherTotal } as Record<string, number>
   const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
   const courtName = new Map<string, string>()
   const sportName = new Map<string, string>()
@@ -80,42 +105,84 @@ export default async function SuperAdminBookingsPage({
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   const s = ui.staff
   const tabs = [
-    { id: 'active', label: s.bookingsTabActiveLabel, count: activeCount },
-    { id: 'completed', label: s.bookingsTabCompletedLabel, count: completedCount },
+    { id: 'active', label: s.bookingsTabActiveLabel, count: counts.active ?? 0 },
+    { id: 'completed', label: s.bookingsTabCompletedLabel, count: counts.completed ?? 0 },
   ]
+  const pageHref = (extra: { cursor?: string }) => {
+    const q = new URLSearchParams()
+    if (date) q.set('date', date)
+    if (tab !== 'active') q.set('tab', tab)
+    if (extra.cursor) q.set('cursor', extra.cursor)
+    return `/super-admin/bookings?${q.toString()}`
+  }
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
       <h1 className="text-3xl font-black tracking-tight text-white">{s.bookingsHeading}</h1>
       <p className="mt-1 text-sm text-white/60">{s.bookingsBody}</p>
 
-      <div className="mt-5 grid grid-cols-2 gap-2 rounded-2xl bg-white/[0.03] p-1.5 ring-1 ring-white/10" role="tablist" aria-label={s.bookingsHeading}>
-        {tabs.map((t) => {
-          const on = t.id === tab
-          return (
-            <Link
-              key={t.id}
-              href={t.id === 'active' ? '/super-admin/bookings' : `/super-admin/bookings?tab=${t.id}`}
-              role="tab"
-              aria-selected={on}
-              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl text-[14px] font-extrabold tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
-                on ? 'bg-red text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)]' : 'text-white/55 hover:text-white'
-              }`}
-            >
-              {t.label}
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums ${
-                  on ? 'bg-black/25 text-white' : 'bg-white/[0.06] text-white/55'
-                }`}
-              >
-                {t.count}
-              </span>
-            </Link>
-          )
-        })}
-      </div>
+      {dates.length > 0 && (
+        <>
+          <p className="mt-5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/45">
+            {s.bookingsDayLabel}
+          </p>
+          <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto px-0.5 py-1" role="listbox" aria-label={s.bookingsDayLabel}>
+            {dates.map((d) => {
+              const f = fmtDay(d)
+              const selected = d === date
+              return (
+                <Link
+                  key={d}
+                  href={dayHref(d, tab)}
+                  role="option"
+                  aria-selected={selected}
+                  className={`flex min-h-[68px] min-w-[64px] shrink-0 flex-col items-center justify-center rounded-2xl px-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.97] ${
+                    selected
+                      ? 'bg-red text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)]'
+                      : 'bg-white/[0.04] text-white ring-1 ring-white/10 hover:bg-white/[0.09] hover:ring-white/20'
+                  }`}
+                >
+                  <span className={`text-[10px] font-extrabold uppercase tracking-widest ${selected ? 'text-white/80' : 'text-red-300/90'}`}>{f.wd}</span>
+                  <span className="text-[22px] font-black leading-none">{f.day}</span>
+                  <span className={`text-[10px] font-bold ${selected ? 'text-white/80' : 'text-white/55'}`}>{f.mon}</span>
+                </Link>
+              )
+            })}
+          </div>
 
-      {page.items.length === 0 ? (
+          <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-white/[0.03] p-1.5 ring-1 ring-white/10" role="tablist" aria-label={s.bookingsHeading}>
+            {tabs.map((t) => {
+              const on = t.id === tab
+              return (
+                <Link
+                  key={t.id}
+                  href={dayHref(date, t.id)}
+                  role="tab"
+                  aria-selected={on}
+                  className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl text-[14px] font-extrabold tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
+                    on ? 'bg-red text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)]' : 'text-white/55 hover:text-white'
+                  }`}
+                >
+                  {t.label}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums ${
+                      on ? 'bg-black/25 text-white' : 'bg-white/[0.06] text-white/55'
+                    }`}
+                  >
+                    {t.count}
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
+        </>
+      )}
+
+      {date === null ? (
+        <p className="mt-4 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
+          {s.bookingsEmptyLabel}
+        </p>
+      ) : page.items.length === 0 ? (
         <p className="mt-4 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
           {s.bookingsEmptyLabel}
         </p>
@@ -187,7 +254,7 @@ export default async function SuperAdminBookingsPage({
                       <div className="mt-2.5 flex items-end justify-between gap-3 border-t border-dashed border-white/10 pt-2.5">
                         <div className="min-w-0">
                           <p className="truncate text-[13px] font-extrabold text-white tabular-nums">
-                            {fmtDay(b.date)} · {fmtRange(b.slotStart, b.slotEnd)}
+                            {fmtDay(b.date).day} {fmtDay(b.date).mon} · {fmtRange(b.slotStart, b.slotEnd)}
                           </p>
                           <p className="mt-0.5 truncate text-[11px] font-semibold text-white/45">
                             {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
@@ -204,7 +271,7 @@ export default async function SuperAdminBookingsPage({
           <div className="mt-5 flex items-center justify-center gap-2">
             {cursor && (
               <Link
-                href={tab === 'active' ? '/super-admin/bookings' : `/super-admin/bookings?tab=${tab}`}
+                href={pageHref({})}
                 className="flex min-h-[48px] items-center rounded-full px-5 text-[13px] font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white"
               >
                 {s.bookingsNewestLabel}
@@ -212,7 +279,7 @@ export default async function SuperAdminBookingsPage({
             )}
             {page.nextCursor && (
               <Link
-                href={`/super-admin/bookings?tab=${tab}&cursor=${encodeURIComponent(page.nextCursor)}`}
+                href={pageHref({ cursor: page.nextCursor })}
                 className="flex min-h-[48px] items-center rounded-full bg-red px-6 text-[13px] font-extrabold text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)] transition-all hover:brightness-110 active:scale-[0.98]"
               >
                 {s.bookingsNextLabel}

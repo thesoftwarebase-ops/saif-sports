@@ -848,6 +848,7 @@ export const uiSchema = z.object({
     bookingsTabCompletedLabel: z.string().max(50),
     bookingsNextLabel: z.string().max(50),
     bookingsNewestLabel: z.string().max(50),
+    bookingsDayLabel: z.string().max(50),
     logoutLabel: z.string().max(50),
     logoutToastTitle: z.string().max(100),
     logoutToastBody: z.string().max(200),
