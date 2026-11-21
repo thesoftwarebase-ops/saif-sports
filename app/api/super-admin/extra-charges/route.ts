@@ -97,10 +97,19 @@ export async function POST(request: Request) {
     }
     if (process.env.DATA_PROVIDER === 'atlas') {
       await db.collection('extraCharges').insertOne(record as never)
+      if (record.status === 'pending') {
+        // Active-tab membership for paid bookings with open charges.
+        await db.collection('bookings').updateOne({ _id: b.bookingId }, { $set: { hasPendingCharges: true } }).catch(() => null)
+      }
     } else {
       const { extraCharges } = await import('@/data/mock/booking/extra-charges.js')
       const { extraChargeSchema } = await import('@/data/schemas')
       extraCharges.push(extraChargeSchema.parse({ ...record, id }))
+      if (record.status === 'pending') {
+        const { bookings } = await import('@/data/mock/booking/bookings.js')
+        const bk = bookings.find((x) => x.id === b.bookingId) as unknown as Record<string, unknown> | undefined
+        if (bk) bk.hasPendingCharges = true
+      }
     }
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({
@@ -169,11 +178,27 @@ export async function PATCH(request: Request) {
       const db = await getDb()
       const r = await db.collection('extraCharges').updateOne({ _id: b.id }, { $set: patch })
       if (r.matchedCount === 0) return NextResponse.json({ ok: false, code: 'no-charge' }, { status: 404 })
+      const after = await db.collection('extraCharges').findOne({ _id: b.id })
+      const stillOpen = await db.collection('extraCharges').findOne({
+        bookingId: after.bookingId,
+        status: 'pending',
+        paymentMode: 'pending',
+      })
+      await db
+        .collection('bookings')
+        .updateOne({ _id: after.bookingId }, { $set: { hasPendingCharges: !!stillOpen } })
+        .catch(() => null)
     } else {
       const { extraCharges } = await import('@/data/mock/booking/extra-charges.js')
       const row = extraCharges.find((x) => x.id === b.id)
       if (!row) return NextResponse.json({ ok: false, code: 'no-charge' }, { status: 404 })
       Object.assign(row, patch)
+      const { bookings } = await import('@/data/mock/booking/bookings.js')
+      const stillOpen = extraCharges.some(
+        (x) => x.bookingId === row.bookingId && x.status === 'pending' && x.paymentMode === 'pending',
+      )
+      const bk = bookings.find((x) => x.id === row.bookingId) as unknown as Record<string, unknown> | undefined
+      if (bk) bk.hasPendingCharges = stillOpen
     }
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({

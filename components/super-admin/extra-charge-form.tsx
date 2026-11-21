@@ -248,7 +248,13 @@ export function ExtraChargeForm({
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-bold text-white/80">{c.label}</p>
                 <p className="text-[11px] font-semibold text-white/40 tabular-nums">
-                  {inr(c.amountPaise)} · {c.paymentMode} · {c.status}
+                  {inr(c.amountPaise)} ·{' '}
+                  {c.paymentMode === 'cash'
+                    ? copy.modeCashLabel
+                    : c.paymentMode === 'online'
+                      ? copy.modeOnlineLabel
+                      : copy.modePendingLabel}{' '}
+                  · {c.status}
                 </p>
               </div>
               <button

@@ -240,19 +240,46 @@ export async function getRecentBookings(limit = 100) {
 // Staff pages: cursor-paged bookings by status group. Cursor is the
 // last seen `_id` (app ids embed creation time, newest first).
 // Returns the page plus the next cursor, or null at the end.
-/** @param {{ statuses: string[], page?: number, limit?: number, date?: string | null, phone?: string | null }} args */
-export async function getBookingsPage({ statuses, page = 1, limit = 20, date = null, phone = null }) {
+/** @param {{ statuses: string[], page?: number, limit?: number, date?: string | null, phone?: string | null, splitCharges?: boolean }} args */
+export async function getBookingsPage({ statuses, page = 1, limit = 20, date = null, phone = null, splitCharges = false }) {
   // Numbered pages need offsets, not cursors: jumping to page N must
   // not walk N-1 pages first. The (date + status + _id) index keeps
   // skip+limit instant into the thousands — staff tooling, not a feed.
   // Phone search is exact E.164 on the indexed userPhone (the
   // user types 10 digits; normalization happens at the route).
+  // splitCharges moves the line: a paid booking with open charges is
+  // still Active; without them it is Completed. `hasPendingCharges`
+  // is maintained at every charge/capture write so tabs and counts
+  // stay single-query.
   const safePage = Math.max(1, Math.floor(page) || 1)
+  const activeSet = statuses.length === 1 && statuses[0] === 'pending'
+  const buildQuery = () => {
+    const base = {}
+    if (date) base.date = date
+    if (phone) base.userPhone = phone
+    if (!splitCharges) return { ...base, status: { $in: statuses } }
+    if (activeSet) {
+      return { ...base, $or: [{ status: { $in: statuses } }, { status: 'paid', hasPendingCharges: true }] }
+    }
+    return {
+      ...base,
+      $or: [
+        { status: { $in: statuses.filter((s) => s !== 'paid') } },
+        { status: 'paid', hasPendingCharges: { $ne: true } },
+      ],
+    }
+  }
+  const matches = (b) => {
+    if (date && b.date !== date) return false
+    if (phone && b.userPhone !== phone) return false
+    if (!splitCharges) return statuses.includes(b.status)
+    if (activeSet) return statuses.includes(b.status) || (b.status === 'paid' && b.hasPendingCharges === true)
+    if (statuses.includes(b.status) && b.status !== 'paid') return true
+    return b.status === 'paid' && b.hasPendingCharges !== true
+  }
   if (provider() === 'atlas') {
     const db = await getDb()
-    const query = { status: { $in: statuses } }
-    if (date) query.date = date
-    if (phone) query.userPhone = phone
+    const query = buildQuery()
     const total = await db.collection('bookings').countDocuments(query)
     const docs = await db
       .collection('bookings')
@@ -263,12 +290,7 @@ export async function getBookingsPage({ statuses, page = 1, limit = 20, date = n
       .toArray()
     return { items: docs.map((d) => bookingSchema.parse(toPlain(d))), total, page: safePage }
   }
-  const rows = bookings
-    .filter(
-      (b) =>
-        statuses.includes(b.status) && (!date || b.date === date) && (!phone || b.userPhone === phone),
-    )
-    .sort((a, b) => (a.id < b.id ? 1 : -1))
+  const rows = bookings.filter(matches).sort((a, b) => (a.id < b.id ? 1 : -1))
   return {
     items: rows.slice((safePage - 1) * limit, safePage * limit).map((b) => bookingSchema.parse(b)),
     total: rows.length,

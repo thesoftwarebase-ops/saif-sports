@@ -60,14 +60,14 @@ export default async function SuperAdminBookingsPage({
   else if (/^91[6-9]\d{9}$/.test(digits)) huntPhone = `+${digits}`
   else if (/^0[6-9]\d{9}$/.test(digits)) huntPhone = `+91${digits.slice(1)}`
   const first = date || huntPhone
-    ? await getBookingsPage({ statuses: [...TABS[tab]], date, phone: huntPhone, page: rawPage, limit: PAGE_SIZE })
+    ? await getBookingsPage({ statuses: [...TABS[tab]], date, phone: huntPhone, page: rawPage, limit: PAGE_SIZE, splitCharges: true })
     : { items: [], total: 0, page: 1 }
   // Enrich first-paint rows exactly like the JSON route (same shape).
   const enriched = date || huntPhone ? await enrich(first.items) : []
   const [activeTotal, completedTotal] = date || huntPhone
     ? await Promise.all([
-        getBookingsPage({ statuses: [...TABS.active], date, phone: huntPhone, limit: 1 }).then((r) => r.total),
-        getBookingsPage({ statuses: [...TABS.completed], date, phone: huntPhone, limit: 1 }).then((r) => r.total),
+        getBookingsPage({ statuses: [...TABS.active], date, phone: huntPhone, limit: 1, splitCharges: true }).then((r) => r.total),
+        getBookingsPage({ statuses: [...TABS.completed], date, phone: huntPhone, limit: 1, splitCharges: true }).then((r) => r.total),
       ])
     : [0, 0]
 

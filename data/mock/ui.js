@@ -239,7 +239,7 @@ export const ui = {
     chargesModeLabel: 'How is it settled',
     chargesModePendingLabel: 'Player pays in the app',
     chargesModeCashLabel: 'Cash collected',
-    chargesModeOnlineLabel: 'Already paid online',
+    chargesModeOnlineLabel: 'GPay',
     chargesSaveLabel: 'Save charge',
     chargesEditLabel: 'Edit',
     chargesSavedTitle: 'Charge saved.',

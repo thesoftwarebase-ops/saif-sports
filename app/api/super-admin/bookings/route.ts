@@ -55,8 +55,8 @@ export async function GET(request: Request) {
     const { getBookingsPage, getSports, getCourts, getUsersByPhones, getAvatars, getExtraChargesByBooking } = await import('@/data/site')
     const [sports, booked, otherTotal] = await Promise.all([
       getSports(),
-      getBookingsPage({ statuses: [...TABS[tab]], date: date || null, phone, page, limit: PAGE_SIZE }),
-      getBookingsPage({ statuses: [...TABS[tab === 'active' ? 'completed' : 'active']], date: date || null, phone, page: 1, limit: 1 }).then(
+      getBookingsPage({ statuses: [...TABS[tab]], date: date || null, phone, page, limit: PAGE_SIZE, splitCharges: true }),
+      getBookingsPage({ statuses: [...TABS[tab === 'active' ? 'completed' : 'active']], date: date || null, phone, page: 1, limit: 1, splitCharges: true }).then(
         (r) => r.total,
       ),
     ])

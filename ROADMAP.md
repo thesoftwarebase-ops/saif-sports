@@ -927,6 +927,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Charged-paid stays Active (owner: extras after full pay must
+  sit under active; cash/GPay record-only):** paid bookings with
+  open charges count as Active via a maintained `hasPendingCharges`
+  flag (written on charge add/edit/capture, backfilled); settled
+  charges never count. Online mode renamed GPay. Live: paid+charge
+  → active-only → pay → completed-only; wiped.
 - **Charges on paid bookings (owner: ₹500 after full payment was
   invisible and unpayable):** charge map, hero total, and balance
   route now cover fully-paid upcoming bookings. Live: full pay →
