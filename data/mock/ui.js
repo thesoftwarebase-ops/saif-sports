@@ -238,6 +238,8 @@ export const ui = {
     bookingsCancelNoLabel: 'Keep it',
     bookingsCancelledTitle: 'Booking cancelled.',
     bookingsFailedLabel: 'Could not cancel. Try again.',
+    bookingsCancelReasonLabel: 'Reason (optional)',
+    bookingsCancelReasonPlaceholder: 'No-show, rain…',
     chargesAddTitle: 'Add extra charge',
     chargesLabelLabel: 'What for',
     chargesLabelPlaceholder: 'Racket, balls, water…',
@@ -375,6 +377,8 @@ export const ui = {
     orderLabel: 'Order id',
     payBalanceLabel: 'Pay balance',
     paymentsTitle: 'Payments',
+    totalBalanceLabel: 'Total balance',
+    cancelReasonLabel: 'Reason',
   },
   profile: {
     avatarHeading: 'Choose your avatar',

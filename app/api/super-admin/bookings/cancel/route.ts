@@ -57,10 +57,13 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: false, code: 'bad-body' }, { status: 400 })
   }
-  const bookingId = (body as { bookingId?: unknown }).bookingId
+  const bookingId = (body as { bookingId?: unknown; reason?: unknown }).bookingId
   if (typeof bookingId !== 'string' || !bookingId) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
+  const rawReason = (body as { reason?: unknown }).reason
+  // Optional by design: blank means no reason is stored or shown.
+  const reason = typeof rawReason === 'string' ? rawReason.trim().slice(0, 500) : ''
 
   try {
     if (process.env.DATA_PROVIDER !== 'atlas') {
@@ -74,6 +77,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
       }
       row.status = 'cancelled'
+      if (reason) (row as unknown as Record<string, unknown>).cancelReason = reason
       return NextResponse.json({ ok: true, id: bookingId }, { status: 200 })
     }
     const { getDb } = await import('@/lib/db')
@@ -88,13 +92,16 @@ export async function POST(request: Request) {
       // cancellation when their payments fail.
       return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
     }
-    await db.collection('bookings').updateOne({ _id: bookingId }, { $set: { status: 'cancelled' } })
+    await db.collection('bookings').updateOne(
+      { _id: bookingId },
+      reason ? { $set: { status: 'cancelled', cancelReason: reason } } : { $set: { status: 'cancelled' } },
+    )
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({
       actor: session.user.email ?? session.user.id,
       action: 'booking.cancel',
       target: bookingId,
-      meta: { paidPaise: booking.paidPaise, amountPaise: booking.amountPaise },
+      meta: { paidPaise: booking.paidPaise, amountPaise: booking.amountPaise, reason: reason || null },
     })
     return NextResponse.json({ ok: true, id: bookingId }, { status: 200 })
   } catch {

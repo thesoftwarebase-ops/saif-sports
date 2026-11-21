@@ -117,6 +117,12 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
                   ? s.bookingsPendingLabel
                   : s.bookingsCancelledLabel}
             </p>
+            {typeof booking.cancelReason === 'string' && booking.cancelReason.length > 0 && (
+              <p className="mt-2 text-[13px] font-semibold leading-relaxed text-white/60">
+                <span className="font-extrabold text-white/40">{ui.order.cancelReasonLabel}: </span>
+                {booking.cancelReason}
+              </p>
+            )}
           </div>
 
           <div className="mt-3 space-y-1.5 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-[13px] font-bold tabular-nums ring-1 ring-white/10">
@@ -128,7 +134,7 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
               <span>{s.bookingsPaidRowLabel}</span>
               <span className="text-emerald-200">{inr(booking.paidPaise)}</span>
             </p>
-            {balance > 0 && (
+            {balance > 0 && openCharges.length === 0 && (
               <p className="flex items-center justify-between text-white">
                 <span>{s.bookingsBalanceLabel}</span>
                 <span className="text-base font-black">{inr(balance)}</span>
@@ -163,6 +169,8 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
                 noLabel: s.bookingsCancelNoLabel,
                 doneTitle: s.bookingsCancelledTitle,
                 failedLabel: s.bookingsFailedLabel,
+                reasonLabel: s.bookingsCancelReasonLabel,
+                reasonPlaceholder: s.bookingsCancelReasonPlaceholder,
               }}
             />
           )}

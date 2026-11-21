@@ -160,6 +160,7 @@ export const bookingSchema = z.object({
   advancePaise: paiseSchema,
   paidPaise: paiseSchema,
   paymentMode: z.enum(['advance', 'full']),
+  cancelReason: z.string().max(500).optional(),
   createdAt: z.string(),
 })
 
@@ -851,6 +852,8 @@ export const uiSchema = z.object({
     bookingsCancelNoLabel: z.string().max(50),
     bookingsCancelledTitle: z.string().max(100),
     bookingsFailedLabel: z.string().max(200),
+    bookingsCancelReasonLabel: z.string().max(100),
+    bookingsCancelReasonPlaceholder: z.string().max(100),
     chargesAddTitle: z.string().max(100),
     chargesLabelLabel: z.string().max(100),
     chargesLabelPlaceholder: z.string().max(100),
@@ -988,6 +991,8 @@ export const uiSchema = z.object({
     orderLabel: z.string().max(50),
     payBalanceLabel: z.string().max(50),
     paymentsTitle: z.string().max(100),
+    totalBalanceLabel: z.string().max(50),
+    cancelReasonLabel: z.string().max(50),
   }),
   profile: z.object({
     avatarHeading: z.string().max(100),

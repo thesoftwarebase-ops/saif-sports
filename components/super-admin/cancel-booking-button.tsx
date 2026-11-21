@@ -18,6 +18,8 @@ export interface CancelCopy {
   noLabel: string
   doneTitle: string
   failedLabel: string
+  reasonLabel: string
+  reasonPlaceholder: string
 }
 
 export function CancelBookingButton({
@@ -32,6 +34,7 @@ export function CancelBookingButton({
   const [working, setWorking] = useState(false)
   const [failed, setFailed] = useState(false)
   const [done, setDone] = useState(false)
+  const [reason, setReason] = useState('')
 
   const cancel = async () => {
     if (working) return
@@ -41,7 +44,7 @@ export function CancelBookingButton({
       const res = await authedFetch('/api/super-admin/bookings/cancel', {
         method: 'POST',
         session: true,
-        body: JSON.stringify({ bookingId }),
+        body: JSON.stringify({ bookingId, reason: reason.trim() }),
       })
       if (!res.ok) {
         setFailed(true)
@@ -81,6 +84,19 @@ export function CancelBookingButton({
   return (
     <div className="mt-3 rounded-2xl bg-red/[0.07] px-4 py-3.5 ring-1 ring-red/40" role="alertdialog" aria-label={copy.cancelLabel}>
       <p className="text-[13px] font-bold leading-relaxed text-red-100/90">{copy.confirmBody}</p>
+      <label htmlFor={`cancel-reason-${bookingId}`} className="mt-2.5 block text-[12px] font-extrabold text-white/70">
+        {copy.reasonLabel}
+      </label>
+      <textarea
+        id={`cancel-reason-${bookingId}`}
+        suppressHydrationWarning
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder={copy.reasonPlaceholder}
+        rows={2}
+        maxLength={500}
+        className="mt-1.5 w-full resize-none rounded-2xl bg-white/[0.04] px-4 py-3 text-[14px] font-semibold text-white placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-red ring-1 ring-white/10"
+      />
       {failed && <p role="alert" className="mt-1.5 text-[12px] font-bold text-red-200">{copy.failedLabel}</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button

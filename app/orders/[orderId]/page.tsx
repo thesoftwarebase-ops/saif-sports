@@ -95,6 +95,9 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
     : states.every((s: string) => s === 'cancelled')
       ? 'cancelled'
       : 'pending'
+  const cancelNote = (receipt.bookings as Array<{ cancelReason?: string }>)
+    .map((b) => b.cancelReason)
+    .find((r) => typeof r === 'string' && r.length > 0) ?? null
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
@@ -151,6 +154,12 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
           <p className="mt-0.5 text-4xl font-black tracking-tight text-white tabular-nums">
             {inr(status === 'pending' ? dueNow : total)}
           </p>
+          {cancelNote && (
+            <p className="mt-2 rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[13px] font-semibold leading-relaxed text-white/65 ring-1 ring-white/10">
+              <span className="font-extrabold text-white/45">{o.cancelReasonLabel}: </span>
+              {cancelNote}
+            </p>
+          )}
         </div>
       </div>
 
@@ -180,6 +189,12 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
               <p className="flex items-center justify-between text-white">
                 <span>{o.balanceLabel}</span>
                 <span className="text-base font-black">{inr(balance)}</span>
+              </p>
+            )}
+            {chargesDue > 0 && (
+              <p className="flex items-center justify-between border-t border-dashed border-white/10 pt-1.5 text-white">
+                <span>{o.totalBalanceLabel}</span>
+                <span className="text-base font-black">{inr(dueNow)}</span>
               </p>
             )}
           </div>

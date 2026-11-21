@@ -927,6 +927,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Cancel reason (owner: optional note, never an empty box):**
+  cancel takes an optional ≤500-char reason onto the booking +
+  audit; receipt and staff room render it only when present. Live:
+  with-reason stored + shown, blank stored nothing + hidden; wiped.
+- **Total balance field (owner: 960 must read 1060):** receipt
+  keeps slot Balance and adds Total balance (remainder + open
+  charges) beneath the charge lines. Live: Balance ₹1,200,
+  Total balance ₹1,300 with a ₹100 charge; wiped.
 - **Charge cancel (owner: in the edit options):** per-row Cancel
   with two-tap confirm on the detail form — pending charges delete
   (uncaptured payments voided, flag recomputed), paid money refuses
