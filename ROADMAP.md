@@ -924,6 +924,13 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Staff bookings calendar (owner: days as a calendar, numbered
+  pages, 5-per-page sample):** month grid (Mon-first, month chevrons,
+  today ring, red/emerald booking dots from one monthly count query)
+  → day → Active/Completed tabs → identity cards → numbered
+  pagination (`1 … n`, prev/next, offset on the date+status index).
+  Page size is one constant (5 now). Live as chief: 7 rows → day
+  filter + numbered page 2; wiped.
 - **Staff bookings by day (owner: days first, then pending vs
   completed inside, godlike):** day rail (booking dates only,
   newest default) → Active/Completed tabs with per-day counts →

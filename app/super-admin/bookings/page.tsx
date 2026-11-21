@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import {
   getAvatars,
-  getBookingDates,
+  getBookingMonthCounts,
   getBookingsPage,
   getCourts,
   getSports,
@@ -13,11 +13,17 @@ import {
 
 export const dynamic = 'force-dynamic'
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = 5
 const TABS = {
   active: ['pending'],
   completed: ['paid', 'cancelled', 'refund-done'],
 } as const
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+function isoDay(y: number, m: number, d: number) {
+  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
 
 function fmtDay(iso: string) {
   const [y, m, d] = iso.split('-').map(Number)
@@ -27,6 +33,19 @@ function fmtDay(iso: string) {
     day: String(dt.getDate()),
     mon: dt.toLocaleDateString('en-GB', { month: 'short' }),
   }
+}
+
+function monthTitle(year: number, month: number) {
+  return new Date(year, month, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+}
+
+function shiftMonth(year: number, month: number, delta: number) {
+  const d = new Date(year, month + delta, 1)
+  return { year: d.getFullYear(), month: d.getMonth() }
+}
+
+function monthKey(year: number, month: number) {
+  return `${year}-${String(month + 1).padStart(2, '0')}`
 }
 
 function fmtRange(start: string, end: string) {
@@ -47,22 +66,18 @@ function initials(name: string) {
   return clean ? clean.slice(0, 1).toUpperCase() : '?'
 }
 
-function dayHref(date: string | null, tab: string) {
-  const q = new URLSearchParams()
-  if (date) q.set('date', date)
-  if (tab !== 'active') q.set('tab', tab)
-  const s = q.toString()
-  return s ? `/super-admin/bookings?${s}` : '/super-admin/bookings'
+function todayIso() {
+  const n = new Date()
+  return isoDay(n.getFullYear(), n.getMonth(), n.getDate())
 }
 
-// Staff bookings home: day rail first, then Active vs Completed inside
-// the day, cursor-paged. Days with zero bookings never appear; every
-// query is indexed (date + status + _id), so thousands of rows stay
-// instant.
+// Staff bookings home: month calendar first (any day, booking dots),
+// then Active vs Completed inside the picked day, numbered pages.
+// Every query is indexed; page size is one constant.
 export default async function SuperAdminBookingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; cursor?: string; date?: string }>
+  searchParams: Promise<{ tab?: string; page?: string; date?: string; month?: string }>
 }) {
   const jar = await cookies()
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
@@ -74,20 +89,30 @@ export default async function SuperAdminBookingsPage({
 
   const sp = await searchParams
   const tab = sp.tab === 'completed' ? 'completed' : 'active'
-  const cursor = typeof sp.cursor === 'string' && sp.cursor ? sp.cursor : null
-  const dates = (await getBookingDates(60)) as string[]
-  const wantDate = typeof sp.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : null
-  const date = (wantDate && dates.includes(wantDate) ? wantDate : dates[0]) ?? null
+  const date = typeof sp.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : null
+  const [my, mm] = typeof sp.month === 'string' && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month.split('-').map(Number) : []
+  const base = date ? date.split('-').map(Number) : null
+  const now = new Date()
+  const viewYear = my ?? base?.[0] ?? now.getFullYear()
+  const viewMonth = (mm !== undefined ? mm - 1 : (base?.[1] ?? now.getMonth() + 1) - 1) as number
+  const monthStart = isoDay(viewYear, viewMonth, 1)
+  const monthEnd = isoDay(viewYear, viewMonth + 1, 0)
 
-  const [ui, sports] = await Promise.all([getUi(), getSports()])
-  const page = date
-    ? await getBookingsPage({ statuses: [...TABS[tab]], date, cursor, limit: PAGE_SIZE })
-    : { items: [], nextCursor: null, total: 0 }
-  const otherTab = tab === 'active' ? 'completed' : 'active'
-  const otherTotal = date
-    ? await getBookingsPage({ statuses: [...TABS[otherTab]], date, limit: 1 }).then((r) => r.total)
-    : 0
-  const counts = { [tab]: page.total, [otherTab]: otherTotal } as Record<string, number>
+  const [ui, sports, counts] = await Promise.all([
+    getUi(),
+    getSports(),
+    getBookingMonthCounts({ from: monthStart, to: monthEnd }),
+  ])
+  const [activeCount, completedCount] = date
+    ? await Promise.all([
+        getBookingsPage({ statuses: [...TABS.active], date, limit: 1 }).then((r) => r.total),
+        getBookingsPage({ statuses: [...TABS.completed], date, limit: 1 }).then((r) => r.total),
+      ])
+    : [0, 0]
+  const rawPage = typeof sp.page === 'string' ? parseInt(sp.page, 10) : 1
+  const booked = date
+    ? await getBookingsPage({ statuses: [...TABS[tab]], date, page: rawPage, limit: PAGE_SIZE })
+    : { items: [], total: 0, page: 1 }
   const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
   const courtName = new Map<string, string>()
   const sportName = new Map<string, string>()
@@ -96,7 +121,7 @@ export default async function SuperAdminBookingsPage({
     for (const c of courtsBySport[i] as Array<{ id: string; name: string }>) courtName.set(c.id, c.name)
   })
   const [usersByPhone, avatars] = await Promise.all([
-    getUsersByPhones(page.items.map((b: { userPhone: string }) => b.userPhone)),
+    getUsersByPhones(booked.items.map((b: { userPhone: string }) => b.userPhone)),
     getAvatars(),
   ])
   const avatarPath = new Map<string, string>()
@@ -105,91 +130,142 @@ export default async function SuperAdminBookingsPage({
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   const s = ui.staff
   const tabs = [
-    { id: 'active', label: s.bookingsTabActiveLabel, count: counts.active ?? 0 },
-    { id: 'completed', label: s.bookingsTabCompletedLabel, count: counts.completed ?? 0 },
+    { id: 'active', label: s.bookingsTabActiveLabel, count: date ? activeCount : 0 },
+    { id: 'completed', label: s.bookingsTabCompletedLabel, count: date ? completedCount : 0 },
   ]
-  const pageHref = (extra: { cursor?: string }) => {
+  const linkFor = (extra: { date?: string | null; tab?: string; page?: number; month?: string }) => {
     const q = new URLSearchParams()
-    if (date) q.set('date', date)
-    if (tab !== 'active') q.set('tab', tab)
-    if (extra.cursor) q.set('cursor', extra.cursor)
+    const m = extra.month ?? monthKey(viewYear, viewMonth)
+    q.set('month', m)
+    const d = extra.date === undefined ? date : extra.date
+    if (d) q.set('date', d)
+    const t = extra.tab ?? tab
+    if (t !== 'active') q.set('tab', t)
+    if (extra.page && extra.page > 1) q.set('page', String(extra.page))
     return `/super-admin/bookings?${q.toString()}`
   }
+  const prevM = shiftMonth(viewYear, viewMonth, -1)
+  const nextM = shiftMonth(viewYear, viewMonth, 1)
+  const leadBlanks = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
+  const today = todayIso()
+  const pages = Math.max(1, Math.ceil(booked.total / PAGE_SIZE))
+  const pageNum = Math.min(booked.page, pages)
+  const pageNums = (() => {
+    const set = new Set([1, pages, pageNum - 1, pageNum, pageNum + 1])
+    return [...set].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b)
+  })()
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
       <h1 className="text-3xl font-black tracking-tight text-white">{s.bookingsHeading}</h1>
       <p className="mt-1 text-sm text-white/60">{s.bookingsBody}</p>
 
-      {dates.length > 0 && (
-        <>
-          <p className="mt-5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/45">
-            {s.bookingsDayLabel}
+      <div className="mt-5 overflow-hidden rounded-[24px] bg-white/[0.03] ring-1 ring-white/10">
+        <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3.5">
+          <Link
+            href={linkFor({ month: monthKey(prevM.year, prevM.month), date: null })}
+            aria-label={s.bookingsPrevMonthLabel}
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
+          >
+            <span aria-hidden className="text-lg font-black leading-none">‹</span>
+          </Link>
+          <p className="text-[15px] font-black tracking-tight text-white" aria-label={s.bookingsCalendarLabel}>
+            {monthTitle(viewYear, viewMonth)}
           </p>
-          <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto px-0.5 py-1" role="listbox" aria-label={s.bookingsDayLabel}>
-            {dates.map((d) => {
-              const f = fmtDay(d)
-              const selected = d === date
-              return (
-                <Link
-                  key={d}
-                  href={dayHref(d, tab)}
-                  role="option"
-                  aria-selected={selected}
-                  className={`flex min-h-[68px] min-w-[64px] shrink-0 flex-col items-center justify-center rounded-2xl px-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.97] ${
-                    selected
-                      ? 'bg-red text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)]'
-                      : 'bg-white/[0.04] text-white ring-1 ring-white/10 hover:bg-white/[0.09] hover:ring-white/20'
-                  }`}
-                >
-                  <span className={`text-[10px] font-extrabold uppercase tracking-widest ${selected ? 'text-white/80' : 'text-red-300/90'}`}>{f.wd}</span>
-                  <span className="text-[22px] font-black leading-none">{f.day}</span>
-                  <span className={`text-[10px] font-bold ${selected ? 'text-white/80' : 'text-white/55'}`}>{f.mon}</span>
-                </Link>
-              )
-            })}
-          </div>
+          <Link
+            href={linkFor({ month: monthKey(nextM.year, nextM.month), date: null })}
+            aria-label={s.bookingsNextMonthLabel}
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
+          >
+            <span aria-hidden className="text-lg font-black leading-none">›</span>
+          </Link>
+        </div>
+        <div className="grid grid-cols-7 gap-1 px-3 pb-1 pt-2" aria-hidden>
+          {WEEKDAYS.map((w) => (
+            <p key={w} className="py-1 text-center text-[10px] font-extrabold uppercase tracking-widest text-white/35">
+              {w}
+            </p>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-1 px-3 pb-4" role="listbox" aria-label={s.bookingsCalendarLabel}>
+          {Array.from({ length: leadBlanks }).map((_, i) => (
+            <span key={`blank-${i}`} aria-hidden />
+          ))}
+          {Array.from({ length: daysInMonth }).map((_, i) => {
+            const iso = isoDay(viewYear, viewMonth, i + 1)
+            const c = counts.get(iso)
+            const selected = iso === date
+            const isToday = iso === today
+            return (
+              <Link
+                key={iso}
+                href={linkFor({ date: iso })}
+                role="option"
+                aria-selected={selected}
+                className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.96] ${
+                  selected
+                    ? 'bg-red text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)]'
+                    : 'text-white hover:bg-white/[0.06] hover:ring-1 hover:ring-white/15'
+                } ${isToday && !selected ? 'ring-1 ring-white/25' : ''}`}
+              >
+                <span className={`text-[14px] font-black tabular-nums ${selected ? '' : isToday ? 'text-red-200' : ''}`}>
+                  {i + 1}
+                </span>
+                <span className="flex h-1.5 items-center gap-1" aria-hidden>
+                  {c && c.active > 0 && (
+                    <span className={`h-1.5 w-1.5 rounded-full ${selected ? 'bg-white' : 'bg-red'}`} />
+                  )}
+                  {c && c.completed > 0 && (
+                    <span className={`h-1.5 w-1.5 rounded-full ${selected ? 'bg-white/70' : 'bg-emerald-400'}`} />
+                  )}
+                </span>
+              </Link>
+            )
+          })}
+        </div>
+      </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-white/[0.03] p-1.5 ring-1 ring-white/10" role="tablist" aria-label={s.bookingsHeading}>
-            {tabs.map((t) => {
-              const on = t.id === tab
-              return (
-                <Link
-                  key={t.id}
-                  href={dayHref(date, t.id)}
-                  role="tab"
-                  aria-selected={on}
-                  className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl text-[14px] font-extrabold tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
-                    on ? 'bg-red text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)]' : 'text-white/55 hover:text-white'
+      {date && (
+        <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-white/[0.03] p-1.5 ring-1 ring-white/10" role="tablist" aria-label={s.bookingsHeading}>
+          {tabs.map((t) => {
+            const on = t.id === tab
+            return (
+              <Link
+                key={t.id}
+                href={linkFor({ date, tab: t.id })}
+                role="tab"
+                aria-selected={on}
+                className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl text-[14px] font-extrabold tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
+                  on ? 'bg-red text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)]' : 'text-white/55 hover:text-white'
+                }`}
+              >
+                {t.label}
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums ${
+                    on ? 'bg-black/25 text-white' : 'bg-white/[0.06] text-white/55'
                   }`}
                 >
-                  {t.label}
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums ${
-                      on ? 'bg-black/25 text-white' : 'bg-white/[0.06] text-white/55'
-                    }`}
-                  >
-                    {t.count}
-                  </span>
-                </Link>
-              )
-            })}
-          </div>
-        </>
+                  {t.count}
+                </span>
+              </Link>
+            )
+          })}
+        </div>
       )}
 
-      {date === null ? (
+      {!date ? (
         <p className="mt-4 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
           {s.bookingsEmptyLabel}
         </p>
-      ) : page.items.length === 0 ? (
+      ) : booked.items.length === 0 ? (
         <p className="mt-4 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
           {s.bookingsEmptyLabel}
         </p>
       ) : (
         <>
           <ul className="mt-4 space-y-3 sm:grid sm:grid-cols-2 sm:items-start sm:gap-4 sm:space-y-0">
-            {page.items.map(
+            {booked.items.map(
               (b: {
                 id: string
                 userPhone: string
@@ -254,7 +330,7 @@ export default async function SuperAdminBookingsPage({
                       <div className="mt-2.5 flex items-end justify-between gap-3 border-t border-dashed border-white/10 pt-2.5">
                         <div className="min-w-0">
                           <p className="truncate text-[13px] font-extrabold text-white tabular-nums">
-                            {fmtDay(b.date).day} {fmtDay(b.date).mon} · {fmtRange(b.slotStart, b.slotEnd)}
+                            {fmtRange(b.slotStart, b.slotEnd)}
                           </p>
                           <p className="mt-0.5 truncate text-[11px] font-semibold text-white/45">
                             {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
@@ -268,24 +344,54 @@ export default async function SuperAdminBookingsPage({
               },
             )}
           </ul>
-          <div className="mt-5 flex items-center justify-center gap-2">
-            {cursor && (
+          {pages > 1 && (
+            <nav className="mt-5 flex items-center justify-center gap-1.5" aria-label={s.bookingsCalendarLabel}>
               <Link
-                href={pageHref({})}
-                className="flex min-h-[48px] items-center rounded-full px-5 text-[13px] font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white"
+                href={pageNum > 1 ? linkFor({ date, tab, page: pageNum - 1 }) : linkFor({ date, tab, page: 1 })}
+                aria-label={s.bookingsPrevPageLabel}
+                aria-disabled={pageNum <= 1}
+                className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full ring-1 transition-all active:scale-[0.97] ${
+                  pageNum <= 1 ? 'text-white/25 ring-white/10' : 'text-white/70 ring-white/15 hover:bg-white/[0.06] hover:text-white'
+                }`}
               >
-                {s.bookingsNewestLabel}
+                <span aria-hidden className="text-lg font-black leading-none">‹</span>
               </Link>
-            )}
-            {page.nextCursor && (
+              {pageNums.map((n, i) => {
+                const showGap = i > 0 && n - pageNums[i - 1]! > 1
+                return (
+                  <span key={n} className="flex items-center gap-1.5">
+                    {showGap && (
+                      <span aria-hidden className="px-0.5 text-[12px] font-black text-white/30">
+                        …
+                      </span>
+                    )}
+                    <Link
+                      href={linkFor({ date, tab, page: n })}
+                      aria-label={`${n}`}
+                      aria-current={n === pageNum ? 'page' : undefined}
+                      className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[13px] font-black tabular-nums transition-all active:scale-[0.97] ${
+                        n === pageNum
+                          ? 'bg-red text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)]'
+                          : 'text-white/60 ring-1 ring-white/10 hover:bg-white/[0.05] hover:text-white'
+                      }`}
+                    >
+                      {n}
+                    </Link>
+                  </span>
+                )
+              })}
               <Link
-                href={pageHref({ cursor: page.nextCursor })}
-                className="flex min-h-[48px] items-center rounded-full bg-red px-6 text-[13px] font-extrabold text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)] transition-all hover:brightness-110 active:scale-[0.98]"
+                href={pageNum < pages ? linkFor({ date, tab, page: pageNum + 1 }) : linkFor({ date, tab, page: pages })}
+                aria-label={s.bookingsNextPageLabel}
+                aria-disabled={pageNum >= pages}
+                className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full ring-1 transition-all active:scale-[0.97] ${
+                  pageNum >= pages ? 'text-white/25 ring-white/10' : 'text-white/70 ring-white/15 hover:bg-white/[0.06] hover:text-white'
+                }`}
               >
-                {s.bookingsNextLabel}
+                <span aria-hidden className="text-lg font-black leading-none">›</span>
               </Link>
-            )}
-          </div>
+            </nav>
+          )}
         </>
       )}
     </section>

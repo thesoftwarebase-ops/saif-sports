@@ -240,51 +240,58 @@ export async function getRecentBookings(limit = 100) {
 // Staff pages: cursor-paged bookings by status group. Cursor is the
 // last seen `_id` (app ids embed creation time, newest first).
 // Returns the page plus the next cursor, or null at the end.
-/** @param {{ statuses: string[], cursor?: string | null, limit?: number, date?: string | null }} args */
-export async function getBookingsPage({ statuses, cursor = null, limit = 20, date = null }) {
+/** @param {{ statuses: string[], page?: number, limit?: number, date?: string | null }} args */
+export async function getBookingsPage({ statuses, page = 1, limit = 20, date = null }) {
+  // Numbered pages need offsets, not cursors: jumping to page N must
+  // not walk N-1 pages first. The (date + status + _id) index keeps
+  // skip+limit instant into the thousands — staff tooling, not a feed.
+  const safePage = Math.max(1, Math.floor(page) || 1)
   if (provider() === 'atlas') {
     const db = await getDb()
     const query = { status: { $in: statuses } }
     if (date) query.date = date
-    if (cursor) query._id = { $lt: cursor }
-    const docs = await db.collection('bookings').find(query).sort({ _id: -1 }).limit(limit + 1).toArray()
-    const hasMore = docs.length > limit
-    const page = hasMore ? docs.slice(0, limit) : docs
-    const countQuery = { status: { $in: statuses } }
-    if (date) countQuery.date = date
-    return {
-      items: page.map((d) => bookingSchema.parse(toPlain(d))),
-      nextCursor: hasMore ? String(page[page.length - 1]._id) : null,
-      total: await db.collection('bookings').countDocuments(countQuery),
-    }
+    const total = await db.collection('bookings').countDocuments(query)
+    const docs = await db
+      .collection('bookings')
+      .find(query)
+      .sort({ _id: -1 })
+      .skip((safePage - 1) * limit)
+      .limit(limit)
+      .toArray()
+    return { items: docs.map((d) => bookingSchema.parse(toPlain(d))), total, page: safePage }
   }
   const rows = bookings
-    .filter(
-      (b) =>
-        statuses.includes(b.status) && (!date || b.date === date) && (cursor ? b.id < cursor : true),
-    )
+    .filter((b) => statuses.includes(b.status) && (!date || b.date === date))
     .sort((a, b) => (a.id < b.id ? 1 : -1))
-  const page = rows.slice(0, limit)
   return {
-    items: page.map((b) => bookingSchema.parse(b)),
-    nextCursor: rows.length > limit ? page[page.length - 1].id : null,
+    items: rows.slice((safePage - 1) * limit, safePage * limit).map((b) => bookingSchema.parse(b)),
     total: rows.length,
+    page: safePage,
   }
 }
 
-// Staff day rail: distinct booking dates, newest first, capped. Days
-// with zero bookings never appear — the rail is bookings, not calendar.
-export async function getBookingDates(limit = 60) {
+// Staff calendar dots: per-day active/completed counts for one month.
+// One aggregation — the grid never fans out per day.
+export async function getBookingMonthCounts({ from, to }) {
+  const tally = (rows) => {
+    const map = new Map()
+    for (const b of rows) {
+      const slot = map.get(b.date) ?? { active: 0, completed: 0 }
+      if (b.status === 'pending') slot.active += 1
+      else slot.completed += 1
+      map.set(b.date, slot)
+    }
+    return map
+  }
   if (provider() === 'atlas') {
     const db = await getDb()
-    const dates = await db.collection('bookings').distinct('date')
-    return dates
-      .filter((d) => typeof d === 'string')
-      .sort()
-      .reverse()
-      .slice(0, limit)
+    const rows = await db
+      .collection('bookings')
+      .find({ date: { $gte: from, $lte: to } }, { projection: { date: 1, status: 1 } })
+      .toArray()
+    return tally(rows)
   }
-  return [...new Set(bookings.map((b) => b.date))].sort().reverse().slice(0, limit)
+  return tally(bookings.filter((b) => b.date >= from && b.date <= to))
 }
 
 // Batched identity lookup for staff lists: one query for many phones.
