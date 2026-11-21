@@ -23,18 +23,20 @@ interface PendingPayCopy {
 
 export function PendingPayButton({
   bookingId,
+  orderId,
   amountPaise,
   dev,
   copy,
 }: {
-  bookingId: string
+  bookingId?: string
+  orderId?: string
   amountPaise: number
   dev: boolean
   copy: PendingPayCopy
 }) {
   const router = useRouter()
   const [state, setState] = useState<'idle' | 'working' | 'ordered' | 'failed' | 'payfailed'>('idle')
-  const [orderId, setOrderId] = useState<string | null>(null)
+  const [createdOrderId, setCreatedOrderId] = useState<string | null>(null)
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
 
   const pay = async () => {
@@ -44,7 +46,7 @@ export function PendingPayButton({
       const res = await authedFetch('/api/payments/balance', {
         method: 'POST',
         session: true,
-        body: JSON.stringify({ bookingId }),
+        body: JSON.stringify(orderId ? { orderId } : { bookingId }),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok || !data?.order?.id) {
@@ -52,7 +54,7 @@ export function PendingPayButton({
         return
       }
       const id = data.order.id as string
-      setOrderId(id)
+      setCreatedOrderId(id)
       if (!dev) {
         setState('ordered')
         return
@@ -76,7 +78,7 @@ export function PendingPayButton({
     return (
       <>
         <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[13px] font-bold text-white/70 ring-1 ring-white/10">
-          {copy.payOrderLabel}: <span className="font-mono">{orderId}</span>
+          {copy.payOrderLabel}: <span className="font-mono">{createdOrderId}</span>
         </p>
         <p className="mt-2 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payDoneLabel}</p>
       </>

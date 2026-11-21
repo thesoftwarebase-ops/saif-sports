@@ -48,14 +48,13 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ ok: false, code: 'unauthorized' }, { status: 401 })
   if (session.role !== 'player') return NextResponse.json({ ok: false, code: 'forbidden' }, { status: 403 })
 
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
+  const body = (await request.json().catch(() => null)) as { bookingId?: unknown; orderId?: unknown } | null
+  if (!body) {
     return NextResponse.json({ ok: false, code: 'bad-body' }, { status: 400 })
   }
-  const bookingId = (body as { bookingId?: unknown }).bookingId
-  if (typeof bookingId !== 'string' || !bookingId) {
+  const bookingId = typeof body.bookingId === 'string' && body.bookingId ? body.bookingId : null
+  const orderRef = typeof body.orderId === 'string' && body.orderId ? body.orderId : null
+  if (!bookingId && !orderRef) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
 
@@ -65,67 +64,89 @@ export async function POST(request: Request) {
     }
     const { getDb } = await import('@/lib/db')
     const db = await getDb()
-    const booking = await db.collection('bookings').findOne({ _id: bookingId })
-    if (!booking || booking.userPhone !== session.user.phone) {
+    // One booking or a whole order: collect every pending booking the
+    // caller owns, then settle them together under one fresh order.
+    let targets: Array<{ _id: unknown }> = []
+    if (orderRef) {
+      const refPays = await db.collection('payments').find({ orderId: orderRef }).toArray()
+      const ids = [...new Set(refPays.map((p: { bookingId: string }) => p.bookingId))]
+      if (ids.length === 0) return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
+      targets = (await db.collection('bookings').find({ _id: { $in: ids } }).toArray()) as typeof targets
+    } else if (bookingId) {
+      const one = await db.collection('bookings').findOne({ _id: bookingId })
+      if (one) targets = [one]
+    }
+    if (targets.length === 0) {
       return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
     }
-    if (booking.status !== 'pending') {
-      return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
-    }
-    const balance = booking.amountPaise - (booking.paidPaise ?? 0)
-    const dueCharges = await db
-      .collection('extraCharges')
-      .find({ bookingId, status: 'pending', paymentMode: 'pending' })
-      .toArray()
-    const chargesTotal = dueCharges.reduce((n: number, c: { amountPaise: number }) => n + c.amountPaise, 0)
-    const due = balance + chargesTotal
-    if (!Number.isInteger(balance) || !Number.isInteger(due) || due <= 0) {
-      return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
-    }
-    const inflight = await db.collection('payments').findOne({ bookingId, status: 'created' })
-    if (inflight) {
-      // A checkout opened minutes ago is probably still on screen —
-      // don't mint a second order behind it. Older than the hold window,
-      // the attempt is abandoned: void it and let a fresh order through.
-      // (Voided rows never moved money; the audit entry says why.)
-      const { getSettings } = await import('@/data/site')
-      const settings = await getSettings()
-      const ageMs = Date.now() - new Date(inflight.createdAt).getTime()
-      if (ageMs < settings.holdMinutes * 60000) {
-        return NextResponse.json({ ok: false, code: 'exists' }, { status: 409 })
+    for (const t of targets as Array<{ userPhone?: string; status?: string }>) {
+      if (t.userPhone !== session.user.phone || t.status !== 'pending') {
+        return NextResponse.json({ ok: false, code: t.userPhone !== session.user.phone ? 'no-booking' : 'invalid' }, { status: t.userPhone !== session.user.phone ? 404 : 422 })
       }
     }
-    const voided = await db.collection('payments').updateMany({ bookingId, status: 'created' }, { $set: { status: 'failed' } })
+    const lines: Array<{ bookingId: string; balance: number; charges: Array<{ id: string; amountPaise: number }> }> = []
+    for (const t of targets as Array<{ _id: unknown; amountPaise: number; paidPaise?: number }>) {
+      const bid = String(t._id)
+      const balance = t.amountPaise - (t.paidPaise ?? 0)
+      const dueCharges = await db
+        .collection('extraCharges')
+        .find({ bookingId: bid, status: 'pending', paymentMode: 'pending' })
+        .toArray()
+      lines.push({
+        bookingId: bid,
+        balance,
+        charges: dueCharges.map((c: { _id: unknown; amountPaise: number }) => ({
+          id: String(c._id),
+          amountPaise: c.amountPaise,
+        })),
+      })
+    }
+    const due = lines.reduce(
+      (n, l) => n + l.balance + l.charges.reduce((m, c) => m + c.amountPaise, 0),
+      0,
+    )
+    if (!Number.isInteger(due) || due <= 0) {
+      return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+    }
+    const bookingIds = lines.map((l) => l.bookingId)
+    // Explicit Pay taps supersede anything open: void every created
+    // payment in scope (fresh or stale — none moved money) and mint one
+    // order for the full amount now due. No 409 dead ends on retry.
+    const voided = await db
+      .collection('payments')
+      .updateMany({ bookingId: { $in: bookingIds }, status: 'created' }, { $set: { status: 'failed' } })
 
     const { createOrder } = await import('@/lib/payments.js')
     const stamp = Date.now().toString(36)
-    const order = await createOrder({ amountPaise: due, receipt: `bal-${bookingId}` })
+    const order = await createOrder({ amountPaise: due, receipt: `bal-${bookingIds[0]}` })
     const fresh: Array<Record<string, unknown>> = []
-    if (balance > 0) {
-      fresh.push({
-        _id: `pay-${stamp}`,
-        bookingId,
-        orderId: order.id,
-        razorpayPaymentId: `pay_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-        amountPaise: balance,
-        currency: 'INR',
-        status: 'created',
-        method: 'mock',
-        createdAt: new Date().toISOString(),
-      })
-    }
-    dueCharges.forEach((c: { _id: unknown; amountPaise: number }, i: number) => {
-      fresh.push({
-        _id: `pay-${stamp}-x${i}`,
-        bookingId,
-        chargeId: String(c._id),
-        orderId: order.id,
-        razorpayPaymentId: `pay_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-        amountPaise: c.amountPaise,
-        currency: 'INR',
-        status: 'created',
-        method: 'mock',
-        createdAt: new Date().toISOString(),
+    lines.forEach((l, li) => {
+      if (l.balance > 0) {
+        fresh.push({
+          _id: `pay-${stamp}-b${li}`,
+          bookingId: l.bookingId,
+          orderId: order.id,
+          razorpayPaymentId: `pay_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+          amountPaise: l.balance,
+          currency: 'INR',
+          status: 'created',
+          method: 'mock',
+          createdAt: new Date().toISOString(),
+        })
+      }
+      l.charges.forEach((c, i) => {
+        fresh.push({
+          _id: `pay-${stamp}-b${li}x${i}`,
+          bookingId: l.bookingId,
+          chargeId: c.id,
+          orderId: order.id,
+          razorpayPaymentId: `pay_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+          amountPaise: c.amountPaise,
+          currency: 'INR',
+          status: 'created',
+          method: 'mock',
+          createdAt: new Date().toISOString(),
+        })
       })
     })
     for (const doc of fresh) {
@@ -137,18 +158,13 @@ export async function POST(request: Request) {
       actor: session.user.phone,
       action: 'payment.balance',
       target: order.id,
-      meta: { bookingId, balance, charges: chargesTotal, voidedStale: voided.modifiedCount },
+      meta: { bookings: bookingIds, due, voidedOpen: voided.modifiedCount },
     })
     return NextResponse.json(
       {
         ok: true,
         order,
-        bookingId,
-        balance,
-        charges: dueCharges.map((c: { _id: unknown; amountPaise: number }) => ({
-          id: String(c._id),
-          amountPaise: c.amountPaise,
-        })),
+        bookingIds,
         due,
       },
       { status: 201 },

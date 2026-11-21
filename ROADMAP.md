@@ -927,6 +927,11 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Receipt pays in place (owner: receipt Pay bounced to Pending
+  for a second Pay):** balance route takes an order id and settles
+  the whole order under one fresh order; explicit taps void open
+  attempts and mint — the 409 dead end is gone. Live: receipt Pay
+  on a fresh order → 201 → settle → paid hero; wiped.
 - **Charges on staff side too (owner: same in console):** list JSON
   + cards carry pending charge totals, detail money block lists
   charge lines with an all-in due. Live: charge 201 →

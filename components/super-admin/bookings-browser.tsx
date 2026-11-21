@@ -584,6 +584,11 @@ export function BookingsBrowser({
                       <p className="truncate text-[15px] font-extrabold text-white">{b.playerName}</p>
                       <p className="truncate text-[11px] font-semibold text-white/45 tabular-nums">{b.userPhone}</p>
                     </div>
+                    {b.chargesPaise > 0 && (
+                      <span className="shrink-0 rounded-full bg-violet-400/15 px-2.5 py-1 text-[11px] font-black text-violet-200 ring-1 ring-violet-400/50 tabular-nums">
+                        + {inr(b.chargesPaise)}
+                      </span>
+                    )}
                     <span
                       className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
                         b.status === 'paid'

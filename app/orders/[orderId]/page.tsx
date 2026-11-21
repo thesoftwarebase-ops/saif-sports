@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft, Check, X } from 'lucide-react'
+import { PendingPayButton } from '@/components/pending/pending-pay-button'
 import { getCourts, getOrderReceipt, getSports, getUi } from '@/data/site'
 
 export const dynamic = 'force-dynamic'
@@ -219,13 +220,21 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
           )}
 
           {dueNow > 0 && status !== 'cancelled' && (
-            <Link
-              href="/pending"
-              className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-red px-5 text-[15px] font-black tracking-tight text-white shadow-[0_10px_35px_rgba(220,38,38,0.5)] transition-all hover:brightness-110 active:scale-[0.99]"
-            >
-              <span>{o.payBalanceLabel}</span>
-              <span className="tabular-nums">{inr(dueNow)}</span>
-            </Link>
+            <div className="mt-4">
+              <PendingPayButton
+                orderId={orderId}
+                amountPaise={dueNow}
+                dev={process.env.NODE_ENV !== 'production'}
+                copy={{
+                  payNowLabel: ui.dashboard.payNowLabel,
+                  payOrderLabel: ui.dashboard.payOrderLabel,
+                  payDoneLabel: ui.dashboard.payDoneLabel,
+                  payFailedLabel: ui.dashboard.payFailedLabel,
+                  retryLabel: ui.dashboard.retryLabel,
+                  payPaymentFailedLabel: ui.dashboard.payPaymentFailedLabel,
+                }}
+              />
+            </div>
           )}
         </div>
 
