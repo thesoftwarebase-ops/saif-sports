@@ -1,9 +1,15 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getCourts, getRecentBookings, getSports, getUi } from '@/data/site'
+import { getAvatars, getBookingsPage, getCourts, getSports, getUi, getUsersByPhones } from '@/data/site'
 
 export const dynamic = 'force-dynamic'
+
+const PAGE_SIZE = 20
+const TABS = {
+  active: ['pending'],
+  completed: ['paid', 'cancelled', 'refund-done'],
+} as const
 
 function fmtDay(iso: string) {
   const [y, m, d] = iso.split('-').map(Number)
@@ -24,10 +30,19 @@ function fmtRange(start: string, end: string) {
   return `${a.text} ${a.ap} – ${b.text} ${b.ap}`
 }
 
-// Staff bookings home: every reservation, newest first, each row into
-// its detail room. Admin + Super-Admin (the Phase 6 stakeholder and the
-// Phase 7 console share this gate from day one).
-export default async function SuperAdminBookingsPage() {
+function initials(name: string) {
+  const clean = (name ?? '').trim()
+  return clean ? clean.slice(0, 1).toUpperCase() : '?'
+}
+
+// Staff bookings home: Active vs Completed tabs, cursor pages of 20,
+// every card carrying its player. The list query is indexed
+// (status + _id), so thousands of rows stay instant.
+export default async function SuperAdminBookingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; cursor?: string }>
+}) {
   const jar = await cookies()
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
   const session =
@@ -36,7 +51,18 @@ export default async function SuperAdminBookingsPage() {
     redirect(session ? '/dashboard' : '/super-admin/login')
   }
 
-  const [ui, sports, bookings] = await Promise.all([getUi(), getSports(), getRecentBookings(100)])
+  const sp = await searchParams
+  const tab = sp.tab === 'completed' ? 'completed' : 'active'
+  const cursor = typeof sp.cursor === 'string' && sp.cursor ? sp.cursor : null
+
+  const [ui, sports, activeCount, page] = await Promise.all([
+    getUi(),
+    getSports(),
+    getBookingsPage({ statuses: [...TABS.active], limit: 1 }).then((r) => r.total),
+    getBookingsPage({ statuses: [...TABS[tab]], cursor, limit: PAGE_SIZE }),
+  ])
+  const completedCount =
+    tab === 'completed' ? page.total : await getBookingsPage({ statuses: [...TABS.completed], limit: 1 }).then((r) => r.total)
   const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
   const courtName = new Map<string, string>()
   const sportName = new Map<string, string>()
@@ -44,73 +70,156 @@ export default async function SuperAdminBookingsPage() {
     sportName.set(s.slug, s.name)
     for (const c of courtsBySport[i] as Array<{ id: string; name: string }>) courtName.set(c.id, c.name)
   })
+  const [usersByPhone, avatars] = await Promise.all([
+    getUsersByPhones(page.items.map((b: { userPhone: string }) => b.userPhone)),
+    getAvatars(),
+  ])
+  const avatarPath = new Map<string, string>()
+  for (const a of avatars as Array<{ id: string; path: string }>) avatarPath.set(a.id, a.path)
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   const s = ui.staff
-  const pill = (status: string) =>
-    status === 'paid'
-      ? s.bookingsPaidLabel
-      : status === 'cancelled' || status === 'refund-done'
-        ? s.bookingsCancelledLabel
-        : s.bookingsPendingLabel
+  const tabs = [
+    { id: 'active', label: s.bookingsTabActiveLabel, count: activeCount },
+    { id: 'completed', label: s.bookingsTabCompletedLabel, count: completedCount },
+  ]
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
       <h1 className="text-3xl font-black tracking-tight text-white">{s.bookingsHeading}</h1>
       <p className="mt-1 text-sm text-white/60">{s.bookingsBody}</p>
 
-      {bookings.length === 0 ? (
-        <p className="mt-5 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
+      <div className="mt-5 grid grid-cols-2 gap-2 rounded-2xl bg-white/[0.03] p-1.5 ring-1 ring-white/10" role="tablist" aria-label={s.bookingsHeading}>
+        {tabs.map((t) => {
+          const on = t.id === tab
+          return (
+            <Link
+              key={t.id}
+              href={t.id === 'active' ? '/super-admin/bookings' : `/super-admin/bookings?tab=${t.id}`}
+              role="tab"
+              aria-selected={on}
+              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl text-[14px] font-extrabold tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
+                on ? 'bg-red text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)]' : 'text-white/55 hover:text-white'
+              }`}
+            >
+              {t.label}
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums ${
+                  on ? 'bg-black/25 text-white' : 'bg-white/[0.06] text-white/55'
+                }`}
+              >
+                {t.count}
+              </span>
+            </Link>
+          )
+        })}
+      </div>
+
+      {page.items.length === 0 ? (
+        <p className="mt-4 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
           {s.bookingsEmptyLabel}
         </p>
       ) : (
-        <ul className="mt-5 space-y-3">
-          {bookings.map(
-            (b: {
-              id: string
-              userPhone: string
-              customerName: string
-              sportSlug: string
-              courtId: string
-              date: string
-              slotStart: string
-              slotEnd: string
-              status: string
-              amountPaise: number
-              paidPaise: number
-            }) => (
-              <li key={b.id} className="overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10 transition-all hover:ring-white/25 active:scale-[0.99]">
-                <Link href={`/super-admin/bookings/${b.id}`} className="block px-4 py-3.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="truncate text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40">
-                      {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''} · {fmtDay(b.date)} ·{' '}
-                      {fmtRange(b.slotStart, b.slotEnd)}
-                    </p>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-black ${
-                        b.status === 'paid'
-                          ? 'bg-emerald-400/15 text-emerald-200 ring-1 ring-emerald-400/40'
-                          : b.status === 'pending'
-                            ? 'bg-red/15 text-red-200 ring-1 ring-red/40'
-                            : 'bg-white/[0.06] text-white/50 ring-1 ring-white/15'
-                      }`}
-                    >
-                      {pill(b.status)}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex items-baseline justify-between gap-3">
-                    <p className="truncate text-[14px] font-extrabold text-white">
-                      {b.customerName} <span className="font-semibold text-white/45 tabular-nums">{b.userPhone}</span>
-                    </p>
-                    <p className="shrink-0 text-[15px] font-black text-white tabular-nums">
-                      {inr(b.amountPaise - b.paidPaise > 0 ? b.amountPaise - b.paidPaise : b.amountPaise)}
-                    </p>
-                  </div>
-                </Link>
-              </li>
-            ),
-          )}
-        </ul>
+        <>
+          <ul className="mt-4 space-y-3 sm:grid sm:grid-cols-2 sm:items-start sm:gap-4 sm:space-y-0">
+            {page.items.map(
+              (b: {
+                id: string
+                userPhone: string
+                customerName: string
+                sportSlug: string
+                courtId: string
+                date: string
+                slotStart: string
+                slotEnd: string
+                status: string
+                amountPaise: number
+                paidPaise: number
+              }) => {
+                const who = usersByPhone.get(b.userPhone) as
+                  | { username?: string; avatarId?: string | null }
+                  | undefined
+                const face = (who?.avatarId && avatarPath.get(who.avatarId)) || null
+                const name = who?.username || b.customerName
+                return (
+                  <li
+                    key={b.id}
+                    className="overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10 transition-all hover:ring-white/25 active:scale-[0.99]"
+                  >
+                    <Link href={`/super-admin/bookings/${b.id}`} className="block px-4 py-3.5">
+                      <div className="flex items-center gap-3">
+                        {face ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={face}
+                            alt=""
+                            aria-hidden
+                            className="h-11 w-11 shrink-0 rounded-full bg-white/[0.05] object-cover ring-2 ring-red/60"
+                          />
+                        ) : (
+                          <span
+                            aria-hidden
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red/15 text-lg font-black text-red-200 ring-2 ring-red/60"
+                          >
+                            {initials(name)}
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[15px] font-extrabold text-white">{name}</p>
+                          <p className="truncate text-[11px] font-semibold text-white/45 tabular-nums">{b.userPhone}</p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-black ${
+                            b.status === 'paid'
+                              ? 'bg-emerald-400/15 text-emerald-200 ring-1 ring-emerald-400/40'
+                              : b.status === 'pending'
+                                ? 'bg-red/15 text-red-200 ring-1 ring-red/40'
+                                : 'bg-white/[0.06] text-white/50 ring-1 ring-white/15'
+                          }`}
+                        >
+                          {b.status === 'paid'
+                            ? s.bookingsPaidLabel
+                            : b.status === 'pending'
+                              ? s.bookingsPendingLabel
+                              : s.bookingsCancelledLabel}
+                        </span>
+                      </div>
+                      <div className="mt-2.5 flex items-end justify-between gap-3 border-t border-dashed border-white/10 pt-2.5">
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-extrabold text-white tabular-nums">
+                            {fmtDay(b.date)} · {fmtRange(b.slotStart, b.slotEnd)}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] font-semibold text-white/45">
+                            {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
+                          </p>
+                        </div>
+                        <p className="shrink-0 text-[16px] font-black text-white tabular-nums">{inr(b.amountPaise)}</p>
+                      </div>
+                    </Link>
+                  </li>
+                )
+              },
+            )}
+          </ul>
+          <div className="mt-5 flex items-center justify-center gap-2">
+            {cursor && (
+              <Link
+                href={tab === 'active' ? '/super-admin/bookings' : `/super-admin/bookings?tab=${tab}`}
+                className="flex min-h-[48px] items-center rounded-full px-5 text-[13px] font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white"
+              >
+                {s.bookingsNewestLabel}
+              </Link>
+            )}
+            {page.nextCursor && (
+              <Link
+                href={`/super-admin/bookings?tab=${tab}&cursor=${encodeURIComponent(page.nextCursor)}`}
+                className="flex min-h-[48px] items-center rounded-full bg-red px-6 text-[13px] font-extrabold text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)] transition-all hover:brightness-110 active:scale-[0.98]"
+              >
+                {s.bookingsNextLabel}
+              </Link>
+            )}
+          </div>
+        </>
       )}
     </section>
   )

@@ -237,6 +237,52 @@ export async function getRecentBookings(limit = 100) {
   return bookings.slice(-limit).reverse().map((b) => bookingSchema.parse(b))
 }
 
+// Staff pages: cursor-paged bookings by status group. Cursor is the
+// last seen `_id` (app ids embed creation time, newest first).
+// Returns the page plus the next cursor, or null at the end.
+/** @param {{ statuses: string[], cursor?: string | null, limit?: number }} args */
+export async function getBookingsPage({ statuses, cursor = null, limit = 20 }) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const query = { status: { $in: statuses } }
+    if (cursor) query._id = { $lt: cursor }
+    const docs = await db.collection('bookings').find(query).sort({ _id: -1 }).limit(limit + 1).toArray()
+    const hasMore = docs.length > limit
+    const page = hasMore ? docs.slice(0, limit) : docs
+    return {
+      items: page.map((d) => bookingSchema.parse(toPlain(d))),
+      nextCursor: hasMore ? String(page[page.length - 1]._id) : null,
+      total: await db.collection('bookings').countDocuments({ status: { $in: statuses } }),
+    }
+  }
+  const rows = bookings
+    .filter((b) => statuses.includes(b.status) && (cursor ? b.id < cursor : true))
+    .sort((a, b) => (a.id < b.id ? 1 : -1))
+  const page = rows.slice(0, limit)
+  return {
+    items: page.map((b) => bookingSchema.parse(b)),
+    nextCursor: rows.length > limit ? page[page.length - 1].id : null,
+    total: rows.length,
+  }
+}
+
+// Batched identity lookup for staff lists: one query for many phones.
+// Walk-ins and deleted accounts simply miss the map (initials fallback).
+export async function getUsersByPhones(phones) {
+  const unique = [...new Set(phones.filter(Boolean))]
+  if (unique.length === 0) return new Map()
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db
+      .collection('users')
+      .find({ phone: { $in: unique } })
+      .toArray()
+    return new Map(docs.map((d) => [d.phone, toPlain(d)]))
+  }
+  const { users } = await import('./mock/people/users.js')
+  return new Map(users.filter((u) => unique.includes(u.phone)).map((u) => [u.phone, u]))
+}
+
 export async function getPaymentsByBooking(bookingId) {
   if (provider() === 'atlas') {
     const db = await getDb()

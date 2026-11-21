@@ -95,6 +95,7 @@ async function main() {
 
   await db.collection('bookings').createIndex({ userPhone: 1, date: -1 })
   await db.collection('bookings').createIndex({ date: 1, courtId: 1, status: 1 })
+  await db.collection('bookings').createIndex({ status: 1, _id: -1 })
   await db.collection('payments').createIndex({ bookingId: 1 })
   await db.collection('payments').createIndex({ razorpayPaymentId: 1 }, { unique: true })
   await db.collection('payments').createIndex({ createdAt: -1 })
