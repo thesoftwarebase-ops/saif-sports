@@ -924,6 +924,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Shared-response bug (owner symptom: to-and-fro /dashboard loop,
+  sidebar identity never loads, infinite load — my regression):** the
+  shared helper passed one `Response` to all readers, but a body reads
+  once — whoever parsed second got nothing, so the guard read "dead"
+  while gates read "alive". Now the flight shares the parsed result;
+  E2E 7/7 green again.
 - **Reuse-nuke tamed (owner audit read: 256 `refresh.reuse` kills in
   one hour):** the hair-trigger fired on innocent stale retries (tabs
   racing, in-flight requests outliving a rotation) and flapped every

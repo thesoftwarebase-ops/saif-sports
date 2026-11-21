@@ -26,14 +26,24 @@ export interface Me {
 const TTL_MS = 30_000
 
 let mem: { at: number; me: Me | null } | null = null
-let inflight: Promise<Response | null> | null = null
+// Shared PARSED result — never the Response itself: a body can be read
+// exactly once, so sharing the response starved whoever parsed second
+// (guard read "dead" while gates read "alive": the login loop, and the
+// sidebar identity that never loaded).
+let inflight: Promise<{ status: number; data: unknown }> | null = null
 let listening = false
 
-function fetchOnce(): Promise<Response | null> {
+function fetchOnce(): Promise<{ status: number; data: unknown }> {
   if (inflight) return inflight
-  const p: Promise<Response | null> = authedFetch('/api/me', { cache: 'no-store', session: true }).catch(
-    () => null,
-  )
+  const p: Promise<{ status: number; data: unknown }> = (async () => {
+    try {
+      const res = await authedFetch('/api/me', { cache: 'no-store', session: true })
+      const data = await res.json().catch(() => null)
+      return { status: res.status, data }
+    } catch {
+      return { status: 0, data: null }
+    }
+  })()
   inflight = p
   const clear = () => {
     if (inflight === p) inflight = null
@@ -76,9 +86,8 @@ function toMe(data: unknown): Me | null {
 
 export async function getMe(force = false): Promise<Me | null> {
   if (!force && mem && Date.now() - mem.at < TTL_MS) return mem.me
-  const res = await fetchOnce()
-  const data = await res?.json().catch(() => null)
-  const me = res && res.ok ? toMe(data) : null
+  const { status, data } = await fetchOnce()
+  const me = status >= 200 && status < 300 ? toMe(data) : null
   if (me) mem = { at: Date.now(), me }
   return me
 }
@@ -90,11 +99,10 @@ export async function getMe(force = false): Promise<Me | null> {
  */
 export async function probeSession(): Promise<'alive' | 'dead' | 'unknown'> {
   try {
-    const res = await fetchOnce()
-    if (!res) return 'unknown'
-    const data = await res.json().catch(() => null)
-    if (res.ok && (data as { ok?: boolean } | null)?.ok) return 'alive'
-    if (res.status >= 500) return 'unknown'
+    const { status, data } = await fetchOnce()
+    if (status === 0) return 'unknown'
+    if (status >= 200 && status < 300 && (data as { ok?: boolean } | null)?.ok) return 'alive'
+    if (status >= 500) return 'unknown'
     return 'dead'
   } catch {
     return 'unknown'
