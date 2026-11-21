@@ -924,6 +924,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Reuse ring + agreeing gates (owner log read: full-reload
+  login↔dashboard ping-pong on a fresh server):** single-hash grace
+  couldn't cover background tabs waking with older tokens, and gates
+  read the still-valid JWT while /api/me read the store — dead vs
+  alive forever. Rotations now keep an atomic 5-deep grace ring (10
+  min); gates check the token store, so a true death ends in one
+  login redirect instead of a loop. E2E aged to the ring contract —
+  full 7/7 green on a clean server.
 - **Grace missed hand-made docs (owner audit read: 414 reuses/hr
   with grace live):** the write targeted string `_id`s, but chief
   docs carry ObjectId `_id`s under string JWT subs — grace never
