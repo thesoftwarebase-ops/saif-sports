@@ -924,6 +924,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Reuse-nuke tamed (owner audit read: 256 `refresh.reuse` kills in
+  one hour):** the hair-trigger fired on innocent stale retries (tabs
+  racing, in-flight requests outliving a rotation) and flapped every
+  session dead-alive-dead. Each rotation now graces its consumed hash
+  for 120s (`prevRefresh` on the user row): a graced replay dies
+  quietly as expired, everyone else keeps working; anything older
+  still nukes as theft. E2E rewritten to the contract (stale→expired
+  + survivors work, prev-prev→reuse + revoked) — 7/7 green.
 - **Staff bookings home (extra charges + cancel will ride here):**
   Bookings tab in the console (new icon, sidebar + drawer) →
   `/super-admin/bookings` (newest-first rows with status pills into
