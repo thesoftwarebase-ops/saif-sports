@@ -8,9 +8,18 @@ import { PendingPayButton } from '@/components/pending/pending-pay-button'
 export const dynamic = 'force-dynamic'
 
 function fmtDay(iso: string) {
+  const f = fmtDayParts(iso)
+  return `${f.wd} ${f.day} ${f.mon}`
+}
+
+function fmtDayParts(iso: string) {
   const [y, m, d] = iso.split('-').map(Number)
   const dt = new Date(y!, m! - 1, d!)
-  return `${dt.toLocaleDateString('en-GB', { weekday: 'short' })} ${dt.getDate()} ${dt.toLocaleDateString('en-GB', { month: 'short' })}`
+  return {
+    wd: dt.toLocaleDateString('en-GB', { weekday: 'short' }),
+    day: String(dt.getDate()),
+    mon: dt.toLocaleDateString('en-GB', { month: 'short' }),
+  }
 }
 
 function fmtRange(start: string, end: string) {
@@ -229,25 +238,33 @@ export default async function PendingPage({
                 const extras = chargeDue.get(b.id) ?? []
                 const extrasTotal = extras.reduce((n, c) => n + c.amountPaise, 0)
                 const dueNow = balance + extrasTotal
-                const summary = (
-                  <>
-                    <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40">
-                      {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
-                    </p>
-                    <div className="mt-1.5 flex items-end justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-[15px] font-extrabold text-white">{fmtDay(b.date)}</p>
-                        <p className="mt-0.5 text-[13px] font-bold text-white/55 tabular-nums">
-                          {fmtRange(b.slotStart, b.slotEnd)}
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right">
+                const f = fmtDayParts(b.date)
+                const body = (
+                  <div className="flex gap-3.5">
+                    <div
+                      aria-hidden
+                      className={`flex w-[68px] shrink-0 flex-col items-center justify-center self-stretch rounded-xl py-2.5 ${
+                        dueNow > 0 ? 'bg-red/[0.12] ring-1 ring-red/30' : 'bg-emerald-400/10 ring-1 ring-emerald-400/30'
+                      }`}
+                    >
+                      <span className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-white/45">{f.wd}</span>
+                      <span className="text-[26px] font-black leading-none text-white tabular-nums">{f.day}</span>
+                      <span className="mt-0.5 text-[10px] font-bold text-white/45">{f.mon}</span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">
+                        {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
+                      </p>
+                      <p className="mt-1 truncate text-[14px] font-extrabold text-white tabular-nums">
+                        {fmtRange(b.slotStart, b.slotEnd)}
+                      </p>
+                      <div className="mt-1 flex items-center justify-between gap-2">
                         {dueNow > 0 ? (
                           <>
-                            <p className="text-xl font-black tracking-tight text-white tabular-nums">{inr(dueNow)}</p>
-                            <p className="mt-0.5 text-[11px] font-bold text-white/45 tabular-nums">
-                              {p.paidLabel} {inr(b.paidPaise)} · {p.balanceLabel}
+                            <p className="text-[11px] font-bold text-white/45 tabular-nums">
+                              {p.paidLabel} {inr(b.paidPaise)}
                             </p>
+                            <p className="text-[19px] font-black tracking-tight text-white tabular-nums">{inr(dueNow)}</p>
                           </>
                         ) : (
                           <span className="flex items-center gap-1.5 text-[12px] font-extrabold text-emerald-200">
@@ -256,32 +273,32 @@ export default async function PendingPage({
                           </span>
                         )}
                       </div>
+                      {extras.length > 0 && (
+                        <ul className="mt-1.5 space-y-1 border-t border-dashed border-white/10 pt-1.5">
+                          {extras.map((c) => (
+                            <li key={c.id} className="flex items-center justify-between gap-3 text-[12px]">
+                              <span className="truncate font-bold text-white/60">+ {c.label}</span>
+                              <span className="shrink-0 font-extrabold text-white/80 tabular-nums">{inr(c.amountPaise)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <span className="mt-2 block h-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+                        <span
+                          className={`block h-full rounded-full ${
+                            dueNow > 0 ? 'bg-red shadow-[0_0_8px_rgba(220,38,38,0.7)]' : 'bg-emerald-400'
+                          }`}
+                          style={{
+                            width: `${
+                              b.amountPaise + extrasTotal > 0
+                                ? Math.min(100, Math.round((b.paidPaise / (b.amountPaise + extrasTotal)) * 100))
+                                : 0
+                            }%`,
+                          }}
+                        />
+                      </span>
                     </div>
-                    {extras.length > 0 && (
-                      <ul className="mt-2 space-y-1 border-t border-dashed border-white/10 pt-2">
-                        {extras.map((c) => (
-                          <li key={c.id} className="flex items-center justify-between gap-3 text-[12px]">
-                            <span className="truncate font-bold text-white/60">+ {c.label}</span>
-                            <span className="shrink-0 font-extrabold text-white/80 tabular-nums">{inr(c.amountPaise)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
-                      <span
-                        className={`block h-full rounded-full ${
-                          dueNow > 0 ? 'bg-red shadow-[0_0_8px_rgba(220,38,38,0.7)]' : 'bg-emerald-400'
-                        }`}
-                        style={{
-                          width: `${
-                            b.amountPaise + extrasTotal > 0
-                              ? Math.min(100, Math.round((b.paidPaise / (b.amountPaise + extrasTotal)) * 100))
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </span>
-                  </>
+                  </div>
                 )
                 return (
                   <li
@@ -294,10 +311,10 @@ export default async function PendingPage({
                           href={`/orders/${orderHref}`}
                           className="block rounded-xl transition-all active:scale-[0.99]"
                         >
-                          {summary}
+                          {body}
                         </Link>
                       ) : (
-                        summary
+                        body
                       )}
                       {dueNow > 0 && (
                         <PendingPayButton
