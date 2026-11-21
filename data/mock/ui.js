@@ -247,6 +247,7 @@ export const ui = {
     bookingsSearchPlaceholder: '10-digit mobile number',
     bookingsCollapseLabel: 'Hide calendar',
     bookingsExpandLabel: 'Show calendar',
+    bookingsYearLabel: 'Year',
     bookingsMonthPickerLabel: 'Pick a month',
     bookingsPrevYearLabel: 'Previous year',
     bookingsNextYearLabel: 'Next year',

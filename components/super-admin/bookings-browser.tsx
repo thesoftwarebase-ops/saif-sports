@@ -54,6 +54,7 @@ export interface BrowserCopy {
   clearLabel: string
   collapseLabel: string
   expandLabel: string
+  yearLabel: string
 }
 
 function isoDay(y: number, m: number, d: number) {
@@ -124,6 +125,7 @@ export function BookingsBrowser({
   const [counts, setCounts] = useState(initial.counts)
   const [dots, setDots] = useState(initial.dots)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerView, setPickerView] = useState<'months' | 'years'>('months')
   const [calOpen, setCalOpen] = useState(!initial.date)
   const [loadingRows, setLoadingRows] = useState(false)
   const [loadingCal, setLoadingCal] = useState(false)
@@ -260,12 +262,6 @@ export function BookingsBrowser({
   const leadBlanks = (new Date(ym.y, ym.m, 1).getDay() + 6) % 7
   const daysInMonth = new Date(ym.y, ym.m + 1, 0).getDate()
   const today = todayIso()
-  const shift = (delta: number) => {
-    const d = new Date(ym.y, ym.m + delta, 1)
-    return { y: d.getFullYear(), m: d.getMonth() }
-  }
-  const prevM = shift(-1)
-  const nextM = shift(1)
   const pageNums = [...new Set([1, pages, pageNum - 1, pageNum, pageNum + 1])]
     .filter((n) => n >= 1 && n <= pages)
     .sort((a, b) => a - b)
@@ -315,21 +311,15 @@ export function BookingsBrowser({
         </button>
       </form>
       <div className="mt-4 overflow-hidden rounded-[20px] border border-white/[0.08] bg-white/[0.015]">
-        <div className="flex items-center justify-between gap-2 px-2 pb-0.5 pt-2.5">
-          <button
-            suppressHydrationWarning
-            type="button"
-            onClick={() => moveMonth(prevM.y, prevM.m)}
-            aria-label={copy.prevMonthLabel}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
-          >
-            <span aria-hidden className="text-lg font-black leading-none">‹</span>
-          </button>
+        <div className="flex items-center justify-center gap-2 px-2 pb-0.5 pt-2.5">
           <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
             <button
               suppressHydrationWarning
               type="button"
-              onClick={() => setPickerOpen((v) => !v)}
+              onClick={() => {
+              setPickerOpen((v) => !v)
+              setPickerView('months')
+            }}
               aria-expanded={pickerOpen}
               aria-label={copy.pickerLabel}
               className={`min-w-0 rounded-xl px-3 py-1.5 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.98] ${pickerOpen ? 'bg-white/[0.06] ring-1 ring-white/15' : 'hover:bg-white/[0.04]'}`}
@@ -360,64 +350,97 @@ export function BookingsBrowser({
               </span>
             </button>
           </div>
-          <button
-            suppressHydrationWarning
-            type="button"
-            onClick={() => moveMonth(nextM.y, nextM.m)}
-            aria-label={copy.nextMonthLabel}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
-          >
-            <span aria-hidden className="text-lg font-black leading-none">›</span>
-          </button>
         </div>
         {calOpen && (
           <>
             {pickerOpen && (
-          <div className="mx-2.5 mb-2.5 rounded-2xl border border-white/[0.08] bg-black/30 px-2.5 pb-3 pt-2.5">
+          <div className="mx-2.5 mb-2 rounded-2xl border border-white/[0.08] bg-black/30 px-2.5 pb-3 pt-2">
             <div className="flex items-center justify-between gap-2">
               <button
                 suppressHydrationWarning
                 type="button"
                 onClick={() => moveMonth(ym.y - 1, ym.m)}
                 aria-label={copy.prevYearLabel}
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/50 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.97]"
               >
                 <span aria-hidden className="text-base font-black leading-none">«</span>
               </button>
-              <p className="text-[22px] font-black tracking-tight text-white tabular-nums">{ym.y}</p>
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={() => setPickerView((v) => (v === 'months' ? 'years' : 'months'))}
+                aria-label={copy.yearLabel}
+                className="rounded-lg px-3 py-1.5 text-center transition-all hover:bg-white/[0.05] active:scale-[0.98]"
+              >
+                <span className="block text-[9px] font-extrabold uppercase tracking-[0.2em] text-white/35">
+                  {copy.yearLabel}
+                </span>
+                <span className="block text-[20px] font-black tracking-tight text-white tabular-nums">{ym.y}</span>
+              </button>
               <button
                 suppressHydrationWarning
                 type="button"
                 onClick={() => moveMonth(ym.y + 1, ym.m)}
                 aria-label={copy.nextYearLabel}
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/50 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.97]"
               >
                 <span aria-hidden className="text-base font-black leading-none">»</span>
               </button>
             </div>
-            <div className="mt-2.5 grid grid-cols-3 gap-1.5" role="listbox" aria-label={copy.pickerLabel}>
-              {Array.from({ length: 12 }).map((_, m) => {
-                const current = m === ym.m
-                const mon = new Date(ym.y, m, 1).toLocaleDateString('en-GB', { month: 'short' })
-                return (
-                  <button
-                    key={m}
-                    suppressHydrationWarning
-                    type="button"
-                    role="option"
-                    aria-selected={current}
-                    onClick={() => moveMonth(ym.y, m)}
-                    className={`flex min-h-[48px] items-center justify-center rounded-xl text-[13px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.97] ${
-                      current
-                        ? 'bg-red text-white shadow-[0_6px_20px_rgba(220,38,38,0.4)]'
-                        : 'text-white/55 ring-1 ring-white/10 hover:bg-white/[0.05] hover:text-white'
-                    }`}
-                  >
-                    {mon}
-                  </button>
-                )
-              })}
-            </div>
+            {pickerView === 'years' ? (
+              <div className="mt-2 grid grid-cols-3 gap-1" role="listbox" aria-label={copy.yearLabel}>
+                {Array.from({ length: 12 }).map((_, i) => {
+                  const y = ym.y - 6 + i
+                  const current = y === ym.y
+                  const isThisYear = y === new Date().getFullYear()
+                  return (
+                    <button
+                      key={y}
+                      suppressHydrationWarning
+                      type="button"
+                      role="option"
+                      aria-selected={current}
+                      onClick={() => {
+                        moveMonth(y, ym.m)
+                        setPickerView('months')
+                      }}
+                      className={`flex min-h-[46px] items-center justify-center rounded-lg text-[14px] tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.97] ${
+                        current
+                          ? 'bg-red text-white font-black shadow-[0_6px_20px_rgba(220,38,38,0.4)]'
+                          : 'font-bold text-white/55 hover:bg-white/[0.05] hover:text-white'
+                      } ${isThisYear && !current ? 'ring-1 ring-red/50 text-red-200' : ''}`}
+                    >
+                      {y}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="mt-2 grid grid-cols-3 gap-1" role="listbox" aria-label={copy.pickerLabel}>
+                {Array.from({ length: 12 }).map((_, m) => {
+                  const current = m === ym.m
+                  const mon = new Date(ym.y, m, 1).toLocaleDateString('en-GB', { month: 'long' })
+                  const isThisMonth = ym.y === new Date().getFullYear() && m === new Date().getMonth()
+                  return (
+                    <button
+                      key={m}
+                      suppressHydrationWarning
+                      type="button"
+                      role="option"
+                      aria-selected={current}
+                      onClick={() => moveMonth(ym.y, m)}
+                      className={`flex min-h-[44px] items-center justify-center rounded-lg text-[13px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.97] ${
+                        current
+                          ? 'bg-red font-black text-white shadow-[0_6px_20px_rgba(220,38,38,0.4)]'
+                          : 'font-semibold text-white/55 hover:bg-white/[0.05] hover:text-white'
+                      } ${isThisMonth && !current ? 'ring-1 ring-red/50 text-red-200' : ''}`}
+                    >
+                      {mon}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
         <div className="grid grid-cols-7 gap-0.5 px-2.5 pb-1 pt-1.5" aria-hidden>
@@ -456,7 +479,7 @@ export function BookingsBrowser({
                       : weekend
                         ? 'text-white/40'
                         : isToday
-                          ? 'text-red-200 ring-1 ring-red/60'
+                          ? 'bg-red/15 text-red-100 ring-1 ring-red/60 shadow-[0_0_12px_rgba(220,38,38,0.35)]'
                           : 'text-white/85'
                   }`}
                 >

@@ -96,6 +96,7 @@ export default async function SuperAdminBookingsPage({
           prevYearLabel: s.bookingsPrevYearLabel,
           nextYearLabel: s.bookingsNextYearLabel,
           pickerLabel: s.bookingsMonthPickerLabel,
+          yearLabel: s.bookingsYearLabel,
           tabActiveLabel: s.bookingsTabActiveLabel,
           tabCompletedLabel: s.bookingsTabCompletedLabel,
           emptyLabel: s.bookingsEmptyLabel,
