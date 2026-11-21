@@ -25,6 +25,14 @@ function fmtRange(start: string, end: string) {
   return `${a.text} ${a.ap} – ${b.text} ${b.ap}`
 }
 
+function fmtStamp(iso: string) {
+  const dt = new Date(iso)
+  if (Number.isNaN(dt.getTime())) return iso
+  return `${dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${dt
+    .toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })
+    .toUpperCase()}`
+}
+
 export default async function OrderPage({ params }: { params: Promise<{ orderId: string }> }) {
   const jar = await cookies()
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
@@ -45,6 +53,15 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
     sportName.set(s.slug, s.name)
     for (const c of courtsBySport[i] as Array<{ id: string; name: string }>) courtName.set(c.id, c.name)
   })
+  const { getPaymentsByBooking } = await import('@/data/site')
+  const paysByBooking = await Promise.all(receipt.bookings.map((b: { id: string }) => getPaymentsByBooking(b.id)))
+  const timeline = paysByBooking
+    .flatMap((pays, i) =>
+      (pays as Array<{ id: string; amountPaise: number; status: string; method: string; createdAt: string }>).map(
+        (p) => ({ ...p, bookingId: (receipt.bookings[i] as { id: string }).id }),
+      ),
+    )
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   const o = ui.order
@@ -92,7 +109,7 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
         }`}
       >
         <span
-          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ring-1 ${
+          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ring-1 ${
             status === 'paid'
               ? 'bg-emerald-400/20 ring-emerald-300/50'
               : status === 'cancelled'
@@ -116,7 +133,7 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
           >
             {status === 'paid' ? o.paidLabel : status === 'cancelled' ? o.cancelledLabel : o.pendingLabel}
           </p>
-          <p className="mt-0.5 text-3xl font-black tracking-tight text-white tabular-nums">
+          <p className="mt-0.5 text-4xl font-black tracking-tight text-white tabular-nums">
             {inr(status === 'pending' ? balance : total)}
           </p>
         </div>
@@ -142,6 +159,37 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
           <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[13px] font-bold text-white/70 ring-1 ring-white/10">
             {o.orderLabel}: <span className="font-mono">{orderId}</span>
           </p>
+
+          {timeline.length > 0 && (
+            <>
+              <h2 className="mt-6 text-lg font-extrabold text-white">{o.paymentsTitle}</h2>
+              <ul className="mt-3 space-y-0 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">
+                {timeline.map((p, i) => (
+                  <li key={p.id} className="relative flex gap-3 py-3.5">
+                    {i < timeline.length - 1 && (
+                      <span aria-hidden className="absolute bottom-0 left-[7px] top-9 w-px bg-white/10" />
+                    )}
+                    <span
+                      aria-hidden
+                      className={`mt-1 h-[15px] w-[15px] shrink-0 rounded-full ring-4 ${
+                        p.status === 'captured'
+                          ? 'bg-emerald-400 ring-emerald-400/20'
+                          : p.status === 'failed'
+                            ? 'bg-red ring-red/20'
+                            : 'bg-white/25 ring-white/10'
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14px] font-black text-white tabular-nums">{inr(p.amountPaise)}</p>
+                      <p className="mt-0.5 truncate text-[11px] font-semibold capitalize text-white/45 tabular-nums">
+                        {p.method} · {p.status} · {fmtStamp(p.createdAt)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
 
           {balance > 0 && status !== 'cancelled' && (
             <Link

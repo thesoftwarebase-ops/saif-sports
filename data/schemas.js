@@ -964,6 +964,7 @@ export const uiSchema = z.object({
     balanceLabel: z.string().max(50),
     orderLabel: z.string().max(50),
     payBalanceLabel: z.string().max(50),
+    paymentsTitle: z.string().max(100),
   }),
   profile: z.object({
     avatarHeading: z.string().max(100),

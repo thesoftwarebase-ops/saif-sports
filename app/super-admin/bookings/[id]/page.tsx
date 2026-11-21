@@ -32,6 +32,14 @@ function fmtRange(start: string, end: string) {
   return `${a.text} ${a.ap} – ${b.text} ${b.ap}`
 }
 
+function fmtStamp(iso: string) {
+  const dt = new Date(iso)
+  if (Number.isNaN(dt.getTime())) return iso
+  return `${dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${dt
+    .toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })
+    .toUpperCase()}`
+}
+
 // Staff booking room: one reservation with its player, slot, money,
 // payments, and extra charges. Extra-charge adds and cancel actions
 // land here next — the room is built for them, not around them.
@@ -79,11 +87,11 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
 
       <div className="mt-5 grid items-start gap-4 md:grid-cols-5">
         <div className="md:col-span-2">
-          <div className="rounded-[24px] bg-white/[0.03] px-5 py-5 ring-1 ring-white/10">
+          <div className="rounded-[24px] bg-white/[0.03] px-5 py-5 ring-1 ring-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.4)]">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/45">
               {sport?.name ?? booking.sportSlug} · {court?.name ?? booking.courtId}
             </p>
-            <p className="mt-1 text-2xl font-black tracking-tight text-white">{fmtDay(booking.date)}</p>
+            <p className="mt-1 text-[28px] font-black tracking-tight text-white">{fmtDay(booking.date)}</p>
             <p className="mt-0.5 text-[15px] font-bold text-white/60 tabular-nums">
               {fmtRange(booking.slotStart, booking.slotEnd)}
             </p>
@@ -128,17 +136,42 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
 
         <div className="md:col-span-3">
           <h2 className="text-lg font-extrabold text-white">{s.bookingsPaymentsTitle}</h2>
-          <ul className="mt-3 divide-y divide-dashed divide-white/10 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">
+          <ul className="mt-3 space-y-0 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">
             {payments.map(
-              (p: { id: string; amountPaise: number; status: string; method: string; razorpayPaymentId: string }) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-mono text-[12px] font-bold text-white/75">{p.razorpayPaymentId}</p>
-                    <p className="mt-0.5 text-[11px] font-semibold text-white/40">
-                      {p.method} · {p.status}
+              (p: {
+                id: string
+                amountPaise: number
+                status: string
+                method: string
+                razorpayPaymentId: string
+                createdAt: string
+              }, i: number, arr: unknown[]) => (
+                <li key={p.id} className="relative flex gap-3 py-3.5">
+                  {i < arr.length - 1 && (
+                    <span aria-hidden className="absolute bottom-0 left-[7px] top-10 w-px bg-white/10" />
+                  )}
+                  <span
+                    aria-hidden
+                    className={`mt-1 h-[15px] w-[15px] shrink-0 rounded-full ring-4 ${
+                      p.status === 'captured'
+                        ? 'bg-emerald-400 ring-emerald-400/20'
+                        : p.status === 'failed'
+                          ? 'bg-red ring-red/20'
+                          : 'bg-white/25 ring-white/10'
+                    }`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-[14px] font-black text-white tabular-nums">{inr(p.amountPaise)}</p>
+                      <p className="shrink-0 text-[11px] font-bold capitalize text-white/45 tabular-nums">
+                        {p.status}
+                      </p>
+                    </div>
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-white/50">{p.razorpayPaymentId}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold text-white/40 tabular-nums">
+                      {p.method} · {fmtStamp(p.createdAt)}
                     </p>
                   </div>
-                  <span className="shrink-0 text-[14px] font-black text-white tabular-nums">{inr(p.amountPaise)}</span>
                 </li>
               ),
             )}

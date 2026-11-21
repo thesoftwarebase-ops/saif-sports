@@ -352,6 +352,7 @@ export const ui = {
     balanceLabel: 'Balance',
     orderLabel: 'Order id',
     payBalanceLabel: 'Pay balance',
+    paymentsTitle: 'Payments',
   },
   profile: {
     avatarHeading: 'Choose your avatar',

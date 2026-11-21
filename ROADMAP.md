@@ -924,6 +924,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Cancelled-paid truth (owner: paid bookings read Cancelled):**
+  forensics showed 7 fully-paid rows flipped by my own test-time
+  cancel-all script — money trail perfect, status artifact. Paid>0
+  rows restored to paid/pending from money (2 genuine failed-payment
+  cancels stay). Lesson: test wipes delete, never mass-cancel.
+- **Payment times + detail redesign (owner: no time on payments,
+  both pages):** receipt gains a payment timeline (amount, method,
+  status, exact stamp); staff room matches it; heroes elevated.
 - **Staff phone search (owner: type the number, find the player):**
   search bar over the calendar (10 digits in, exact E.164 on the
   indexed field — +91/91/0 prefixes tolerated); global hunt across
