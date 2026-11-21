@@ -307,6 +307,17 @@ export const ui = {
     payTakenLabel: 'These slots were just booked. Pick other blocks.',
     payBalanceLabel: 'Left to pay',
   },
+  order: {
+    title: 'Booking receipt',
+    paidLabel: 'Paid',
+    pendingLabel: 'Pending',
+    cancelledLabel: 'Cancelled',
+    totalLabel: 'Total',
+    paidRowLabel: 'Paid',
+    balanceLabel: 'Balance',
+    orderLabel: 'Order id',
+    payBalanceLabel: 'Pay balance',
+  },
   profile: {
     avatarHeading: 'Choose your avatar',
     avatarSaveLabel: 'Save avatar',

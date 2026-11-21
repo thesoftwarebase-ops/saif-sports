@@ -866,3 +866,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   after a capture so the Paid moment still lands. Live: fresh 409 →
   stale 201 (full balance) → settle paid → re-pay 422 → unknown 404 →
   Pending shows history, no Pay button; wiped to zero.
+- **Booking receipt (owner: full payment needs its own page — yes):**
+  `/orders/[orderId]` — status hero (Paid/Pending/Cancelled medallion
+  + hero amount), slot receipt list, Total/Paid/Balance, mono order
+  id, Pay-balance CTA into Pending when money is owed. Keyed by order
+  so multi-slot checkouts read as one receipt. Sheet redirects full
+  captures there (advance still lands in Pending); history rows link
+  to their order. Ownership enforced (foreign orders 404). Live: 2-slot
+  full order → Paid receipt; advance → Pending receipt with Pay
+  balance; unknown 404, anon 307; wiped to zero.

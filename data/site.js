@@ -235,6 +235,35 @@ export async function getPaymentsByBooking(bookingId) {
   return payments.filter((p) => p.bookingId === bookingId).map((p) => paymentSchema.parse(p))
 }
 
+// Whole-order receipt: every payment + booking sharing one order id.
+// Ownership is checked by the caller (all bookings must belong to the
+// player) — this doorway returns null when the order does not exist.
+export async function getOrderReceipt(orderId) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const payDocs = await db.collection('payments').find({ orderId }).toArray()
+    if (payDocs.length === 0) return null
+    const bookingIds = [...new Set(payDocs.map((p) => p.bookingId))]
+    const bookDocs = await db
+      .collection('bookings')
+      .find({ _id: { $in: bookingIds } })
+      .toArray()
+    return {
+      orderId,
+      bookings: bookDocs.map((d) => bookingSchema.parse(toPlain(d))),
+      payments: payDocs.map((d) => paymentSchema.parse(toPlain(d))),
+    }
+  }
+  const found = payments.filter((p) => p.orderId === orderId)
+  if (found.length === 0) return null
+  const ids = [...new Set(found.map((p) => p.bookingId))]
+  return {
+    orderId,
+    bookings: bookings.filter((b) => ids.includes(b.id)).map((b) => bookingSchema.parse(b)),
+    payments: found.map((p) => paymentSchema.parse(p)),
+  }
+}
+
 export async function getExtraChargesByBooking(bookingId) {
   if (provider() === 'atlas') {
     const db = await getDb()

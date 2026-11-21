@@ -379,19 +379,20 @@ export function BookingScreen({
   }
 
   useEffect(() => {
-    if (payStatus !== 'captured') return
+    if (payStatus !== 'captured' || !orderId) return
     // Advance leaves money on the table — Pending is where it lives.
-    // Full settles everything, so the Paid moment stays on the sheet.
-    if (payMode !== 'advance' || total <= advance) return
+    // Full settles everything — land on the booking receipt.
+    const target =
+      payMode === 'advance' && total > advance ? '/pending' : `/orders/${orderId}`
     const t = setTimeout(() => {
       try {
-        router.push('/pending')
+        router.push(target)
       } catch {
         // Stay on the sheet if navigation misfires.
       }
     }, 1400)
     return () => clearTimeout(t)
-  }, [payStatus, payMode, total, advance, router])
+  }, [payStatus, payMode, total, advance, orderId, router])
 
   const todayMin = new Date().getHours() * 60 + new Date().getMinutes()
 

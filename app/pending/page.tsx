@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getBookingsByPhone, getCourts, getSports, getUi } from '@/data/site'
@@ -51,6 +52,16 @@ export default async function PendingPage() {
     0,
   )
   const history = bookings.filter((b: { status: string }) => b.status === 'paid' || b.status === 'cancelled')
+  const { getPaymentsByBooking } = await import('@/data/site')
+  const historyPayments = await Promise.all(
+    history.map((b: { id: string }) => getPaymentsByBooking(b.id)),
+  )
+  const historyOrder = new Map<string, string>()
+  history.forEach((b: { id: string }, i: number) => {
+    const pays = historyPayments[i] as Array<{ orderId?: string }>
+    const last = pays.filter((p) => p.orderId).pop()
+    if (last?.orderId) historyOrder.set(b.id, last.orderId)
+  })
   const p = ui.stubs.pending
   const emptyLabel: string = ui.dashboard.pendingEmptyLabel
 
@@ -150,26 +161,43 @@ export default async function PendingPage() {
                   status: string
                   amountPaise: number
                   paidPaise: number
-                }) => (
-                  <li key={b.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-bold text-white/75">
-                        {fmtDay(b.date)} · {fmtRange(b.slotStart, b.slotEnd)}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] font-semibold text-white/40">
-                        {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
-                      </p>
-                    </div>
-                    {b.status === 'paid' ? (
-                      <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold text-emerald-200">
-                        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                        <span className="tabular-nums">{inr(b.paidPaise)}</span>
-                      </span>
-                    ) : (
-                      <span className="shrink-0 text-[12px] font-bold text-white/40">{p.cancelledLabel}</span>
-                    )}
-                  </li>
-                ),
+                }) => {
+                  const orderHref = historyOrder.get(b.id)
+                  const row = (
+                    <>
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-bold text-white/75">
+                          {fmtDay(b.date)} · {fmtRange(b.slotStart, b.slotEnd)}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] font-semibold text-white/40">
+                          {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
+                        </p>
+                      </div>
+                      {b.status === 'paid' ? (
+                        <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold text-emerald-200">
+                          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          <span className="tabular-nums">{inr(b.paidPaise)}</span>
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-[12px] font-bold text-white/40">{p.cancelledLabel}</span>
+                      )}
+                    </>
+                  )
+                  return (
+                    <li key={b.id} className="py-3">
+                      {orderHref ? (
+                        <Link
+                          href={`/orders/${orderHref}`}
+                          className="flex items-center justify-between gap-3 rounded-xl transition-all hover:bg-white/[0.03] active:scale-[0.99]"
+                        >
+                          {row}
+                        </Link>
+                      ) : (
+                        <div className="flex items-center justify-between gap-3">{row}</div>
+                      )}
+                    </li>
+                  )
+                },
               )}
             </ul>
           </>

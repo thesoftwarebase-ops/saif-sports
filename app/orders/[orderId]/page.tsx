@@ -1,0 +1,177 @@
+import Link from 'next/link'
+import { cookies } from 'next/headers'
+import { notFound, redirect } from 'next/navigation'
+import { ArrowLeft, Check, X } from 'lucide-react'
+import { getCourts, getOrderReceipt, getSports, getUi } from '@/data/site'
+
+export const dynamic = 'force-dynamic'
+
+function fmtDay(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dt = new Date(y!, m! - 1, d!)
+  return `${dt.toLocaleDateString('en-GB', { weekday: 'short' })} ${dt.getDate()} ${dt.toLocaleDateString('en-GB', { month: 'short' })}`
+}
+
+function fmtRange(start: string, end: string) {
+  const t = (x: string) => {
+    const [h, m] = x.split(':').map(Number)
+    const ap = h! >= 12 ? 'PM' : 'AM'
+    const hh = h! % 12 === 0 ? 12 : h! % 12
+    return { text: `${hh}:${String(m).padStart(2, '0')}`, ap }
+  }
+  const a = t(start)
+  const b = t(end)
+  if (a.ap === b.ap) return `${a.text} – ${b.text} ${b.ap}`
+  return `${a.text} ${a.ap} – ${b.text} ${b.ap}`
+}
+
+export default async function OrderPage({ params }: { params: Promise<{ orderId: string }> }) {
+  const jar = await cookies()
+  const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
+  const session =
+    (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
+  if (!session) redirect('/login')
+  if (session.role !== 'player') redirect('/super-admin')
+
+  const { orderId } = await params
+  const [ui, sports, receipt] = await Promise.all([getUi(), getSports(), getOrderReceipt(orderId)])
+  if (!receipt || receipt.bookings.length === 0) notFound()
+  if (receipt.bookings.some((b: { userPhone: string }) => b.userPhone !== session.user.phone)) notFound()
+
+  const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
+  const courtName = new Map<string, string>()
+  const sportName = new Map<string, string>()
+  sports.forEach((s: { slug: string; name: string }, i: number) => {
+    sportName.set(s.slug, s.name)
+    for (const c of courtsBySport[i] as Array<{ id: string; name: string }>) courtName.set(c.id, c.name)
+  })
+
+  const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+  const o = ui.order
+  const total = receipt.bookings.reduce(
+    (n: number, b: { amountPaise: number }) => n + b.amountPaise,
+    0,
+  )
+  const paid = receipt.bookings.reduce(
+    (n: number, b: { paidPaise: number }) => n + b.paidPaise,
+    0,
+  )
+  const balance = total - paid
+  const states = receipt.bookings.map((b: { status: string }) => b.status)
+  const status = states.every((s: string) => s === 'paid')
+    ? 'paid'
+    : states.every((s: string) => s === 'cancelled')
+      ? 'cancelled'
+      : 'pending'
+
+  return (
+    <section className="mx-auto max-w-5xl px-4 py-6">
+      <Link
+        href="/dashboard"
+        aria-label={ui.dashboard.backLabel}
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+      >
+        <ArrowLeft aria-hidden className="h-5 w-5" />
+      </Link>
+
+      <p className="mt-5 text-xs font-extrabold uppercase tracking-[0.14em] text-red-300">{o.title}</p>
+
+      <div
+        className={`mt-3 flex items-center gap-4 rounded-[24px] px-5 py-5 ring-1 ${
+          status === 'paid'
+            ? 'bg-emerald-500/10 ring-emerald-400/40'
+            : status === 'cancelled'
+              ? 'bg-white/[0.03] ring-white/10'
+              : 'bg-red/[0.08] ring-red/30'
+        }`}
+      >
+        <span
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ring-1 ${
+            status === 'paid'
+              ? 'bg-emerald-400/20 ring-emerald-300/50'
+              : status === 'cancelled'
+                ? 'bg-white/[0.06] ring-white/15'
+                : 'bg-red/20 ring-red/50 shadow-[0_0_24px_rgba(220,38,38,0.5)]'
+          }`}
+        >
+          {status === 'paid' ? (
+            <Check aria-hidden className="h-5 w-5 text-emerald-200" strokeWidth={3} />
+          ) : status === 'cancelled' ? (
+            <X aria-hidden className="h-5 w-5 text-white/50" strokeWidth={3} />
+          ) : (
+            <span aria-hidden className="h-2.5 w-2.5 animate-pulse rounded-full bg-red" />
+          )}
+        </span>
+        <div className="min-w-0">
+          <p
+            className={`text-2xl font-black tracking-tight ${
+              status === 'paid' ? 'text-emerald-100' : status === 'cancelled' ? 'text-white/60' : 'text-white'
+            }`}
+          >
+            {status === 'paid' ? o.paidLabel : status === 'cancelled' ? o.cancelledLabel : o.pendingLabel}
+          </p>
+          <p className="mt-0.5 text-3xl font-black tracking-tight text-white tabular-nums">
+            {inr(status === 'pending' ? balance : total)}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10">
+        <ul className="divide-y divide-dashed divide-white/10 px-4">
+          {receipt.bookings.map(
+            (b: {
+              id: string
+              sportSlug: string
+              courtId: string
+              date: string
+              slotStart: string
+              slotEnd: string
+              amountPaise: number
+            }) => (
+              <li key={b.id} className="flex items-center justify-between gap-3 py-3.5">
+                <span className="min-w-0">
+                  <span className="block truncate text-[15px] font-extrabold text-white tabular-nums">
+                    {fmtDay(b.date)} · {fmtRange(b.slotStart, b.slotEnd)}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[12px] font-semibold text-white/50">
+                    {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[14px] font-black text-white tabular-nums">{inr(b.amountPaise)}</span>
+              </li>
+            ),
+          )}
+        </ul>
+        <div className="space-y-1.5 border-t border-white/10 bg-white/[0.02] px-4 py-3.5 text-[13px] font-bold tabular-nums">
+          <p className="flex items-center justify-between text-white/70">
+            <span>{o.totalLabel}</span>
+            <span className="text-white">{inr(total)}</span>
+          </p>
+          <p className="flex items-center justify-between text-white/70">
+            <span>{o.paidRowLabel}</span>
+            <span className="text-emerald-200">{inr(paid)}</span>
+          </p>
+          {balance > 0 && (
+            <p className="flex items-center justify-between text-white">
+              <span>{o.balanceLabel}</span>
+              <span className="text-base font-black">{inr(balance)}</span>
+            </p>
+          )}
+        </div>
+      </div>
+
+      <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[13px] font-bold text-white/70 ring-1 ring-white/10">
+        {o.orderLabel}: <span className="font-mono">{orderId}</span>
+      </p>
+
+      {balance > 0 && status !== 'cancelled' && (
+        <Link
+          href="/pending"
+          className="mt-4 flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-red px-5 text-[15px] font-black tracking-tight text-white shadow-[0_10px_35px_rgba(220,38,38,0.5)] transition-all hover:brightness-110 active:scale-[0.99]"
+        >
+          {o.payBalanceLabel} · <span className="tabular-nums">{inr(balance)}</span>
+        </Link>
+      )}
+    </section>
+  )
+}

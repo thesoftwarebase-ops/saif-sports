@@ -920,6 +920,17 @@ export const uiSchema = z.object({
     payTakenLabel: z.string().max(300),
     payBalanceLabel: z.string().max(50),
   }),
+  order: z.object({
+    title: z.string().max(100),
+    paidLabel: z.string().max(50),
+    pendingLabel: z.string().max(50),
+    cancelledLabel: z.string().max(50),
+    totalLabel: z.string().max(50),
+    paidRowLabel: z.string().max(50),
+    balanceLabel: z.string().max(50),
+    orderLabel: z.string().max(50),
+    payBalanceLabel: z.string().max(50),
+  }),
   profile: z.object({
     avatarHeading: z.string().max(100),
     avatarSaveLabel: z.string().max(100),
