@@ -916,6 +916,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   in-flight request for all five; navbar skips hidden routes; guard
   probes through the same flight and only logs out on authoritative
   dead (never on unknown). Single `/api/me` call site repo-wide.
+- **Rotation race fixed (owner log read: /login 307 ping-pong with a
+  live session, dashboard spinning):** parallel `rotateSession` calls
+  with one refresh token interleaved lookup/delete, read as replays,
+  and tripped the reuse nuke — sessions flapped dead-alive-dead while
+  guards and gates bounced the tab. Rotations now single-flight per
+  token hash server-side; genuinely sequential replays still nuke, as
+  theft defense requires. Auth E2E 7/7 green with the change (replay
+  revocation intact).
 - **Staff bookings home (extra charges + cancel will ride here):**
   Bookings tab in the console (new icon, sidebar + drawer) →
   `/super-admin/bookings` (newest-first rows with status pills into
