@@ -924,6 +924,15 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Staff bookings tabs + pages + identity (owner: layout, 1000s of
+  rows, user details, godlike):** Active/Completed segmented tabs with
+  live counts; cursor pages of 20 on an indexed query
+  (`status + _id`, new migrate index) with Older/Newest; every card
+  carries the player — fighter avatar in a red ring (initials
+  medallion for walk-ins/deleted), name, phone, status pill, slot,
+  amount; desktop grids two-up. Live as chief: 12 seeded rows paged
+  5+5+2 (forced size) with Older dying on the last page and zero
+  overlap; restored to 20; wiped.
 - **Reuse ring + agreeing gates (owner log read: full-reload
   login↔dashboard ping-pong on a fresh server):** single-hash grace
   couldn't cover background tabs waking with older tokens, and gates
