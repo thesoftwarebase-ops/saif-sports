@@ -240,16 +240,19 @@ export async function getRecentBookings(limit = 100) {
 // Staff pages: cursor-paged bookings by status group. Cursor is the
 // last seen `_id` (app ids embed creation time, newest first).
 // Returns the page plus the next cursor, or null at the end.
-/** @param {{ statuses: string[], page?: number, limit?: number, date?: string | null }} args */
-export async function getBookingsPage({ statuses, page = 1, limit = 20, date = null }) {
+/** @param {{ statuses: string[], page?: number, limit?: number, date?: string | null, phone?: string | null }} args */
+export async function getBookingsPage({ statuses, page = 1, limit = 20, date = null, phone = null }) {
   // Numbered pages need offsets, not cursors: jumping to page N must
   // not walk N-1 pages first. The (date + status + _id) index keeps
   // skip+limit instant into the thousands — staff tooling, not a feed.
+  // Phone search is exact E.164 on the indexed userPhone (the
+  // user types 10 digits; normalization happens at the route).
   const safePage = Math.max(1, Math.floor(page) || 1)
   if (provider() === 'atlas') {
     const db = await getDb()
     const query = { status: { $in: statuses } }
     if (date) query.date = date
+    if (phone) query.userPhone = phone
     const total = await db.collection('bookings').countDocuments(query)
     const docs = await db
       .collection('bookings')
@@ -261,7 +264,10 @@ export async function getBookingsPage({ statuses, page = 1, limit = 20, date = n
     return { items: docs.map((d) => bookingSchema.parse(toPlain(d))), total, page: safePage }
   }
   const rows = bookings
-    .filter((b) => statuses.includes(b.status) && (!date || b.date === date))
+    .filter(
+      (b) =>
+        statuses.includes(b.status) && (!date || b.date === date) && (!phone || b.userPhone === phone),
+    )
     .sort((a, b) => (a.id < b.id ? 1 : -1))
   return {
     items: rows.slice((safePage - 1) * limit, safePage * limit).map((b) => bookingSchema.parse(b)),

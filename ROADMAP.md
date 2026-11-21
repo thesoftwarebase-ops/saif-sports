@@ -924,6 +924,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Staff phone search (owner: type the number, find the player):**
+  search bar over the calendar (10 digits in, exact E.164 on the
+  indexed field — +91/91/0 prefixes tolerated); global hunt across
+  dates with tabs + pages intact, clear chip exits, shareable URL.
+  Live: 10-digit hunt finds the booking with its name, nobody gives
+  zero rows, junk 422s, counts feed the dots; wiped.
 - **Staff calendar picker + sleek pass (owner: year/month jump,
   less heavy):** tappable month title opens a year pager + 12-month
   grid (server links, no JS); calendar and cards lightened — hairline
