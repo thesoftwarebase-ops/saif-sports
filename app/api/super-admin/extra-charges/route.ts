@@ -45,6 +45,27 @@ function statusFor(mode: string) {
   return mode === 'pending' ? 'pending' : 'paid'
 }
 
+// A settled manual charge exists twice, on purpose: the charge row
+// (what it was for) and a captured payment row (that money moved).
+// Both carry the charge id so either side tells the full story.
+async function recordManualPayment(
+  db: { collection: (name: string) => { insertOne: (doc: unknown) => Promise<unknown> } },
+  entry: { bookingId: string; chargeId: string; amountPaise: number; method: string },
+) {
+  const tag = entry.method === 'cash' ? 'cash' : 'manual'
+  await db.collection('payments').insertOne({
+    _id: `pay-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    bookingId: entry.bookingId,
+    chargeId: entry.chargeId,
+    razorpayPaymentId: `${tag}_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+    amountPaise: entry.amountPaise,
+    currency: 'INR',
+    status: 'captured',
+    method: entry.method,
+    createdAt: new Date().toISOString(),
+  })
+}
+
 export async function POST(request: Request) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
   const retryAfter = limited(ip)
@@ -100,6 +121,16 @@ export async function POST(request: Request) {
       if (record.status === 'pending') {
         // Active-tab membership for paid bookings with open charges.
         await db.collection('bookings').updateOne({ _id: b.bookingId }, { $set: { hasPendingCharges: true } }).catch(() => null)
+      } else {
+        // Settled on arrival (cash/GPay): the brief demands it in the
+        // payment record too, noting it is an extra charge — so both
+        // the charge row AND a captured payment row are written.
+        await recordManualPayment(db, {
+          bookingId: b.bookingId as string,
+          chargeId: id,
+          amountPaise: b.amountPaise as number,
+          method: b.paymentMode as string,
+        })
       }
     } else {
       const { extraCharges } = await import('@/data/mock/booking/extra-charges.js')
@@ -109,6 +140,21 @@ export async function POST(request: Request) {
         const { bookings } = await import('@/data/mock/booking/bookings.js')
         const bk = bookings.find((x) => x.id === b.bookingId) as unknown as Record<string, unknown> | undefined
         if (bk) bk.hasPendingCharges = true
+      } else {
+        const { payments } = await import('@/data/mock/booking/payments.js')
+        const mockPays = payments as Array<Record<string, unknown>>
+        const tag = record.paymentMode === 'cash' ? 'cash' : 'manual'
+        mockPays.push({
+          id: `pay-${Date.now().toString(36)}`,
+          bookingId: b.bookingId,
+          chargeId: id,
+          razorpayPaymentId: `${tag}_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+          amountPaise: b.amountPaise,
+          currency: 'INR',
+          status: 'captured',
+          method: record.paymentMode,
+          createdAt: new Date().toISOString(),
+        })
       }
     }
     const { logAudit } = await import('@/lib/audit.js')
@@ -179,20 +225,67 @@ export async function PATCH(request: Request) {
       const r = await db.collection('extraCharges').updateOne({ _id: b.id }, { $set: patch })
       if (r.matchedCount === 0) return NextResponse.json({ ok: false, code: 'no-charge' }, { status: 404 })
       const after = await db.collection('extraCharges').findOne({ _id: b.id })
+      // Settling now (pending → cash/GPay): record the payment too.
+      // Reopening (settled → pending): void its manual payment rows;
+      // gateway payments are never touched by staff edits.
+      if (after.status === 'paid' && (after.paymentMode === 'cash' || after.paymentMode === 'online')) {
+        const exists = await db.collection('payments').findOne({ chargeId: b.id, status: 'captured' })
+        if (!exists) {
+          await recordManualPayment(db, {
+            bookingId: after.bookingId,
+            chargeId: b.id as string,
+            amountPaise: after.amountPaise,
+            method: after.paymentMode,
+          })
+        }
+      } else if (after.status === 'pending') {
+        await db
+          .collection('payments')
+          .updateMany(
+            { chargeId: b.id, status: 'captured', method: { $in: ['cash', 'online'] } },
+            { $set: { status: 'failed' } },
+          )
+      }
+      const afterSettle = await db.collection('extraCharges').findOne({ _id: b.id })
       const stillOpen = await db.collection('extraCharges').findOne({
-        bookingId: after.bookingId,
+        bookingId: afterSettle.bookingId,
         status: 'pending',
         paymentMode: 'pending',
       })
       await db
         .collection('bookings')
-        .updateOne({ _id: after.bookingId }, { $set: { hasPendingCharges: !!stillOpen } })
+        .updateOne({ _id: afterSettle.bookingId }, { $set: { hasPendingCharges: !!stillOpen } })
         .catch(() => null)
     } else {
       const { extraCharges } = await import('@/data/mock/booking/extra-charges.js')
       const row = extraCharges.find((x) => x.id === b.id)
       if (!row) return NextResponse.json({ ok: false, code: 'no-charge' }, { status: 404 })
       Object.assign(row, patch)
+      const { payments } = await import('@/data/mock/booking/payments.js')
+      const mockPays = payments as Array<Record<string, unknown>>
+      const mockRow = row as unknown as Record<string, unknown>
+      if (mockRow.status === 'paid' && (mockRow.paymentMode === 'cash' || mockRow.paymentMode === 'online')) {
+        if (!mockPays.some((p) => p.chargeId === b.id && p.status === 'captured')) {
+          const tag = mockRow.paymentMode === 'cash' ? 'cash' : 'manual'
+          mockPays.push({
+            id: `pay-${Date.now().toString(36)}`,
+            bookingId: mockRow.bookingId,
+            chargeId: b.id as string,
+            razorpayPaymentId: `${tag}_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+            amountPaise: mockRow.amountPaise,
+            currency: 'INR',
+            status: 'captured',
+            method: mockRow.paymentMode,
+            createdAt: new Date().toISOString(),
+          })
+        }
+      } else if (mockRow.status === 'pending') {
+        for (const p of mockPays) {
+          if (p.chargeId === b.id && p.status === 'captured' && (p.method === 'cash' || p.method === 'online')) {
+            p.status = 'failed'
+          }
+        }
+      }
       const { bookings } = await import('@/data/mock/booking/bookings.js')
       const stillOpen = extraCharges.some(
         (x) => x.bookingId === row.bookingId && x.status === 'pending' && x.paymentMode === 'pending',

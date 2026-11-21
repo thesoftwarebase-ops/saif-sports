@@ -927,6 +927,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Manual money in the payment record (owner: ₹500 cash missing
+  from payments):** settled charges now write captured payment rows
+  too (cash/GPay methods, charge-linked) on add and on settle-edits;
+  reopening voids the manual rows. Existing settled charge
+  backfilled. Live: cash add → captured row; pending → settle edit
+  → captured row; reopen → voided; wiped.
 - **Charged-paid stays Active (owner: extras after full pay must
   sit under active; cash/GPay record-only):** paid bookings with
   open charges count as Active via a maintained `hasPendingCharges`
