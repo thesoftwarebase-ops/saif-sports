@@ -31,6 +31,7 @@ export interface BrowserBooking {
   status: string
   amountPaise: number
   paidPaise: number
+  chargesPaise: number
 }
 
 export interface BrowserCopy {
@@ -55,6 +56,7 @@ export interface BrowserCopy {
   collapseLabel: string
   expandLabel: string
   yearLabel: string
+  chargesTitle: string
 }
 
 function isoDay(y: number, m: number, d: number) {
@@ -605,6 +607,11 @@ export function BookingsBrowser({
                     </div>
                     <p className="shrink-0 text-[15px] font-extrabold text-white tabular-nums">{inr(b.amountPaise)}</p>
                   </div>
+                  {b.chargesPaise > 0 && (
+                    <p className="mt-1.5 truncate text-[11px] font-bold text-white/45 tabular-nums">
+                      + {inr(b.chargesPaise)} {copy.chargesTitle.toLowerCase()}
+                    </p>
+                  )}
                 </Link>
               </li>
             ))}

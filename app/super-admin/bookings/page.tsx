@@ -102,6 +102,7 @@ export default async function SuperAdminBookingsPage({
           nextYearLabel: s.bookingsNextYearLabel,
           pickerLabel: s.bookingsMonthPickerLabel,
           yearLabel: s.bookingsYearLabel,
+          chargesTitle: s.bookingsChargesTitle,
           tabActiveLabel: s.bookingsTabActiveLabel,
           tabCompletedLabel: s.bookingsTabCompletedLabel,
           emptyLabel: s.bookingsEmptyLabel,
@@ -152,6 +153,15 @@ async function enrich(
   })
   const avatarPath = new Map<string, string>()
   for (const a of avatars as Array<{ id: string; path: string }>) avatarPath.set(a.id, a.path)
+  const { getExtraChargesByBooking } = await import('@/data/site')
+  const chargesByBooking = await Promise.all(items.map((b) => getExtraChargesByBooking(b.id)))
+  const chargesMap = new Map<string, number>()
+  items.forEach((b, i) => {
+    const open = (chargesByBooking[i] as Array<{ amountPaise: number; status: string; paymentMode: string }>).filter(
+      (c) => c.status === 'pending' && c.paymentMode === 'pending',
+    )
+    if (open.length > 0) chargesMap.set(b.id, open.reduce((n, c) => n + c.amountPaise, 0))
+  })
   return items.map((b) => {
     const who = usersByPhone.get(b.userPhone) as { username?: string; avatarId?: string | null } | undefined
     return {
@@ -160,6 +170,7 @@ async function enrich(
       avatar: (who?.avatarId && avatarPath.get(who.avatarId)) || null,
       sportName: sportName.get(b.sportSlug) ?? b.sportSlug,
       courtName: courtName.get(b.courtId) ?? '',
+      chargesPaise: chargesMap.get(b.id) ?? 0,
     }
   })
 }

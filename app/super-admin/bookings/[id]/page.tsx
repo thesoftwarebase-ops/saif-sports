@@ -67,6 +67,11 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   const s = ui.staff
   const balance = booking.amountPaise - booking.paidPaise
+  const openCharges = (
+    charges as Array<{ id: string; label: string; amountPaise: number; status: string; paymentMode: string }>
+  ).filter((c) => c.status === 'pending' && c.paymentMode === 'pending')
+  const chargesDue = openCharges.reduce((n, c) => n + c.amountPaise, 0)
+  const dueNow = balance + chargesDue
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
@@ -127,6 +132,20 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
                 <span>{s.bookingsBalanceLabel}</span>
                 <span className="text-base font-black">{inr(balance)}</span>
               </p>
+            )}
+            {openCharges.length > 0 && (
+              <div className="border-t border-dashed border-white/10 pt-1.5">
+                {openCharges.map((c) => (
+                  <p key={c.id} className="flex items-center justify-between gap-2 text-white/70">
+                    <span className="truncate">+ {c.label}</span>
+                    <span className="shrink-0 text-white">{inr(c.amountPaise)}</span>
+                  </p>
+                ))}
+                <p className="flex items-center justify-between pt-1 text-white">
+                  <span>{s.bookingsBalanceLabel}</span>
+                  <span className="text-base font-black">{inr(dueNow)}</span>
+                </p>
+              </div>
             )}
             <p className="flex items-center justify-between text-white/45">
               <span>{s.bookingsOrderLabel}</span>

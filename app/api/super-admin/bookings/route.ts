@@ -52,7 +52,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { getBookingsPage, getSports, getCourts, getUsersByPhones, getAvatars } = await import('@/data/site')
+    const { getBookingsPage, getSports, getCourts, getUsersByPhones, getAvatars, getExtraChargesByBooking } = await import('@/data/site')
     const [sports, booked, otherTotal] = await Promise.all([
       getSports(),
       getBookingsPage({ statuses: [...TABS[tab]], date: date || null, phone, page, limit: PAGE_SIZE }),
@@ -69,6 +69,21 @@ export async function GET(request: Request) {
     })
     const usersByPhone = await getUsersByPhones(booked.items.map((b: { userPhone: string }) => b.userPhone))
     const avatars = await getAvatars()
+    const chargesByBooking = await Promise.all(
+      booked.items.map((b: { id: string }) => getExtraChargesByBooking(b.id)),
+    )
+    const chargesMap = new Map<string, number>()
+    booked.items.forEach((b: { id: string }, i: number) => {
+      const open = (chargesByBooking[i] as Array<{ amountPaise: number; status: string; paymentMode: string }>).filter(
+        (c) => c.status === 'pending' && c.paymentMode === 'pending',
+      )
+      if (open.length > 0) {
+        chargesMap.set(
+          b.id,
+          open.reduce((n, c) => n + c.amountPaise, 0),
+        )
+      }
+    })
     const avatarPath = new Map<string, string>()
     for (const a of avatars as Array<{ id: string; path: string }>) avatarPath.set(a.id, a.path)
 
@@ -95,6 +110,7 @@ export async function GET(request: Request) {
           avatar: (who?.avatarId && avatarPath.get(who.avatarId)) || null,
           sportName: sportName.get(b.sportSlug) ?? b.sportSlug,
           courtName: courtName.get(b.courtId) ?? '',
+          chargesPaise: chargesMap.get(b.id) ?? 0,
         }
       },
     )

@@ -927,6 +927,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Charges on staff side too (owner: same in console):** list JSON
+  + cards carry pending charge totals, detail money block lists
+  charge lines with an all-in due. Live: charge 201 →
+  chargesPaise 5000 → staff list + detail show it; wiped.
 - **Charges flow into totals and settle (owner: ₹100 added but
   total never moved):** pending charges join every figure — Pending
   hero, card lines (`+ Racket`), progress base, Pay amount, receipt
