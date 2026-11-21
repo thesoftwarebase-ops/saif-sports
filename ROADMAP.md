@@ -139,6 +139,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 ## Phase 4 — Booking core **[BRIEF §2, §5.1, §6]**
 
 - **Dashboard** slot-booking tab: sport cards → date strip (**"Mon 9 Nov" format**, 7-day window) → per-court timelines (**"Pick a time slot" heading**, **grid/list toggle**, **3-hour rows** driven by operating hours, **red current-time marker with time label**, hatched past, blue-outline available, **"Court 1" / "Court 2" block headings per court**) → multi-slot/multi-court, **single-sport + single-date per session** → 5-min hold (partial unique index + transaction + idempotent "slot taken"). Booking screen has a **back arrow** in the header. **[BRIEF]**
+  - **Owner deviations (directed, logged):** single continuous rail per
+    court instead of 3-hour rows; grid/list toggle removed with its dead
+    copy; SSE never built — freshness is refetch on date change + after
+    every booking, polling/SSE deferred. **[ENG]**
 - **Advance % weighted by slot price per court** for multi-court bookings. **[BRIEF]** (owner answer)
 - SSE availability + refetch-after-mutation; slot grids never lazy/cached; pending-payments summary on landing page. **[BRIEF]** (pending summary required)
 - **Player dashboard tabs:** Slot Booking, Profile, Pending/Active Payments. **[BRIEF]** (§5 lists all four) — ~~Events ("Coming soon" placeholder)~~ **removed on owner order (2026-11-20): events are a Super-Admin-managed public page with full CRUD, not a player tab.**
@@ -780,9 +784,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   day chips fixed to viewport rects after a small-screen failure);
   list view removed with its dead copy; peak blocks glow amber with
   tags; taken blocks open a reason sheet; empty-part courts hidden.
-- **Repo:** local git on main (secrets excluded, verified), every
-  finished step committed; gitignore hardened (all env variants,
-  windows, editors); CI workflow kept deliberately.
+- **Repo:** local git on main (secrets excluded, verified — only
+  `.env.example` is tracked), every finished step committed; gitignore
+  hardened (all env variants, windows, editors); CI workflow kept
+  deliberately. Remote exists (`origin`, thesoftwarebase-ops) but sits
+  at the old base — local is 42 commits ahead, nothing pushed yet.
+  Push + branch protection are owner calls.
 - **Fixes worth remembering:** availability batched to 3 reads after
   an N+1 hunt (36+ hits per call before); hidden scrollbars must use
   the app's `.no-scrollbar` rail class — the global scrollbar styling
