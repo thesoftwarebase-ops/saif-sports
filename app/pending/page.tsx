@@ -130,10 +130,21 @@ export default async function PendingPage({
     (b: { status: string; amountPaise: number; paidPaise: number }) =>
       b.status === 'pending' && b.amountPaise - b.paidPaise > 0,
   )
-  const owedTotal = owed.reduce(
-    (n: number, b: { amountPaise: number; paidPaise: number }) => n + (b.amountPaise - b.paidPaise),
-    0,
-  )
+  const { getExtraChargesByBooking } = await import('@/data/site')
+  const owedCharges = await Promise.all(owed.map((b: { id: string }) => getExtraChargesByBooking(b.id)))
+  const chargeDue = new Map<string, Array<{ id: string; label: string; amountPaise: number }>>()
+  owed.forEach((b: { id: string }, i: number) => {
+    const open = (owedCharges[i] as Array<{ id: string; label: string; amountPaise: number; status: string; paymentMode: string }>).filter(
+      (c) => c.status === 'pending' && c.paymentMode === 'pending',
+    )
+    if (open.length > 0) chargeDue.set(b.id, open)
+  })
+  const chargesOwedTotal = [...chargeDue.values()]
+    .flat()
+    .reduce((n, c) => n + c.amountPaise, 0)
+  const owedTotal =
+    owed.reduce((n: number, b: { amountPaise: number; paidPaise: number }) => n + (b.amountPaise - b.paidPaise), 0) +
+    chargesOwedTotal
   const now = new Date()
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   type Row = {
@@ -203,6 +214,9 @@ export default async function PendingPage({
               {upcomingShown.map((b: Row) => {
                 const orderHref = orderOf.get(b.id)
                 const balance = b.amountPaise - b.paidPaise
+                const extras = chargeDue.get(b.id) ?? []
+                const extrasTotal = extras.reduce((n, c) => n + c.amountPaise, 0)
+                const dueNow = balance + extrasTotal
                 const summary = (
                   <>
                     <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40">
@@ -216,9 +230,9 @@ export default async function PendingPage({
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        {balance > 0 ? (
+                        {dueNow > 0 ? (
                           <>
-                            <p className="text-xl font-black tracking-tight text-white tabular-nums">{inr(balance)}</p>
+                            <p className="text-xl font-black tracking-tight text-white tabular-nums">{inr(dueNow)}</p>
                             <p className="mt-0.5 text-[11px] font-bold text-white/45 tabular-nums">
                               {p.paidLabel} {inr(b.paidPaise)} · {p.balanceLabel}
                             </p>
@@ -231,12 +245,28 @@ export default async function PendingPage({
                         )}
                       </div>
                     </div>
+                    {extras.length > 0 && (
+                      <ul className="mt-2 space-y-1 border-t border-dashed border-white/10 pt-2">
+                        {extras.map((c) => (
+                          <li key={c.id} className="flex items-center justify-between gap-3 text-[12px]">
+                            <span className="truncate font-bold text-white/60">+ {c.label}</span>
+                            <span className="shrink-0 font-extrabold text-white/80 tabular-nums">{inr(c.amountPaise)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
                       <span
                         className={`block h-full rounded-full ${
-                          balance > 0 ? 'bg-red shadow-[0_0_8px_rgba(220,38,38,0.7)]' : 'bg-emerald-400'
+                          dueNow > 0 ? 'bg-red shadow-[0_0_8px_rgba(220,38,38,0.7)]' : 'bg-emerald-400'
                         }`}
-                        style={{ width: `${b.amountPaise > 0 ? Math.min(100, Math.round((b.paidPaise / b.amountPaise) * 100)) : 0}%` }}
+                        style={{
+                          width: `${
+                            b.amountPaise + extrasTotal > 0
+                              ? Math.min(100, Math.round((b.paidPaise / (b.amountPaise + extrasTotal)) * 100))
+                              : 0
+                          }%`,
+                        }}
                       />
                     </span>
                   </>
@@ -257,10 +287,10 @@ export default async function PendingPage({
                       ) : (
                         summary
                       )}
-                      {balance > 0 && (
+                      {dueNow > 0 && (
                         <PendingPayButton
                           bookingId={b.id}
-                          amountPaise={balance}
+                          amountPaise={dueNow}
                           dev={process.env.NODE_ENV !== 'production'}
                           copy={{
                             payNowLabel: ui.dashboard.payNowLabel,

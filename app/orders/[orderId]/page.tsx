@@ -55,6 +55,16 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
   })
   const { getPaymentsByBooking } = await import('@/data/site')
   const paysByBooking = await Promise.all(receipt.bookings.map((b: { id: string }) => getPaymentsByBooking(b.id)))
+  const { getExtraChargesByBooking } = await import('@/data/site')
+  const chargesByBooking = await Promise.all(
+    receipt.bookings.map((b: { id: string }) => getExtraChargesByBooking(b.id)),
+  )
+  const chargeLines = chargesByBooking.flatMap((list, i) =>
+    (list as Array<{ id: string; label: string; amountPaise: number; status: string }>).map((c) => ({
+      ...c,
+      bookingId: (receipt.bookings[i] as { id: string }).id,
+    })),
+  )
   const timeline = paysByBooking
     .flatMap((pays, i) =>
       (pays as Array<{ id: string; amountPaise: number; status: string; method: string; createdAt: string }>).map(
@@ -74,6 +84,10 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
     0,
   )
   const balance = total - paid
+  const chargesDue = chargeLines
+    .filter((c) => c.status === 'pending')
+    .reduce((n, c) => n + c.amountPaise, 0)
+  const dueNow = balance + chargesDue
   const states = receipt.bookings.map((b: { status: string }) => b.status)
   const status = states.every((s: string) => s === 'paid')
     ? 'paid'
@@ -134,7 +148,7 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
             {status === 'paid' ? o.paidLabel : status === 'cancelled' ? o.cancelledLabel : o.pendingLabel}
           </p>
           <p className="mt-0.5 text-4xl font-black tracking-tight text-white tabular-nums">
-            {inr(status === 'pending' ? balance : total)}
+            {inr(status === 'pending' ? dueNow : total)}
           </p>
         </div>
       </div>
@@ -148,6 +162,19 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
               <span>{o.paidRowLabel}</span>
               <span className="text-emerald-200">{inr(paid)}</span>
             </p>
+            {chargeLines.length > 0 && (
+              <div className="border-t border-dashed border-white/10 pt-1.5">
+                {chargeLines.map((c) => (
+                  <p key={c.id} className="flex items-center justify-between gap-2 text-white/70">
+                    <span className="truncate">+ {c.label}</span>
+                    <span className="shrink-0 text-white">
+                      {inr(c.amountPaise)}{' '}
+                      <span className={c.status === 'paid' ? 'text-emerald-200' : 'text-amber-200'}>· {c.status}</span>
+                    </span>
+                  </p>
+                ))}
+              </div>
+            )}
             {balance > 0 && (
               <p className="flex items-center justify-between text-white">
                 <span>{o.balanceLabel}</span>
@@ -191,13 +218,13 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
             </>
           )}
 
-          {balance > 0 && status !== 'cancelled' && (
+          {dueNow > 0 && status !== 'cancelled' && (
             <Link
               href="/pending"
               className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-red px-5 text-[15px] font-black tracking-tight text-white shadow-[0_10px_35px_rgba(220,38,38,0.5)] transition-all hover:brightness-110 active:scale-[0.99]"
             >
               <span>{o.payBalanceLabel}</span>
-              <span className="tabular-nums">{inr(balance)}</span>
+              <span className="tabular-nums">{inr(dueNow)}</span>
             </Link>
           )}
         </div>

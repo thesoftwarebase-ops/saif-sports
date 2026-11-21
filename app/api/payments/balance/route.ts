@@ -73,7 +73,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
     }
     const balance = booking.amountPaise - (booking.paidPaise ?? 0)
-    if (!Number.isInteger(balance) || balance <= 0) {
+    const dueCharges = await db
+      .collection('extraCharges')
+      .find({ bookingId, status: 'pending', paymentMode: 'pending' })
+      .toArray()
+    const chargesTotal = dueCharges.reduce((n: number, c: { amountPaise: number }) => n + c.amountPaise, 0)
+    const due = balance + chargesTotal
+    if (!Number.isInteger(balance) || !Number.isInteger(due) || due <= 0) {
       return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
     }
     const inflight = await db.collection('payments').findOne({ bookingId, status: 'created' })
@@ -93,27 +99,60 @@ export async function POST(request: Request) {
 
     const { createOrder } = await import('@/lib/payments.js')
     const stamp = Date.now().toString(36)
-    const order = await createOrder({ amountPaise: balance, receipt: `bal-${bookingId}` })
-    await db.collection('payments').insertOne({
-      _id: `pay-${stamp}`,
-      bookingId,
-      orderId: order.id,
-      razorpayPaymentId: `pay_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-      amountPaise: balance,
-      currency: 'INR',
-      status: 'created',
-      method: 'mock',
-      createdAt: new Date().toISOString(),
+    const order = await createOrder({ amountPaise: due, receipt: `bal-${bookingId}` })
+    const fresh: Array<Record<string, unknown>> = []
+    if (balance > 0) {
+      fresh.push({
+        _id: `pay-${stamp}`,
+        bookingId,
+        orderId: order.id,
+        razorpayPaymentId: `pay_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+        amountPaise: balance,
+        currency: 'INR',
+        status: 'created',
+        method: 'mock',
+        createdAt: new Date().toISOString(),
+      })
+    }
+    dueCharges.forEach((c: { _id: unknown; amountPaise: number }, i: number) => {
+      fresh.push({
+        _id: `pay-${stamp}-x${i}`,
+        bookingId,
+        chargeId: String(c._id),
+        orderId: order.id,
+        razorpayPaymentId: `pay_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+        amountPaise: c.amountPaise,
+        currency: 'INR',
+        status: 'created',
+        method: 'mock',
+        createdAt: new Date().toISOString(),
+      })
     })
+    for (const doc of fresh) {
+      await db.collection('payments').insertOne(doc as never)
+    }
 
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({
       actor: session.user.phone,
       action: 'payment.balance',
       target: order.id,
-      meta: { bookingId, balance, voidedStale: voided.modifiedCount },
+      meta: { bookingId, balance, charges: chargesTotal, voidedStale: voided.modifiedCount },
     })
-    return NextResponse.json({ ok: true, order, bookingId, balance }, { status: 201 })
+    return NextResponse.json(
+      {
+        ok: true,
+        order,
+        bookingId,
+        balance,
+        charges: dueCharges.map((c: { _id: unknown; amountPaise: number }) => ({
+          id: String(c._id),
+          amountPaise: c.amountPaise,
+        })),
+        due,
+      },
+      { status: 201 },
+    )
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }

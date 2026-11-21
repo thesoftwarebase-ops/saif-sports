@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
+import { ExtraChargeForm } from '@/components/super-admin/extra-charge-form'
 import {
   getBooking,
   getCourts,
@@ -178,33 +179,38 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
           </ul>
 
           <h2 className="mt-8 text-lg font-extrabold text-white">{s.bookingsChargesTitle}</h2>
-          {charges.length === 0 ? (
+          <ExtraChargeForm
+            bookingId={booking.id}
+            charges={
+              charges as Array<{
+                id: string
+                label: string
+                amountPaise: number
+                recordedBy: string
+                paymentMode: string
+                status: string
+              }>
+            }
+            copy={{
+              addTitle: s.chargesAddTitle,
+              labelLabel: s.chargesLabelLabel,
+              labelPlaceholder: s.chargesLabelPlaceholder,
+              amountLabel: s.chargesAmountLabel,
+              modeLabel: s.chargesModeLabel,
+              modePendingLabel: s.chargesModePendingLabel,
+              modeCashLabel: s.chargesModeCashLabel,
+              modeOnlineLabel: s.chargesModeOnlineLabel,
+              saveLabel: s.chargesSaveLabel,
+              editLabel: s.chargesEditLabel,
+              savedTitle: s.chargesSavedTitle,
+              errLabel: s.chargesErrLabel,
+              errAmountLabel: s.chargesErrAmountLabel,
+            }}
+          />
+          {charges.length === 0 && (
             <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
               {s.bookingsChargesEmptyLabel}
             </p>
-          ) : (
-            <ul className="mt-3 divide-y divide-dashed divide-white/10 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">
-              {charges.map(
-                (c: {
-                  id: string
-                  label: string
-                  amountPaise: number
-                  recordedBy: string
-                  paymentMode: string
-                  status: string
-                }) => (
-                  <li key={c.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-bold text-white/75">{c.label}</p>
-                      <p className="mt-0.5 truncate text-[11px] font-semibold text-white/40">
-                        {c.recordedBy} · {c.paymentMode} · {c.status}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-[14px] font-black text-white tabular-nums">{inr(c.amountPaise)}</span>
-                  </li>
-                ),
-              )}
-            </ul>
           )}
         </div>
       </div>
