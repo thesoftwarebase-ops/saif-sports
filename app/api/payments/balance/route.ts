@@ -80,8 +80,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
     }
     for (const t of targets as Array<{ userPhone?: string; status?: string }>) {
-      if (t.userPhone !== session.user.phone || t.status !== 'pending') {
-        return NextResponse.json({ ok: false, code: t.userPhone !== session.user.phone ? 'no-booking' : 'invalid' }, { status: t.userPhone !== session.user.phone ? 404 : 422 })
+      if (t.userPhone !== session.user.phone) {
+        return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
+      }
+      // Pending always qualifies; paid qualifies with new charges
+      // (added after full payment — the owner-reported case). Settled
+      // or cancelled bookings never reopen.
+      if (t.status !== 'pending' && t.status !== 'paid') {
+        return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
       }
     }
     const lines: Array<{ bookingId: string; balance: number; charges: Array<{ id: string; amountPaise: number }> }> = []

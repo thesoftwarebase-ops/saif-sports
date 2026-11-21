@@ -130,21 +130,6 @@ export default async function PendingPage({
     (b: { status: string; amountPaise: number; paidPaise: number }) =>
       b.status === 'pending' && b.amountPaise - b.paidPaise > 0,
   )
-  const { getExtraChargesByBooking } = await import('@/data/site')
-  const owedCharges = await Promise.all(owed.map((b: { id: string }) => getExtraChargesByBooking(b.id)))
-  const chargeDue = new Map<string, Array<{ id: string; label: string; amountPaise: number }>>()
-  owed.forEach((b: { id: string }, i: number) => {
-    const open = (owedCharges[i] as Array<{ id: string; label: string; amountPaise: number; status: string; paymentMode: string }>).filter(
-      (c) => c.status === 'pending' && c.paymentMode === 'pending',
-    )
-    if (open.length > 0) chargeDue.set(b.id, open)
-  })
-  const chargesOwedTotal = [...chargeDue.values()]
-    .flat()
-    .reduce((n, c) => n + c.amountPaise, 0)
-  const owedTotal =
-    owed.reduce((n: number, b: { amountPaise: number; paidPaise: number }) => n + (b.amountPaise - b.paidPaise), 0) +
-    chargesOwedTotal
   const now = new Date()
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   type Row = {
@@ -167,6 +152,23 @@ export default async function PendingPage({
   const history = (bookings as Row[])
     .filter((b) => b.status === 'cancelled' || (b.status === 'paid' && b.date < todayStr))
     .sort((a, b) => (a.date === b.date ? (a.slotStart < b.slotStart ? -1 : 1) : a.date < b.date ? 1 : -1))
+  const { getExtraChargesByBooking } = await import('@/data/site')
+  // Charges attach to every upcoming booking — including fully-paid
+  // ones with extras added later (the owner-reported case).
+  const upcomingCharges = await Promise.all(upcoming.map((b) => getExtraChargesByBooking(b.id)))
+  const chargeDue = new Map<string, Array<{ id: string; label: string; amountPaise: number }>>()
+  upcoming.forEach((b, i) => {
+    const open = (
+      upcomingCharges[i] as Array<{ id: string; label: string; amountPaise: number; status: string; paymentMode: string }>
+    ).filter((c) => c.status === 'pending' && c.paymentMode === 'pending')
+    if (open.length > 0) chargeDue.set(b.id, open)
+  })
+  const chargesOwedTotal = [...chargeDue.values()]
+    .flat()
+    .reduce((n, c) => n + c.amountPaise, 0)
+  const owedTotal =
+    owed.reduce((n: number, b: { amountPaise: number; paidPaise: number }) => n + (b.amountPaise - b.paidPaise), 0) +
+    chargesOwedTotal
   const opages = Math.max(1, Math.ceil(upcoming.length / PAGE))
   const hpages = Math.max(1, Math.ceil(history.length / PAGE))
   const oPage = Math.min(opage, opages)
@@ -193,7 +195,7 @@ export default async function PendingPage({
         <h1 className="mt-1 text-3xl font-black tracking-tight text-white">{p.heading}</h1>
         <p className="mt-1 text-sm text-white/60">{p.body}</p>
 
-        {owed.length > 0 && (
+        {owedTotal > 0 && (
           <div className="mt-5 rounded-[24px] bg-red/[0.08] px-5 py-4 text-center ring-1 ring-red/30">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/50">{p.owedTitle}</p>
             <p className="mt-1 text-4xl font-black tracking-tight text-white tabular-nums">{inr(owedTotal)}</p>

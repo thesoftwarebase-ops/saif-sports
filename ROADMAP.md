@@ -927,6 +927,11 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Charges on paid bookings (owner: ₹500 after full payment was
+  invisible and unpayable):** charge map, hero total, and balance
+  route now cover fully-paid upcoming bookings. Live: full pay →
+  ₹500 charge → Pending shows note + hero → pays exactly 50000 →
+  charge paid, booking stays paid; wiped.
 - **Receipt pays in place (owner: receipt Pay bounced to Pending
   for a second Pay):** balance route takes an order id and settles
   the whole order under one fresh order; explicit taps void open
