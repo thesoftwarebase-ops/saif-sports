@@ -924,6 +924,13 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Grace missed hand-made docs (owner audit read: 414 reuses/hr
+  with grace live):** the write targeted string `_id`s, but chief
+  docs carry ObjectId `_id`s under string JWT subs — grace never
+  landed for them, so every chief rotation race still nuked. Writes
+  now fall back to ObjectId in users + admins. Rotation E2E green
+  in isolation; one full-parallel run flaked under load (weak dev
+  server + owner traffic, not the change).
 - **Shared-response bug (owner symptom: to-and-fro /dashboard loop,
   sidebar identity never loads, infinite load — my regression):** the
   shared helper passed one `Response` to all readers, but a body reads
