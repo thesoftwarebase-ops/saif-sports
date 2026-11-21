@@ -52,6 +52,8 @@ export interface BrowserCopy {
   searchLabel: string
   searchPlaceholder: string
   clearLabel: string
+  collapseLabel: string
+  expandLabel: string
 }
 
 function isoDay(y: number, m: number, d: number) {
@@ -60,6 +62,12 @@ function isoDay(y: number, m: number, d: number) {
 
 function monthTitle(year: number, month: number) {
   return new Date(year, month, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+}
+
+function fmtDayLong(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dt = new Date(y!, m! - 1, d!)
+  return `${dt.toLocaleDateString('en-GB', { weekday: 'short' })} ${dt.getDate()} ${dt.toLocaleDateString('en-GB', { month: 'short' })} ${dt.getFullYear()}`
 }
 
 function fmtRange(start: string, end: string) {
@@ -116,6 +124,7 @@ export function BookingsBrowser({
   const [counts, setCounts] = useState(initial.counts)
   const [dots, setDots] = useState(initial.dots)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [calOpen, setCalOpen] = useState(!initial.date)
   const [loadingRows, setLoadingRows] = useState(false)
   const [loadingCal, setLoadingCal] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -210,6 +219,8 @@ export function BookingsBrowser({
     setDate(d)
     setPhone('')
     setQuery('')
+    setCalOpen(false)
+    setPickerOpen(false)
     syncUrl(ym.y, ym.m, d, tab, '')
     void loadRows(d, tab, 1, '')
   }
@@ -314,21 +325,41 @@ export function BookingsBrowser({
           >
             <span aria-hidden className="text-lg font-black leading-none">‹</span>
           </button>
-          <button
-            suppressHydrationWarning
-            type="button"
-            onClick={() => setPickerOpen((v) => !v)}
-            aria-expanded={pickerOpen}
-            aria-label={copy.pickerLabel}
-            className={`rounded-xl px-3 py-1.5 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.98] ${pickerOpen ? 'bg-white/[0.06] ring-1 ring-white/15' : 'hover:bg-white/[0.04]'}`}
-          >
-            <span className="block text-[10px] font-extrabold uppercase tracking-[0.22em] text-red-300/80">
-              {copy.calendarLabel}
-            </span>
-            <span className="mt-0.5 block text-[17px] font-black tracking-tight text-white">
-              {monthTitle(ym.y, ym.m)}
-            </span>
-          </button>
+          <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
+            <button
+              suppressHydrationWarning
+              type="button"
+              onClick={() => setPickerOpen((v) => !v)}
+              aria-expanded={pickerOpen}
+              aria-label={copy.pickerLabel}
+              className={`min-w-0 rounded-xl px-3 py-1.5 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.98] ${pickerOpen ? 'bg-white/[0.06] ring-1 ring-white/15' : 'hover:bg-white/[0.04]'}`}
+            >
+              <span className="block text-[10px] font-extrabold uppercase tracking-[0.22em] text-red-300/80">
+                {copy.calendarLabel}
+              </span>
+              <span className="mt-0.5 block truncate text-[17px] font-black tracking-tight text-white">
+                {!calOpen && date ? fmtDayLong(date) : monthTitle(ym.y, ym.m)}
+              </span>
+            </button>
+            <button
+              suppressHydrationWarning
+              type="button"
+              onClick={() => {
+                setCalOpen((v) => !v)
+                setPickerOpen(false)
+              }}
+              aria-expanded={calOpen}
+              aria-label={calOpen ? copy.collapseLabel : copy.expandLabel}
+              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
+            >
+              <span
+                aria-hidden
+                className={`inline-block text-lg font-black leading-none transition-transform ${calOpen ? 'rotate-90' : '-rotate-90'}`}
+              >
+                ‹
+              </span>
+            </button>
+          </div>
           <button
             suppressHydrationWarning
             type="button"
@@ -339,7 +370,9 @@ export function BookingsBrowser({
             <span aria-hidden className="text-lg font-black leading-none">›</span>
           </button>
         </div>
-        {pickerOpen && (
+        {calOpen && (
+          <>
+            {pickerOpen && (
           <div className="mx-2.5 mb-2.5 rounded-2xl border border-white/[0.08] bg-black/30 px-2.5 pb-3 pt-2.5">
             <div className="flex items-center justify-between gap-2">
               <button
@@ -441,6 +474,8 @@ export function BookingsBrowser({
             )
           })}
         </div>
+          </>
+        )}
       </div>
 
       {(date || phone) && (

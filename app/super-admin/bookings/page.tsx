@@ -108,6 +108,8 @@ export default async function SuperAdminBookingsPage({
           searchLabel: s.bookingsSearchLabel,
           searchPlaceholder: s.bookingsSearchPlaceholder,
           clearLabel: ui.dashboard.clearLabel,
+          collapseLabel: s.bookingsCollapseLabel,
+          expandLabel: s.bookingsExpandLabel,
         }}
       />
     </section>

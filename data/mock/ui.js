@@ -245,6 +245,8 @@ export const ui = {
     bookingsLoadingLabel: 'Loading bookings…',
     bookingsSearchLabel: 'Player phone',
     bookingsSearchPlaceholder: '10-digit mobile number',
+    bookingsCollapseLabel: 'Hide calendar',
+    bookingsExpandLabel: 'Show calendar',
     bookingsMonthPickerLabel: 'Pick a month',
     bookingsPrevYearLabel: 'Previous year',
     bookingsNextYearLabel: 'Next year',

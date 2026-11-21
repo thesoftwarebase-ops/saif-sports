@@ -857,6 +857,8 @@ export const uiSchema = z.object({
     bookingsLoadingLabel: z.string().max(100),
     bookingsSearchLabel: z.string().max(50),
     bookingsSearchPlaceholder: z.string().max(50),
+    bookingsCollapseLabel: z.string().max(50),
+    bookingsExpandLabel: z.string().max(50),
     bookingsMonthPickerLabel: z.string().max(50),
     bookingsPrevYearLabel: z.string().max(50),
     bookingsNextYearLabel: z.string().max(50),
