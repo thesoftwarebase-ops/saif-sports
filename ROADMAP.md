@@ -855,3 +855,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   close clears picks and repaints. Live: foreign slot → 409 taken,
   page 200 with the line; temp account wiped (owner's two pending
   bookings left untouched).
+- **Pay-remaining (owner: redirect to Pending after payment is a
+  must):** `POST /api/payments/balance` mints a fresh order for exactly
+  the owed balance (+ one created payment; settles through the same
+  capture path, never moves money itself). Fresh checkouts refuse with
+  409; attempts older than the hold window are voided (audited) and a
+  new order goes through — an abandoned sheet can never dead-end
+  Pending. Pending cards carry a Pay button (dev settles inline, prod
+  waits for the webhook); the sheet redirects to `/pending` ~1.4s
+  after a capture so the Paid moment still lands. Live: fresh 409 →
+  stale 201 (full balance) → settle paid → re-pay 422 → unknown 404 →
+  Pending shows history, no Pay button; wiped to zero.

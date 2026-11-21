@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getBookingsByPhone, getCourts, getSports, getUi } from '@/data/site'
+import { PendingPayButton } from '@/components/pending/pending-pay-button'
 
 export const dynamic = 'force-dynamic'
 
@@ -107,6 +108,19 @@ export default async function PendingPage() {
                       </p>
                     </div>
                   </div>
+                  <PendingPayButton
+                    bookingId={b.id}
+                    amountPaise={b.amountPaise - b.paidPaise}
+                    dev={process.env.NODE_ENV !== 'production'}
+                    copy={{
+                      payNowLabel: ui.dashboard.payNowLabel,
+                      payOrderLabel: ui.dashboard.payOrderLabel,
+                      payDoneLabel: ui.dashboard.payDoneLabel,
+                      payFailedLabel: ui.dashboard.payFailedLabel,
+                      retryLabel: ui.dashboard.retryLabel,
+                      payPaymentFailedLabel: ui.dashboard.payPaymentFailedLabel,
+                    }}
+                  />
                 </li>
               ),
             )}

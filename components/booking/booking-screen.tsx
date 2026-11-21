@@ -9,6 +9,7 @@
  */
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, X } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
@@ -153,6 +154,7 @@ export function BookingScreen({
   const [capturing, setCapturing] = useState(false)
   const [captureFailed, setCaptureFailed] = useState(false)
   const [taken, setTaken] = useState(false)
+  const router = useRouter()
   const rails = useRef(new Map<string, HTMLDivElement | null>())
   const ticking = useRef(false)
 
@@ -375,6 +377,18 @@ export function BookingScreen({
       setOrdering(false)
     }
   }
+
+  useEffect(() => {
+    if (payStatus !== 'captured') return
+    const t = setTimeout(() => {
+      try {
+        router.push('/pending')
+      } catch {
+        // Stay on the sheet if navigation misfires.
+      }
+    }, 1400)
+    return () => clearTimeout(t)
+  }, [payStatus, router])
 
   const todayMin = new Date().getHours() * 60 + new Date().getMinutes()
 
