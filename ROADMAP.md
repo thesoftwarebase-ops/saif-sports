@@ -152,7 +152,8 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 
 - Razorpay **advance / full** via mock adapter (success/fail/expired-hold paths). **[BRIEF]**
 - Webhook verify + idempotency + fast-200 + `after()`. **[ENG]** (STACK §4)
-- Mock confirmations to **player + admin** via Meta-template-shaped messages; retry + failure-log + staff-alert. **No other WhatsApp activity** — OTP + booking confirmation only. **[BRIEF]** (confirmation to both required; two-uses-only rule)
+- Mock confirmations to **player + admin** via Meta-template-shaped messages; retry + failure-log + staff-alert. **No other WhatsApp activity** — OTP + booking confirmation only. **[BRIEF]** (confirmation to both required; two-uses-only rule; brief §6: "sent to the player and to the Admin")
+  - **Recipient rule (owner correction, brief §6 beats adapter convenience):** the admin recipient is the Admin side, not a fallback. Until Admin accounts exist (creation is Phase 7), it is a single env-configured admin/venue number; when Admin accounts land, routing extends to their phones. **[ENG]**
 - Pending balances; player pays remaining from Pending Payments page. **No payment deadline** — the balance stays payable until settled or the booking is cancelled. **[BRIEF]** (§1.1 "Payment deadlines: None")
 - Extra charges: added manually by Admin/Super-Admin; **no equipment price list — every
   charge is free-entered (what, how much, who, how paid)**; **two settlement modes** — (a) pending payment the player pays online, or (b) collected in cash and recorded in the player's payment record, noting it is an extra charge. **[BRIEF]**
