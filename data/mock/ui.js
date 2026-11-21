@@ -383,7 +383,12 @@ export const ui = {
     },
     pending: {
       heading: 'Pending Payments',
-      body: 'Bookings with a remaining balance will be listed here in Phase 5.',
+      body: 'What you still owe, and what is settled.',
+      owedTitle: 'Amount you owe',
+      paidLabel: 'Paid',
+      balanceLabel: 'Balance',
+      historyTitle: 'History',
+      cancelledLabel: 'Cancelled',
     },
     profile: {
       heading: 'Profile',

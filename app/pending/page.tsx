@@ -1,8 +1,27 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getUi } from '@/data/site'
+import { getBookingsByPhone, getCourts, getSports, getUi } from '@/data/site'
 
 export const dynamic = 'force-dynamic'
+
+function fmtDay(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dt = new Date(y!, m! - 1, d!)
+  return `${dt.toLocaleDateString('en-GB', { weekday: 'short' })} ${dt.getDate()} ${dt.toLocaleDateString('en-GB', { month: 'short' })}`
+}
+
+function fmtRange(start: string, end: string) {
+  const t = (x: string) => {
+    const [h, m] = x.split(':').map(Number)
+    const ap = h! >= 12 ? 'PM' : 'AM'
+    const hh = h! % 12 === 0 ? 12 : h! % 12
+    return { text: `${hh}:${String(m).padStart(2, '0')}`, ap }
+  }
+  const a = t(start)
+  const b = t(end)
+  if (a.ap === b.ap) return `${a.text} – ${b.text} ${b.ap}`
+  return `${a.text} ${a.ap} – ${b.text} ${b.ap}`
+}
 
 export default async function PendingPage() {
   const jar = await cookies()
@@ -12,13 +31,128 @@ export default async function PendingPage() {
   if (!session) redirect('/login')
   // Players only — staff use a separate profile/tab.
   if (session.role !== 'player') redirect('/super-admin')
-  const ui = await getUi()
+  const [ui, sports, bookings] = await Promise.all([getUi(), getSports(), getBookingsByPhone(session.user.phone)])
+  const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
+  const courtName = new Map<string, string>()
+  const sportName = new Map<string, string>()
+  sports.forEach((s: { slug: string; name: string }, i: number) => {
+    sportName.set(s.slug, s.name)
+    for (const c of courtsBySport[i] as Array<{ id: string; name: string }>) courtName.set(c.id, c.name)
+  })
+
+  const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+  const owed = bookings.filter(
+    (b: { status: string; amountPaise: number; paidPaise: number }) =>
+      b.status === 'pending' && b.amountPaise - b.paidPaise > 0,
+  )
+  const owedTotal = owed.reduce(
+    (n: number, b: { amountPaise: number; paidPaise: number }) => n + (b.amountPaise - b.paidPaise),
+    0,
+  )
+  const history = bookings.filter((b: { status: string }) => b.status === 'paid' || b.status === 'cancelled')
+  const p = ui.stubs.pending
+  const emptyLabel: string = ui.dashboard.pendingEmptyLabel
+
   return (
     <>
-      <section className="mx-auto max-w-5xl px-4 py-10">
-      <h1 className="text-2xl font-extrabold">{ui.stubs.pending.heading}</h1>
-      <p className="mt-2 text-sm text-white/60">{ui.stubs.pending.body}</p>
-    </section>
+      <section className="mx-auto max-w-5xl px-4 py-6">
+        <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-red-300">{p.heading}</p>
+        <h1 className="mt-1 text-3xl font-black tracking-tight text-white">{p.heading}</h1>
+        <p className="mt-1 text-sm text-white/60">{p.body}</p>
+
+        {owed.length > 0 ? (
+          <div className="mt-5 rounded-[24px] bg-red/[0.08] px-5 py-4 text-center ring-1 ring-red/30">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/50">{p.owedTitle}</p>
+            <p className="mt-1 text-4xl font-black tracking-tight text-white tabular-nums">{inr(owedTotal)}</p>
+          </div>
+        ) : (
+          <p className="mt-5 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
+            {emptyLabel}
+          </p>
+        )}
+
+        {owed.length > 0 && (
+          <ul className="mt-4 space-y-3">
+            {owed.map(
+              (b: {
+                id: string
+                sportSlug: string
+                courtId: string
+                date: string
+                slotStart: string
+                slotEnd: string
+                amountPaise: number
+                paidPaise: number
+              }) => (
+                <li
+                  key={b.id}
+                  className="rounded-2xl bg-white/[0.03] px-4 py-3.5 ring-1 ring-white/10 transition-all hover:ring-white/20"
+                >
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40">
+                    {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
+                  </p>
+                  <div className="mt-1.5 flex items-end justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] font-extrabold text-white">{fmtDay(b.date)}</p>
+                      <p className="mt-0.5 text-[13px] font-bold text-white/55 tabular-nums">
+                        {fmtRange(b.slotStart, b.slotEnd)}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-xl font-black tracking-tight text-white tabular-nums">
+                        {inr(b.amountPaise - b.paidPaise)}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-bold text-white/45 tabular-nums">
+                        {p.paidLabel} {inr(b.paidPaise)} · {p.balanceLabel}
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              ),
+            )}
+          </ul>
+        )}
+
+        {history.length > 0 && (
+          <>
+            <h2 className="mt-8 text-lg font-extrabold text-white">{p.historyTitle}</h2>
+            <ul className="mt-3 divide-y divide-dashed divide-white/10 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">
+              {history.map(
+                (b: {
+                  id: string
+                  sportSlug: string
+                  courtId: string
+                  date: string
+                  slotStart: string
+                  slotEnd: string
+                  status: string
+                  amountPaise: number
+                  paidPaise: number
+                }) => (
+                  <li key={b.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-bold text-white/75">
+                        {fmtDay(b.date)} · {fmtRange(b.slotStart, b.slotEnd)}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] font-semibold text-white/40">
+                        {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
+                      </p>
+                    </div>
+                    {b.status === 'paid' ? (
+                      <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold text-emerald-200">
+                        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                        <span className="tabular-nums">{inr(b.paidPaise)}</span>
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-[12px] font-bold text-white/40">{p.cancelledLabel}</span>
+                    )}
+                  </li>
+                ),
+              )}
+            </ul>
+          </>
+        )}
+      </section>
     </>
   )
 }

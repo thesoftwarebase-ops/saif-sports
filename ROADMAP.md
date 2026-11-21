@@ -834,7 +834,13 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   states, Pay button gone once ordered. Live: full booking → paid
   90000/90000; re-capture 200 applied 0; advance booking → failed stays
   pending 0/100000; bad webhook sig 403, good sig 200 noop; landing
-  200 with owed strip; wiped to zero. Next: pending fill.
+  200 with owed strip; wiped to zero.
+- **Pending fill step 1 (balances true):** `/pending` is a real page —
+  owed hero (total remainder, tabular), per-booking cards (sport ·
+  court, date, time range, paid vs balance), paid/cancelled history,
+  honest empty state. No Pay buttons yet — pay-remaining is the next
+  slice. Live: advance booking keeps its remainder in owed, full
+  booking settles into history; wiped to zero. Next: pending fill.
 - **Failed payments release unpaid slots (owner: cancelling payment
   still showed the charge):** `applyCapture()` failed path now cancels
   the order's bookings where paid is 0 (slots go free, history kept

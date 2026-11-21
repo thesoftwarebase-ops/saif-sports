@@ -992,7 +992,15 @@ export const uiSchema = z.object({
   }),
   stubs: z.object({
     login: z.object({ heading: z.string().max(200), body: z.string().max(500) }),
-    pending: z.object({ heading: z.string().max(200), body: z.string().max(500) }),
+    pending: z.object({
+      heading: z.string().max(200),
+      body: z.string().max(500),
+      owedTitle: z.string().max(100),
+      paidLabel: z.string().max(50),
+      balanceLabel: z.string().max(50),
+      historyTitle: z.string().max(100),
+      cancelledLabel: z.string().max(50),
+    }),
     profile: z.object({ heading: z.string().max(200) }),
     notFound: z.object({
       eyebrow: z.string().max(50),
