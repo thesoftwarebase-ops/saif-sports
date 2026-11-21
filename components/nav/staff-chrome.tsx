@@ -15,6 +15,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { ClipboardList, LayoutDashboard, LogOut, Menu, Settings, Trophy, X } from 'lucide-react'
 import { toast } from '@/components/ui/toaster'
 import { authedFetch } from '@/components/lib/authed-fetch'
+import { getMe } from '@/components/lib/me'
 
 const ICONS = {
   console: LayoutDashboard,
@@ -80,11 +81,10 @@ function useStaffMe() {
       if (next) setMe(next)
     }
     window.addEventListener('saif-me-changed', onChanged)
-    authedFetch('/api/me', { cache: 'no-store', session: true })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!live || !d?.ok) return
-        const next = { username: d.username, role: d.role ?? '' }
+    getMe()
+      .then((me) => {
+        if (!live || !me) return
+        const next = { username: me.username, role: me.role }
         setMe(next)
         try {
           const prev = readCache()

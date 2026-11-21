@@ -908,6 +908,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   every row links to its order receipt; settled past stays in
   history). Live: receipt 200 Paid, pending 200
   with Upcoming; wiped to zero.
+- **Identity fan-out fixed (owner log read: /api/me ×14 per load,
+  PC choking, dashboard spinning):** navbar, sidebar, top bar, staff
+  chrome, and the guard each fired their own uncached probe on mount
+  (StrictMode doubled it; navbar fetched even where hidden). New
+  `components/lib/me.ts` — one 30s memory cache + one shared
+  in-flight request for all five; navbar skips hidden routes; guard
+  probes through the same flight and only logs out on authoritative
+  dead (never on unknown). Single `/api/me` call site repo-wide.
 - **Staff bookings home (extra charges + cancel will ride here):**
   Bookings tab in the console (new icon, sidebar + drawer) →
   `/super-admin/bookings` (newest-first rows with status pills into

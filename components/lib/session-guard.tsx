@@ -10,6 +10,7 @@
 
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
+import { probeSession } from '@/components/lib/me'
 
 const PLAYER_ROUTES = ['/dashboard', '/pending', '/profile']
 const STAFF_ROUTES = ['/super-admin']
@@ -36,25 +37,18 @@ export function SessionGuard() {
       if (!live || busy || typeof document === 'undefined') return
       busy = true
       try {
-        // 10s cap: a hung probe must never look like an infinite load.
-        const res = await fetch('/api/me', {
-          cache: 'no-store',
-          credentials: 'same-origin',
-          signal: AbortSignal.timeout(10000),
-        })
+        // Shared flight with the chrome reads; 'unknown' (offline, 5xx,
+        // slow) never logs out — only an authoritative 'dead' does.
+        // A hung probe must never look like an infinite load.
+        const state = await probeSession()
         if (!live) return
-        const data = await res.json().catch(() => null)
-        // /api/me answers 200 with ok:false for a dead session; only a
-        // server-side failure (5xx) is treated as transient.
-        if (res.ok && data?.ok) return
-        if (res.status < 500) {
-          try {
-            window.sessionStorage.removeItem('saif-me')
-          } catch {
-            // Private mode: nothing cached.
-          }
-          window.location.href = loginDoor(pathname)
+        if (state === 'alive' || state === 'unknown') return
+        try {
+          window.sessionStorage.removeItem('saif-me')
+        } catch {
+          // Private mode: nothing cached.
         }
+        window.location.href = loginDoor(pathname)
       } catch {
         // Offline / transient — never log out on a network blip.
       } finally {

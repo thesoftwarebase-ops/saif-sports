@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { RotateCw } from 'lucide-react'
 import { toast } from '@/components/ui/toaster'
-import { authedFetch } from '@/components/lib/authed-fetch'
+import { getMe } from '@/components/lib/me'
 
 /*
  * Mobile app top bar: small-screens only, app routes only. The installed
@@ -58,14 +58,13 @@ export function AppTopBar({ copy }: { copy: AppTopBarCopy }) {
       if (next) setMe(next)
     }
     window.addEventListener('saif-me-changed', onChanged)
-    authedFetch('/api/me', { cache: 'no-store', session: true })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!live || !d?.ok) return
-        const next = { username: d.username, avatarPath: d.avatarPath ?? null, avatarBg: d.bgSwatch ?? null }
+    getMe()
+      .then((me) => {
+        if (!live || !me) return
+        const next = { username: me.username, avatarPath: me.avatarPath, avatarBg: me.bgSwatch }
         setMe(next)
         try {
-          const tagline = typeof d.tagline === 'string' ? d.tagline : ''
+          const tagline = me.tagline
           window.sessionStorage.setItem('saif-me', JSON.stringify({ ...next, tagline }))
         } catch {
           // Private mode: fresh fetch every mount still works.
@@ -91,18 +90,13 @@ export function AppTopBar({ copy }: { copy: AppTopBarCopy }) {
     setSpinning(true)
     window.scrollTo({ top: 0 })
     router.refresh()
-    authedFetch('/api/me', { cache: 'no-store', session: true })
-      .then((r) => {
-        if (!r.ok) throw new Error('refresh-failed')
-        return r.json()
-      })
-      .then((d) => {
-        if (!d?.ok) throw new Error('refresh-failed')
-        const next = { username: d.username, avatarPath: d.avatarPath ?? null, avatarBg: d.bgSwatch ?? null }
+    getMe(true)
+      .then((me) => {
+        if (!me) throw new Error('refresh-failed')
+        const next = { username: me.username, avatarPath: me.avatarPath, avatarBg: me.bgSwatch }
         setMe(next)
         try {
-          const tagline = typeof d.tagline === 'string' ? d.tagline : ''
-          window.sessionStorage.setItem('saif-me', JSON.stringify({ ...next, tagline }))
+          window.sessionStorage.setItem('saif-me', JSON.stringify({ ...next, tagline: me.tagline }))
         } catch {
           // Private mode: nothing to cache.
         }

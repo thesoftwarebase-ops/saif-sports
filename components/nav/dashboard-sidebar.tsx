@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { CalendarDays, ChevronRight, Clock3, LogOut, UserRound } from 'lucide-react'
 import { toast } from '@/components/ui/toaster'
 import { authedFetch } from '@/components/lib/authed-fetch'
+import { getMe } from '@/components/lib/me'
 import type { NavTab } from './bottom-nav'
 
 const ICONS = {
@@ -65,23 +66,20 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
       if (next) setMe(next)
     }
     window.addEventListener('saif-me-changed', onChanged)
-    authedFetch('/api/me', { cache: 'no-store', session: true })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!live) return
-        if (d?.ok) {
-          const next = {
-            username: d.username,
-            tagline: typeof d.tagline === 'string' ? d.tagline : '',
-            avatarPath: d.avatarPath ?? null,
-            avatarBg: d.bgSwatch ?? null,
-          }
-          setMe(next)
-          try {
-            window.sessionStorage.setItem('saif-me', JSON.stringify(next))
-          } catch {
-            // Private mode: fresh fetch every mount still works.
-          }
+    getMe()
+      .then((me) => {
+        if (!live || !me) return
+        const next = {
+          username: me.username,
+          tagline: me.tagline,
+          avatarPath: me.avatarPath,
+          avatarBg: me.bgSwatch,
+        }
+        setMe(next)
+        try {
+          window.sessionStorage.setItem('saif-me', JSON.stringify(next))
+        } catch {
+          // Private mode: fresh fetch every mount still works.
         }
       })
       .catch(() => {})
@@ -108,15 +106,14 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
     e.preventDefault()
     window.scrollTo({ top: 0, behavior: 'smooth' })
     router.refresh()
-    authedFetch('/api/me', { cache: 'no-store', session: true })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!d?.ok) return
+    getMe(true)
+      .then((me) => {
+        if (!me) return
         const next = {
-          username: d.username,
-          tagline: typeof d.tagline === 'string' ? d.tagline : '',
-          avatarPath: d.avatarPath ?? null,
-          avatarBg: d.bgSwatch ?? null,
+          username: me.username,
+          tagline: me.tagline,
+          avatarPath: me.avatarPath,
+          avatarBg: me.bgSwatch,
         }
         setMe(next)
         try {

@@ -29,7 +29,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { RefObject } from 'react'
 import { ArrowRight, ArrowUpRight, Menu, X } from 'lucide-react'
 import { PwaInstallButton } from '@/components/hero/pwa-install-button'
-import { authedFetch } from '@/components/lib/authed-fetch'
+import { getMe } from '@/components/lib/me'
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -590,19 +590,28 @@ export function Navbar({
   const [authed, setAuthed] = useState(false)
   const [staff, setStaff] = useState(false)
   useEffect(() => {
+    // Hidden on app routes — no probe where no CTA renders.
+    const hidden =
+      activeHref === '/dashboard' ||
+      activeHref.startsWith('/dashboard/') ||
+      activeHref === '/pending' ||
+      activeHref.startsWith('/orders/') ||
+      activeHref === '/profile' ||
+      activeHref === '/super-admin' ||
+      activeHref.startsWith('/super-admin/')
+    if (hidden) return
     let live = true
-    authedFetch('/api/me', { cache: 'no-store', session: true })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!live || !d?.ok) return
+    getMe()
+      .then((me) => {
+        if (!live || !me) return
         setAuthed(true)
-        if (d.role === 'admin' || d.role === 'super-admin') setStaff(true)
+        if (me.role === 'admin' || me.role === 'super-admin') setStaff(true)
       })
       .catch(() => {})
     return () => {
       live = false
     }
-  }, [])
+  }, [activeHref])
   // Staff home is the console — same pill, correct door.
   const cta = authed
     ? { href: staff ? '/super-admin' : dashboardHref, label: dashboardLabel }
