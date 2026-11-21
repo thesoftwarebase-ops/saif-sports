@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Check } from 'lucide-react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getBookingsByPhone, getCourts, getSports, getUi } from '@/data/site'
@@ -169,6 +170,7 @@ export default async function PendingPage({
   const owedTotal =
     owed.reduce((n: number, b: { amountPaise: number; paidPaise: number }) => n + (b.amountPaise - b.paidPaise), 0) +
     chargesOwedTotal
+  const owedPaidTotal = owed.reduce((n: number, b: { paidPaise: number }) => n + b.paidPaise, 0)
   const opages = Math.max(1, Math.ceil(upcoming.length / PAGE))
   const hpages = Math.max(1, Math.ceil(history.length / PAGE))
   const oPage = Math.min(opage, opages)
@@ -196,20 +198,28 @@ export default async function PendingPage({
         <p className="mt-1 text-sm text-white/60">{p.body}</p>
 
         {owedTotal > 0 && (
-          <div className="mt-5 rounded-[24px] bg-red/[0.08] px-5 py-4 text-center ring-1 ring-red/30">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/50">{p.owedTitle}</p>
-            <p className="mt-1 text-4xl font-black tracking-tight text-white tabular-nums">{inr(owedTotal)}</p>
+          <div className="relative mt-5 overflow-hidden rounded-[28px] bg-gradient-to-b from-red/[0.14] to-red/[0.04] px-5 py-5 text-center ring-1 ring-red/30 shadow-[0_18px_60px_rgba(220,38,38,0.18)]">
+            <span aria-hidden className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-red/70 to-transparent" />
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-white/50">{p.owedTitle}</p>
+            <p className="mt-1 text-5xl font-black tracking-tight text-white tabular-nums">{inr(owedTotal)}</p>
+            <p className="mt-1.5 text-[12px] font-bold text-white/50 tabular-nums">
+              {p.paidLabel} {inr(owedPaidTotal)} · {p.balanceLabel} {inr(owedTotal)}
+            </p>
           </div>
         )}
         {upcoming.length === 0 && history.length === 0 && (
-          <p className="mt-5 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
-            {emptyLabel}
-          </p>
+          <div className="mt-5 flex flex-col items-center rounded-[24px] bg-white/[0.02] px-4 py-10 text-center ring-1 ring-white/10">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/10 ring-1 ring-emerald-400/30">
+              <Check aria-hidden className="h-6 w-6 text-emerald-200" strokeWidth={2.5} />
+            </span>
+            <p className="mt-3 text-sm font-bold text-white/60">{emptyLabel}</p>
+          </div>
         )}
 
         {upcoming.length > 0 && (
           <>
-            <h2 className="mt-8 text-lg font-extrabold text-white">
+            <h2 className="mt-8 flex items-center gap-2.5 text-lg font-extrabold text-white">
+              <span aria-hidden className="h-[3px] w-8 rounded-full bg-red transition-all" />
               {p.upcomingTitle} <span className="text-white/40 tabular-nums">· {upcoming.length}</span>
             </h2>
             <ul className="mt-3 space-y-3 sm:grid sm:grid-cols-2 sm:items-start sm:gap-4 sm:space-y-0">
@@ -276,7 +286,7 @@ export default async function PendingPage({
                 return (
                   <li
                     key={b.id}
-                    className="overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.015] transition-all hover:border-white/20 hover:bg-white/[0.03] active:scale-[0.99]"
+                    className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.015] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.03] hover:shadow-[0_16px_50px_rgba(0,0,0,0.5)] active:scale-[0.99]"
                   >
                     <div className="px-4 pb-3.5 pt-3.5">
                       {orderHref ? (
@@ -322,7 +332,8 @@ export default async function PendingPage({
 
         {history.length > 0 && (
           <>
-            <h2 className="mt-8 text-lg font-extrabold text-white">
+            <h2 className="mt-8 flex items-center gap-2.5 text-lg font-extrabold text-white">
+              <span aria-hidden className="h-[3px] w-8 rounded-full bg-white/20" />
               {p.historyTitle} <span className="text-white/40 tabular-nums">· {history.length}</span>
             </h2>
             <ul className="mt-3 divide-y divide-dashed divide-white/10 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">
