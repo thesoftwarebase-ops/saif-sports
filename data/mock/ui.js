@@ -303,7 +303,7 @@ export const ui = {
     payMarkPaidLabel: 'Mark paid',
     payMarkFailedLabel: 'Mark failed',
     payPaidLabel: 'Paid',
-    payPaymentFailedLabel: 'Payment failed. The booking stays in Pending.',
+    payPaymentFailedLabel: 'Payment failed. The slots are free again.',
     payTakenLabel: 'These slots were just booked. Pick other blocks.',
     payBalanceLabel: 'Left to pay',
   },
