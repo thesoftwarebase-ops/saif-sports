@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { ExtraChargeForm } from '@/components/super-admin/extra-charge-form'
+import { CancelBookingButton } from '@/components/super-admin/cancel-booking-button'
 import {
   getBooking,
   getCourts,
@@ -152,6 +153,19 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
               <span className="font-mono text-[12px]">{payments[0]?.orderId ?? '—'}</span>
             </p>
           </div>
+          {booking.paidPaise > 0 && (booking.status === 'pending' || booking.status === 'paid') && (
+            <CancelBookingButton
+              bookingId={booking.id}
+              copy={{
+                cancelLabel: s.bookingsCancelLabel,
+                confirmBody: s.bookingsCancelBody,
+                yesLabel: s.bookingsCancelYesLabel,
+                noLabel: s.bookingsCancelNoLabel,
+                doneTitle: s.bookingsCancelledTitle,
+                failedLabel: s.bookingsFailedLabel,
+              }}
+            />
+          )}
         </div>
 
         <div className="md:col-span-3">

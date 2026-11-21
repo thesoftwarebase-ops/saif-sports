@@ -927,6 +927,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Cancel paid no-show (owner: next):** `POST
+  /api/super-admin/bookings/cancel` (paid money only, no refunds,
+  balance dies with the row, slot frees via the live index) +
+  two-tap button on the detail room (unpaid rows get no button, route
+  422s them anyway). Live: paid 200 → cancelled with money kept,
+  slot free; unpaid/unknown/repeat refused; wiped.
 - **Manual money in the payment record (owner: ₹500 cash missing
   from payments):** settled charges now write captured payment rows
   too (cash/GPay methods, charge-linked) on add and on settle-edits;
