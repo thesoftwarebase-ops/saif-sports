@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { cookies } from 'next/headers'
 
 /*
@@ -71,6 +71,17 @@ export async function POST(request: Request) {
       target: b.orderId,
       meta: { mock: true, applied: result.applied },
     })
+    if (b.outcome === 'captured' && result.applied > 0) {
+      const orderId = b.orderId
+      after(async () => {
+        try {
+          const { notifyBookingConfirmed } = await import('@/lib/notify.js')
+          await notifyBookingConfirmed({ orderId })
+        } catch {
+          // Notifications never break the money path.
+        }
+      })
+    }
     return NextResponse.json({ ok: true, applied: result.applied, status: result.status }, { status: 200 })
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })

@@ -908,3 +908,13 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   every row links to its order receipt; settled past stays in
   history). Live: receipt 200 Paid, pending 200
   with Upcoming; wiped to zero.
+- **Booking confirmations (owner: admin side receives, brief §6):**
+  `notifyBookingConfirmed({ orderId })` resolves the order, sends one
+  Meta-template-shaped confirmation to player + env admin number
+  (player always; admin skipped + audited when unset), retries twice,
+  and on total failure writes a paymentLogs record + `notify.failed`
+  audit. Fired from `after()` in both capture routes — webhooks stay
+  fast-200, notifications never break money. Live WhatsApp branch
+  implemented in-adapter (keys unlock it, no call-site changes). Live:
+  capture → inbox entry to both numbers with template + full params;
+  `.env` staging reverted; wiped to zero. Suite 37 → 39.

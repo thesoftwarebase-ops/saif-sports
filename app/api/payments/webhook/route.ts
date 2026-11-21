@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 
 /*
  * POST /api/payments/webhook — the Razorpay seam, live from day one.
@@ -11,7 +11,8 @@ import { NextResponse } from 'next/server'
  *
  * Always 200 fast on verified deliveries (even no-ops) so the gateway
  * stops retrying. Anything unverifiable is 403 and never applied.
- * Notifications (player + admin confirmations) land in the next step.
+ * Captures fan out player + admin confirmations via `after()` — the
+ * response never waits for WhatsApp.
  */
 
 export async function POST(request: Request) {
@@ -53,8 +54,22 @@ export async function POST(request: Request) {
       target: norm.orderId,
       meta: { applied: result.applied },
     })
+    if (norm.status === 'captured' && result.applied > 0) {
+      const orderId = norm.orderId
+      after(() => notifyBooking(orderId))
+    }
     return NextResponse.json({ ok: true, applied: result.applied }, { status: 200 })
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
+  }
+}
+
+async function notifyBooking(orderId: string) {
+  try {
+    const { notifyBookingConfirmed } = await import('@/lib/notify.js')
+    await notifyBookingConfirmed({ orderId })
+  } catch {
+    // notifyBookingConfirmed already never throws; this is belt-and-braces
+    // so a notification fault can never surface as a webhook error.
   }
 }
