@@ -32,7 +32,12 @@ export default async function SuperAdminBookingsPage({
 
   const sp = await searchParams
   const tab = sp.tab === 'completed' ? 'completed' : 'active'
-  const date = typeof sp.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : null
+  // Opening default is today — the red disc always starts on the
+  // current date instead of wherever the last pick left it.
+  const now0 = new Date()
+  const todayIso0 = `${now0.getFullYear()}-${String(now0.getMonth() + 1).padStart(2, '0')}-${String(now0.getDate()).padStart(2, '0')}`
+  const date =
+    typeof sp.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : todayIso0
   const query = typeof sp.phone === 'string' ? sp.phone.replace(/\D/g, '').slice(0, 15) : ''
   const hunt = query ? query : null
   // Same normalization as the JSON route: staff type 10 digits.
