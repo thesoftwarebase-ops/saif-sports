@@ -34,6 +34,9 @@ export interface ChargeCopy {
   savedTitle: string
   errLabel: string
   errAmountLabel: string
+  cancelLabel: string
+  cancelConfirmBody: string
+  keepLabel: string
 }
 
 export function ExtraChargeForm({
@@ -54,6 +57,8 @@ export function ExtraChargeForm({
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [cancelling, setCancelling] = useState(false)
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
 
   const startEdit = (c: ChargeRow) => {
@@ -72,6 +77,29 @@ export function ExtraChargeForm({
     setRupees('')
     setMode('pending')
     setFieldError(null)
+  }
+
+  const cancelCharge = async (id: string) => {
+    if (cancelling) return
+    setCancelling(true)
+    try {
+      const res = await authedFetch('/api/super-admin/extra-charges', {
+        session: true,
+        method: 'DELETE',
+        body: JSON.stringify({ id }),
+      })
+      if (!res.ok) {
+        setFailed(true)
+        setCancelling(false)
+        return
+      }
+      setConfirmId(null)
+      setCancelling(false)
+      router.refresh()
+    } catch {
+      setFailed(true)
+      setCancelling(false)
+    }
   }
 
   const save = async () => {
@@ -244,27 +272,67 @@ export function ExtraChargeForm({
       {charges.length > 0 && (
         <ul className="mt-3 space-y-2 border-t border-dashed border-white/10 pt-3">
           {charges.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate text-[13px] font-bold text-white/80">{c.label}</p>
-                <p className="text-[11px] font-semibold text-white/40 tabular-nums">
-                  {inr(c.amountPaise)} ·{' '}
-                  {c.paymentMode === 'cash'
-                    ? copy.modeCashLabel
-                    : c.paymentMode === 'online'
-                      ? copy.modeOnlineLabel
-                      : copy.modePendingLabel}{' '}
-                  · {c.status}
-                </p>
+            <li key={c.id}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-bold text-white/80">{c.label}</p>
+                  <p className="text-[11px] font-semibold text-white/40 tabular-nums">
+                    {inr(c.amountPaise)} ·{' '}
+                    {c.paymentMode === 'cash'
+                      ? copy.modeCashLabel
+                      : c.paymentMode === 'online'
+                        ? copy.modeOnlineLabel
+                        : copy.modePendingLabel}{' '}
+                    · {c.status}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {c.status === 'pending' && (
+                    <button
+                      suppressHydrationWarning
+                      type="button"
+                      onClick={() => setConfirmId(confirmId === c.id ? null : c.id)}
+                      aria-expanded={confirmId === c.id}
+                      className="flex min-h-[44px] items-center rounded-full px-3 text-[12px] font-extrabold text-red-200/80 transition-all hover:bg-red/10 hover:text-red-200"
+                    >
+                      {copy.cancelLabel}
+                    </button>
+                  )}
+                  <button
+                    suppressHydrationWarning
+                    type="button"
+                    onClick={() => startEdit(c)}
+                    className="flex min-h-[44px] shrink-0 items-center rounded-full px-4 text-[12px] font-extrabold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white"
+                  >
+                    {copy.editLabel}
+                  </button>
+                </div>
               </div>
-              <button
-                suppressHydrationWarning
-                type="button"
-                onClick={() => startEdit(c)}
-                className="flex min-h-[44px] shrink-0 items-center rounded-full px-4 text-[12px] font-extrabold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white"
-              >
-                {copy.editLabel}
-              </button>
+              {confirmId === c.id && (
+                <div className="mt-2 rounded-xl bg-red/[0.07] px-3 py-2.5 ring-1 ring-red/40" role="alertdialog" aria-label={copy.cancelLabel}>
+                  <p className="text-[12px] font-bold leading-relaxed text-red-100/90">{copy.cancelConfirmBody}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button
+                      suppressHydrationWarning
+                      type="button"
+                      onClick={() => setConfirmId(null)}
+                      className="flex min-h-[44px] items-center justify-center rounded-xl bg-white/[0.06] px-3 text-[13px] font-extrabold text-white ring-1 ring-white/15"
+                    >
+                      {copy.keepLabel}
+                    </button>
+                    <button
+                      suppressHydrationWarning
+                      type="button"
+                      onClick={() => cancelCharge(c.id)}
+                      disabled={cancelling}
+                      aria-disabled={cancelling}
+                      className="flex min-h-[44px] items-center justify-center rounded-xl bg-red px-3 text-[13px] font-black text-white disabled:opacity-60"
+                    >
+                      {copy.cancelLabel}
+                    </button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ul>

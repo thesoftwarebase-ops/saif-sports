@@ -238,6 +238,9 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
               savedTitle: s.chargesSavedTitle,
               errLabel: s.chargesErrLabel,
               errAmountLabel: s.chargesErrAmountLabel,
+              cancelLabel: s.chargesCancelLabel,
+              cancelConfirmBody: s.chargesCancelConfirmBody,
+              keepLabel: s.chargesKeepLabel,
             }}
           />
           {charges.length === 0 && (

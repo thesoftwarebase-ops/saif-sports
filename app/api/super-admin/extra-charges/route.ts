@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import crypto from 'node:crypto'
 
 /*
- * POST|PATCH /api/super-admin/extra-charges — free-entered extras.
+ * POST|PATCH|DELETE /api/super-admin/extra-charges — free-entered extras.
  *
  * Brief §6: added manually by Admin/Super-Admin to an existing
  * booking (what, how much, who recorded it, how paid); editable in
@@ -11,6 +11,8 @@ import crypto from 'node:crypto'
  * is typed in. Two settlement modes: `pending` (the player pays in
  * the app — player pay path lands next) or `cash`/`online` (settled,
  * recorded only). Status follows the mode, never set directly.
+ * DELETE removes pending charges only (plus voids their uncaptured
+ * payments) — money that moved is history and can only be edited.
  */
 
 async function staffSession() {
@@ -301,6 +303,82 @@ export async function PATCH(request: Request) {
       meta: patch as Record<string, string | number>,
     })
     return NextResponse.json({ ok: true, id: b.id }, { status: 200 })
+  } catch {
+    return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
+  }
+}
+
+export async function DELETE(request: Request) {
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+  const retryAfter = limited(ip)
+  if (retryAfter > 0) {
+    const res = NextResponse.json({ ok: false, code: 'slow-down', retryAfterSecs: retryAfter }, { status: 429 })
+    res.headers.set('Retry-After', String(retryAfter))
+    return res
+  }
+  const { verifyCsrf } = await import('@/lib/csrf.js')
+  if (!verifyCsrf(request)) {
+    return NextResponse.json({ ok: false, code: 'csrf' }, { status: 403 })
+  }
+  const session = await staffSession()
+  if (!session) return NextResponse.json({ ok: false, code: 'unauthorized' }, { status: 401 })
+
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ ok: false, code: 'bad-body' }, { status: 400 })
+  }
+  const id = (body as { id?: unknown }).id
+  if (typeof id !== 'string' || !id) {
+    return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+  }
+
+  try {
+    if (process.env.DATA_PROVIDER === 'atlas') {
+      const { getDb } = await import('@/lib/db')
+      const db = await getDb()
+      const row = await db.collection('extraCharges').findOne({ _id: id })
+      if (!row) return NextResponse.json({ ok: false, code: 'no-charge' }, { status: 404 })
+      if (row.status !== 'pending') {
+        // Money that moved is history — edit it, never delete it.
+        return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+      }
+      await db.collection('extraCharges').deleteOne({ _id: id })
+      await db.collection('payments').updateMany({ chargeId: id, status: 'created' }, { $set: { status: 'failed' } })
+      const stillOpen = await db.collection('extraCharges').findOne({
+        bookingId: row.bookingId,
+        status: 'pending',
+        paymentMode: 'pending',
+      })
+      await db
+        .collection('bookings')
+        .updateOne({ _id: row.bookingId }, { $set: { hasPendingCharges: !!stillOpen } })
+        .catch(() => null)
+    } else {
+      const { extraCharges } = await import('@/data/mock/booking/extra-charges.js')
+      const ix = extraCharges.findIndex((x) => x.id === id)
+      if (ix < 0) return NextResponse.json({ ok: false, code: 'no-charge' }, { status: 404 })
+      const row = extraCharges[ix]!
+      if (row.status !== 'pending') {
+        return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+      }
+      extraCharges.splice(ix, 1)
+      const { payments } = await import('@/data/mock/booking/payments.js')
+      for (const p of payments as Array<Record<string, unknown>>) {
+        if (p.chargeId === id && p.status === 'created') p.status = 'failed'
+      }
+      const { bookings } = await import('@/data/mock/booking/bookings.js')
+      const bk = bookings.find((x) => x.id === row.bookingId) as unknown as Record<string, unknown> | undefined
+      if (bk) {
+        bk.hasPendingCharges = extraCharges.some(
+          (x) => x.bookingId === row.bookingId && x.status === 'pending' && x.paymentMode === 'pending',
+        )
+      }
+    }
+    const { logAudit } = await import('@/lib/audit.js')
+    await logAudit({ actor: session.user.email ?? session.user.id, action: 'charge.cancel', target: id, meta: null })
+    return NextResponse.json({ ok: true, id }, { status: 200 })
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }

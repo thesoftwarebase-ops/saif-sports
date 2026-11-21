@@ -927,6 +927,11 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Charge cancel (owner: in the edit options):** per-row Cancel
+  with two-tap confirm on the detail form — pending charges delete
+  (uncaptured payments voided, flag recomputed), paid money refuses
+  (edit instead). Live: pending 200 gone + flag cleared, paid 422,
+  unknown 404; wiped.
 - **Cancel paid no-show (owner: next):** `POST
   /api/super-admin/bookings/cancel` (paid money only, no refunds,
   balance dies with the row, slot frees via the live index) +
