@@ -835,6 +835,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   90000/90000; re-capture 200 applied 0; advance booking → failed stays
   pending 0/100000; bad webhook sig 403, good sig 200 noop; landing
   200 with owed strip; wiped to zero. Next: pending fill.
+- **Failed payments release unpaid slots (owner: cancelling payment
+  still showed the charge):** `applyCapture()` failed path now cancels
+  the order's bookings where paid is 0 (slots go free, history kept
+  as cancelled); bookings holding money are never touched. Sheet
+  failed line reworded to match. Live: book → fail → cancelled, slot
+  free, landing owes nothing, same slot re-books 201; wiped to zero.
 - **Taken message (owner log read: 1× 201 then 3× 409):** the 201 was
   real — two cricket-football blocks booked pending, zero orphan holds.
   The 409s were re-book attempts on taken slots, but the sheet showed a
