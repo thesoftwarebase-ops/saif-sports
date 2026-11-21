@@ -137,15 +137,13 @@ test('rotation: stale retry dies quietly, true replay still nukes sessions', asy
   await loginUser(ctx, digits, 'password123')
 
   const r1 = (await ctx.cookies()).find((c) => c.name === 'saif_refresh')?.value
-  expect(r1).toBeTruthy()
-  expect((await post(ctx, '/api/refresh', null)).ok()).toBeTruthy()
-  const r2 = (await ctx.cookies()).find((c) => c.name === 'saif_refresh')?.value
-  expect(r2).toBeTruthy()
-  expect(r2).not.toBe(r1)
-  expect((await post(ctx, '/api/refresh', null)).ok()).toBeTruthy()
-  const r3 = (await ctx.cookies()).find((c) => c.name === 'saif_refresh')?.value
-  expect(r3).toBeTruthy()
-  expect(r3).not.toBe(r2)
+  if (!r1) throw new Error('missing refresh token')
+  // Six rotations: r1 ages out of the 5-deep grace ring.
+  for (let i = 0; i < 6; i += 1) {
+    expect((await post(ctx, '/api/refresh', null)).ok()).toBeTruthy()
+  }
+  const live = (await ctx.cookies()).find((c) => c.name === 'saif_refresh')?.value
+  if (!live || live === r1) throw new Error('rotation did not advance')
 
   const replayCtx = await request.newContext({
     baseURL: BASE,
@@ -158,23 +156,25 @@ test('rotation: stale retry dies quietly, true replay still nukes sessions', asy
       headers: { 'x-csrf-token': replayToken, Cookie: `saif_refresh=${token}; saif_csrf=${replayToken}` },
     })
 
-  // Previous-hash retry (two tabs racing, guard + chrome together): dies
-  // quietly as expired, everyone else keeps working.
-  if (!r1 || !r2) throw new Error('missing refresh tokens')
-  const stale = await replay(r2)
+  // Previous-hash retry (two tabs racing, guard + chrome together):
+  // dies quietly as expired, everyone else keeps working.
+  const lir = (await ctx.cookies()).find((c) => c.name === 'saif_refresh')?.value
+  if (!lir) throw new Error('missing live token')
+  expect((await post(ctx, '/api/refresh', null)).ok()).toBeTruthy()
+  const prev = (await ctx.cookies()).find((c) => c.name === 'saif_refresh')?.value
+  if (!prev) throw new Error('missing previous token')
+  const stale = await replay(lir)
   expect(stale.status()).toBe(401)
   expect((await stale.json()).code).toBe('expired')
   expect((await post(ctx, '/api/refresh', null)).ok()).toBeTruthy()
 
-  // Prev-prev replay is genuine theft: 401 reuse, every session revoked.
-  const r4 = (await ctx.cookies()).find((c) => c.name === 'saif_refresh')?.value
+  // Aged-out replay is genuine theft: 401 reuse, every session revoked.
   const theft = await replay(r1)
   expect(theft.status()).toBe(401)
   expect((await theft.json()).code).toBe('reuse')
 
   const dead = await post(ctx, '/api/refresh', null)
   expect(dead.status()).toBe(401)
-  expect(r4).toBeTruthy()
   await ctx.dispose()
   await replayCtx.dispose()
 })
