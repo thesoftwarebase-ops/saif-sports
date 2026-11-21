@@ -924,6 +924,13 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Special prices glow + next-day escape (owner: peak treatment
+  for specials; dead-end at end-of-day — not too much, honest):**
+  availability flags per-block overrides; special blocks wear the
+  violet glow + tag (peak keeps amber, meanings stay distinct). When
+  zero blocks are bookable, a Next-day card jumps to the next open
+  date. Live: set 50000 → special/price true → clear → false; page
+  200 (copy keys parse); wiped.
 - **Player pending mirrors staff (owner: same pagination, ongoing
   on top, godlike):** Upcoming (overdue-first) + History with
   independent numbered pages (5 each), counts in headers, receipt

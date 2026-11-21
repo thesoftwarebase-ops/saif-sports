@@ -35,6 +35,9 @@ export interface BookingScreenCopy {
   bookedLabel: string
   pickedLabel: string
   clearLabel: string
+  specialLabel: string
+  noSlotsLabel: string
+  nextDayLabel: string
   payOpenLabel: string
   payTitle: string
   payHelp: string
@@ -66,6 +69,7 @@ interface AvailSlot {
   end: string
   pricePaise: number
   peak: boolean
+  special: boolean
   status: 'free' | 'held' | 'booked' | 'past' | 'closed'
   note: string | null
 }
@@ -414,21 +418,27 @@ export function BookingScreen({
           type="button"
           onClick={() => togglePick(courtId, s.start)}
           aria-pressed={on}
-          aria-label={`${s.start} ${inr(s.pricePaise)}${s.peak ? ` ${copy.peakLabel}` : ''}`}
+          aria-label={`${s.start} ${inr(s.pricePaise)}${s.peak && !s.special ? ` ${copy.peakLabel}` : ''}${s.special ? ` ${copy.specialLabel}` : ''}`}
           className={`flex min-h-[62px] min-w-[76px] flex-1 flex-col items-center justify-center gap-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red active:scale-[0.97] ${
             on
               ? 'bg-blue-600 text-white'
-              : s.peak
-                ? 'bg-amber-400/[0.16] text-white shadow-[inset_0_0_0_1px_rgba(251,191,36,0.55),inset_0_-4px_0_rgba(251,191,36,0.75)] hover:bg-amber-400/[0.25]'
-                : 'text-white hover:bg-blue-600/15'
+              : s.special
+                ? 'bg-violet-400/[0.16] text-white shadow-[inset_0_0_0_1px_rgba(167,139,250,0.55),inset_0_-4px_0_rgba(167,139,250,0.75)] hover:bg-violet-400/[0.25]'
+                : s.peak
+                  ? 'bg-amber-400/[0.16] text-white shadow-[inset_0_0_0_1px_rgba(251,191,36,0.55),inset_0_-4px_0_rgba(251,191,36,0.75)] hover:bg-amber-400/[0.25]'
+                  : 'text-white hover:bg-blue-600/15'
           }`}
         >
           <span className="text-[13px] font-black">{s.start}</span>
-          <span className={`text-[11px] font-bold ${on ? 'text-white/85' : s.peak ? 'text-amber-200' : 'text-white/55'}`}>
+          <span className={`text-[11px] font-bold ${on ? 'text-white/85' : s.special ? 'text-violet-200' : s.peak ? 'text-amber-200' : 'text-white/55'}`}>
             {inr(s.pricePaise)}
           </span>
-          {s.peak && (
-            <span className={`rounded-full px-1.5 text-[9px] font-black uppercase tracking-widest ${on ? 'bg-white/20 text-white' : 'bg-amber-400/20 text-amber-200'}`}>{copy.peakLabel}</span>
+          {s.special ? (
+            <span className={`rounded-full px-1.5 text-[9px] font-black uppercase tracking-widest ${on ? 'bg-white/20 text-white' : 'bg-violet-400/20 text-violet-200'}`}>{copy.specialLabel}</span>
+          ) : (
+            s.peak && (
+              <span className={`rounded-full px-1.5 text-[9px] font-black uppercase tracking-widest ${on ? 'bg-white/20 text-white' : 'bg-amber-400/20 text-amber-200'}`}>{copy.peakLabel}</span>
+            )
           )}
         </button>
       )
@@ -622,6 +632,31 @@ export function BookingScreen({
               </section>
             )
           })}
+
+      {!failed &&
+        courts !== null &&
+        courts.some((court) => court.slots.some((s) => s.status === 'free')) === false &&
+        (() => {
+          const next = days.find((d) => d.date > date && !d.closed) ?? null
+          if (!next) return null
+          return (
+            <div className="mt-6 flex flex-col items-center rounded-[20px] border border-white/[0.08] bg-white/[0.015] px-4 py-5 text-center">
+              <p className="text-[13px] font-bold text-white/60">{copy.noSlotsLabel}</p>
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={() => {
+                  setDate(next.date)
+                  setPicked([])
+                  setPart(null)
+                }}
+                className="mt-3 flex min-h-[48px] items-center rounded-full bg-red px-6 text-[14px] font-black text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)] transition-all hover:brightness-110 active:scale-[0.98]"
+              >
+                {copy.nextDayLabel}
+              </button>
+            </div>
+          )
+        })()}
 
       {info !== null && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`${info.courtName} ${info.start}`}>
