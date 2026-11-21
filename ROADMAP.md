@@ -787,10 +787,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   an N+1 hunt (36+ hits per call before); hidden scrollbars must use
   the app's `.no-scrollbar` rail class — the global scrollbar styling
   repaints utility-class attempts.
-- **State (2026-11-21):** Phase 3 closed except cache polish (moot
-  while dynamic). Phase 4 done: availability, landing, shell, strip,
-  timelines, picking + picked bar. Next: pay sheet, hold + create,
-  pending fill.
+- **State (2026-11-21):** Phase 4 closed (k6 script still unwritten).
+  Booking flow complete: availability, landing, shell, strip,
+  timelines, picking, pay sheet, hold + create, mock capture +
+  webhook seam, pay-remaining, receipt, Upcoming/history pending.
+  Phase 5 open: confirmations (recipient rule fixed: admin side),
+  extra charges, cancel/refund, reconciliation, test-key E2E.
 - **Pay sheet (owner: step by step, Razorpay swap must stay easy):**
   `quoteForSlots` pure helper (per-line price × advance, tested —
   suite 33 → 37); availability carries resolved `advancePercent` per
@@ -841,7 +843,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   court, date, time range, paid vs balance), paid/cancelled history,
   honest empty state. No Pay buttons yet — pay-remaining is the next
   slice. Live: advance booking keeps its remainder in owed, full
-  booking settles into history; wiped to zero. Next: pending fill.
+  booking settles into history; wiped to zero.
 - **Failed payments release unpaid slots (owner: cancelling payment
   still showed the charge):** `applyCapture()` failed path now cancels
   the order's bookings where paid is 0 (slots go free, history kept
@@ -856,6 +858,15 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   close clears picks and repaints. Live: foreign slot → 409 taken,
   page 200 with the line; temp account wiped (owner's two pending
   bookings left untouched).
+- **Pay sheet + picked bar UI passes (owner-directed, four commits,
+  previously unlogged):** sheet leads with due-now hero instead of the
+  whole total; picked bar split into eyebrow + hero numeral, then
+  rebuilt time-first (range hero, date/count/total eyebrow); flagship
+  sheet (drag handle, X close, receipt list, glowing radio dots,
+  sticky Pay footer, success medallion); entrance motion
+  (veil-fade/sheet-rise, reduced-motion safe) + "Left to pay" balance
+  line; tabular numerals throughout. No copy invented beyond one
+  balance key; logic untouched.
 - **Pay-remaining (owner: redirect to Pending after payment is a
   must):** `POST /api/payments/balance` mints a fresh order for exactly
   the owed balance (+ one created payment; settles through the same
@@ -867,6 +878,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   after a capture so the Paid moment still lands. Live: fresh 409 →
   stale 201 (full balance) → settle paid → re-pay 422 → unknown 404 →
   Pending shows history, no Pay button; wiped to zero.
+- **Advance-only redirect + pending progress bars (previously
+  unlogged):** sheet redirects to Pending only on advance-with-remainder
+  captures; full captures stay for the Paid moment (receipt landing came
+  later). Owed cards gain paid-fraction progress bars.
 - **Booking receipt (owner: full payment needs its own page — yes):**
   `/orders/[orderId]` — status hero (Paid/Pending/Cancelled medallion
   + hero amount), slot receipt list, Total/Paid/Balance, mono order
@@ -881,5 +896,8 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   bar, scroll line, navbar, footer) now treat `/orders/*` as app
   routes, with the Pending tab lit underneath. Receipt goes
   two-column on desktop (sticky summary left, slots right); Pending
-  upcoming cards grid two-up. Live: receipt 200 Paid, pending 200
+  upcoming cards grid two-up. Pending also gains its Upcoming section
+  (overdue-unpaid first, then today onward; paid upcoming included;
+  every row links to its order receipt; settled past stays in
+  history). Live: receipt 200 Paid, pending 200
   with Upcoming; wiped to zero.
