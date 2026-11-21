@@ -957,6 +957,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   less heavy):** tappable month title opens a year pager + 12-month
   grid (server links, no JS); calendar and cards lightened — hairline
   rings, tighter type, glowing dots, weekend tint, 44px targets kept.
+- **No-reload island + open-today + year grid (four commits,
+  previously unlogged):** the room is one client island on two JSON
+  routes (rows + month counts) — month moves, day picks, tabs, pages,
+  search all repaint in place with shareable URLs; collapsible
+  calendar (auto-folds on pick, date chip header); opens on today;
+  12-year jump grid; today gets its own glowing disc.
 - **Staff bookings calendar (owner: days as a calendar, numbered
   pages, 5-per-page sample):** month grid (Mon-first, month chevrons,
   today ring, red/emerald booking dots from one monthly count query)
