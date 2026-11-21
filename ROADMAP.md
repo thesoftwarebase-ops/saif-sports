@@ -875,3 +875,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   to their order. Ownership enforced (foreign orders 404). Live: 2-slot
   full order → Paid receipt; advance → Pending receipt with Pay
   balance; unknown 404, anon 307; wiped to zero.
+- **Receipts live inside the dashboard (owner: orders page was
+  chrome-naked):** all six chrome guards (bottom nav, sidebar, top
+  bar, scroll line, navbar, footer) now treat `/orders/*` as app
+  routes, with the Pending tab lit underneath. Receipt goes
+  two-column on desktop (sticky summary left, slots right); Pending
+  upcoming cards grid two-up. Live: receipt 200 Paid, pending 200
+  with Upcoming; wiped to zero.

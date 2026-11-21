@@ -623,6 +623,7 @@ export function Navbar({
     activeHref === '/dashboard' ||
     activeHref.startsWith('/dashboard/') ||
     activeHref === '/pending' ||
+    activeHref.startsWith('/orders/') ||
     activeHref === '/profile'
   // Staff console owns its own hamburger chrome — the public bar stays out.
   const inStaff = activeHref === '/super-admin' || activeHref.startsWith('/super-admin/')

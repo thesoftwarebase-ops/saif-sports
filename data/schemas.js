@@ -1007,6 +1007,7 @@ export const uiSchema = z.object({
       heading: z.string().max(200),
       body: z.string().max(500),
       owedTitle: z.string().max(100),
+      upcomingTitle: z.string().max(100),
       paidLabel: z.string().max(50),
       balanceLabel: z.string().max(50),
       historyTitle: z.string().max(100),

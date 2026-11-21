@@ -82,6 +82,7 @@ export function AppTopBar({ copy }: { copy: AppTopBarCopy }) {
     pathname === '/dashboard' ||
     pathname.startsWith('/dashboard/') ||
     pathname === '/pending' ||
+    pathname.startsWith('/orders/') ||
     pathname === '/profile'
   if (!inApp) return null
 

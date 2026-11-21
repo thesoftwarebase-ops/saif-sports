@@ -26,6 +26,7 @@ export function BottomNav({ tabs, label }: { tabs: NavTab[]; label: string }) {
     pathname === '/dashboard' ||
     pathname.startsWith('/dashboard/') ||
     pathname === '/pending' ||
+    pathname.startsWith('/orders/') ||
     pathname === '/profile'
   if (!inDashboard) return null
 
@@ -41,7 +42,10 @@ export function BottomNav({ tabs, label }: { tabs: NavTab[]; label: string }) {
       <div className="mx-auto grid max-w-md grid-cols-3">
         {tabs.map(({ href, label, icon }) => {
           const Icon = ICONS[icon]
-          const active = pathname === href || pathname.startsWith(`${href}/`)
+          const active =
+            pathname === href ||
+            pathname.startsWith(`${href}/`) ||
+            (href === '/pending' && pathname.startsWith('/orders/'))
           return (
             <Link
               key={href}

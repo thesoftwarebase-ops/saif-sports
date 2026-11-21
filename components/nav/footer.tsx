@@ -438,6 +438,7 @@ export function Footer({
     pathname === '/dashboard' ||
     pathname.startsWith('/dashboard/') ||
     pathname === '/pending' ||
+    pathname.startsWith('/orders/') ||
     pathname === '/profile'
   const inStaff = pathname === '/super-admin' || pathname.startsWith('/super-admin/')
   if (inApp || inStaff) return null

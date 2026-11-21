@@ -97,6 +97,7 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
     pathname === '/dashboard' ||
     pathname.startsWith('/dashboard/') ||
     pathname === '/pending' ||
+    pathname.startsWith('/orders/') ||
     pathname === '/profile'
   if (!inApp) return null
 
@@ -225,7 +226,10 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
       <nav aria-label="Dashboard" className="relative flex flex-col gap-1.5">
         {tabs.map(({ href, label, icon }) => {
           const Icon = ICONS[icon]
-          const active = pathname === href || pathname.startsWith(`${href}/`)
+          const active =
+            pathname === href ||
+            pathname.startsWith(`${href}/`) ||
+            (href === '/pending' && pathname.startsWith('/orders/'))
           return (
             <Link
               key={href}

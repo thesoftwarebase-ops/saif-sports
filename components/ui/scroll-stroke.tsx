@@ -15,6 +15,7 @@ export function ScrollStroke() {
     pathname === '/dashboard' ||
     pathname.startsWith('/dashboard/') ||
     pathname === '/pending' ||
+    pathname.startsWith('/orders/') ||
     pathname === '/profile'
   // Staff console owns its chrome too — no public progress line there.
   const inStaff = pathname === '/super-admin' || pathname.startsWith('/super-admin/')
