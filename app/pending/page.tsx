@@ -227,8 +227,7 @@ export default async function PendingPage({
 
         {upcoming.length > 0 && (
           <>
-            <h2 className="mt-8 flex items-center gap-2.5 text-lg font-extrabold text-white">
-              <span aria-hidden className="h-[3px] w-8 rounded-full bg-red transition-all" />
+            <h2 className="mt-8 text-lg font-extrabold text-white">
               {p.upcomingTitle} <span className="text-white/40 tabular-nums">· {upcoming.length}</span>
             </h2>
             <ul className="mt-3 space-y-3 sm:grid sm:grid-cols-2 sm:items-start sm:gap-4 sm:space-y-0">
@@ -261,7 +260,7 @@ export default async function PendingPage({
                       <div className="mt-1 flex items-center justify-between gap-2">
                         {dueNow > 0 ? (
                           <>
-                            <p className="text-[11px] font-bold text-white/45 tabular-nums">
+                            <p className="text-[11px] font-bold text-emerald-200/70 tabular-nums">
                               {p.paidLabel} {inr(b.paidPaise)}
                             </p>
                             <p className="text-[19px] font-black tracking-tight text-white tabular-nums">{inr(dueNow)}</p>
@@ -277,8 +276,8 @@ export default async function PendingPage({
                         <ul className="mt-1.5 space-y-1 border-t border-dashed border-white/10 pt-1.5">
                           {extras.map((c) => (
                             <li key={c.id} className="flex items-center justify-between gap-3 text-[12px]">
-                              <span className="truncate font-bold text-white/60">+ {c.label}</span>
-                              <span className="shrink-0 font-extrabold text-white/80 tabular-nums">{inr(c.amountPaise)}</span>
+                              <span className="truncate font-bold text-violet-200/80">+ {c.label}</span>
+                              <span className="shrink-0 font-extrabold text-violet-200 tabular-nums">{inr(c.amountPaise)}</span>
                             </li>
                           ))}
                         </ul>
@@ -303,7 +302,11 @@ export default async function PendingPage({
                 return (
                   <li
                     key={b.id}
-                    className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.015] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.03] hover:shadow-[0_16px_50px_rgba(0,0,0,0.5)] active:scale-[0.99]"
+                    className={`overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.015] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.03] hover:shadow-[0_16px_50px_rgba(0,0,0,0.5)] active:scale-[0.99] ${
+                      dueNow > 0
+                        ? 'shadow-[inset_3px_0_0_rgba(220,38,38,0.8)]'
+                        : 'shadow-[inset_3px_0_0_rgba(52,211,153,0.8)]'
+                    }`}
                   >
                     <div className="px-4 pb-3.5 pt-3.5">
                       {orderHref ? (
@@ -349,8 +352,7 @@ export default async function PendingPage({
 
         {history.length > 0 && (
           <>
-            <h2 className="mt-8 flex items-center gap-2.5 text-lg font-extrabold text-white">
-              <span aria-hidden className="h-[3px] w-8 rounded-full bg-white/20" />
+            <h2 className="mt-8 text-lg font-extrabold text-white">
               {p.historyTitle} <span className="text-white/40 tabular-nums">· {history.length}</span>
             </h2>
             <ul className="mt-3 divide-y divide-dashed divide-white/10 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">

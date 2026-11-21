@@ -458,7 +458,7 @@ export const ui = {
       heading: 'Pending Payments',
       body: 'What you still owe, and what is settled.',
       owedTitle: 'Amount you owe',
-      upcomingTitle: 'Upcoming',
+      upcomingTitle: 'Current bookings',
       paidLabel: 'Paid',
       balanceLabel: 'Balance',
       historyTitle: 'History',
