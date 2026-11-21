@@ -91,6 +91,15 @@ function initials(name: string) {
   return clean ? clean.slice(0, 1).toUpperCase() : '?'
 }
 
+function dayParts(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dt = new Date(y!, m! - 1, d!)
+  return {
+    day: String(dt.getDate()),
+    mon: dt.toLocaleDateString('en-GB', { month: 'short' }),
+  }
+}
+
 function todayIso() {
   const n = new Date()
   return isoDay(n.getFullYear(), n.getMonth(), n.getDate())
@@ -562,7 +571,23 @@ export function BookingsBrowser({
                 key={b.id}
                 className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.015] transition-all hover:border-white/20 hover:bg-white/[0.03] active:scale-[0.99]"
               >
-                <Link href={`/super-admin/bookings/${b.id}`} className="block px-3.5 py-3">
+                <Link href={`/super-admin/bookings/${b.id}`} className="flex gap-3 px-3.5 py-3">
+                  <div
+                    aria-hidden
+                    className={`flex w-[60px] shrink-0 flex-col items-center justify-center self-stretch rounded-xl py-2 ${
+                      b.status === 'paid'
+                        ? 'bg-emerald-400/10 ring-1 ring-emerald-400/30'
+                        : b.status === 'pending'
+                          ? 'bg-red/[0.12] ring-1 ring-red/30'
+                          : 'bg-white/[0.04] ring-1 ring-white/10'
+                    }`}
+                  >
+                    <span className="text-[22px] font-black leading-none text-white tabular-nums">
+                      {dayParts(b.date).day}
+                    </span>
+                    <span className="mt-0.5 text-[10px] font-bold text-white/45">{dayParts(b.date).mon}</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-3">
                     {b.avatar ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -617,6 +642,7 @@ export function BookingsBrowser({
                       + {inr(b.chargesPaise)} {copy.chargesTitle.toLowerCase()}
                     </p>
                   )}
+                  </div>
                 </Link>
               </li>
             ))}
