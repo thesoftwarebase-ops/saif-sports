@@ -788,18 +788,21 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   `.env.example` is tracked), every finished step committed; gitignore
   hardened (all env variants, windows, editors); CI workflow kept
   deliberately. Remote exists (`origin`, thesoftwarebase-ops) but sits
-  at the old base — local is 42 commits ahead, nothing pushed yet.
+  at the 3-commit base — local is 65 ahead, nothing pushed yet.
   Push + branch protection are owner calls.
 - **Fixes worth remembering:** availability batched to 3 reads after
   an N+1 hunt (36+ hits per call before); hidden scrollbars must use
   the app's `.no-scrollbar` rail class — the global scrollbar styling
   repaints utility-class attempts.
-- **State (2026-11-21):** Phase 4 closed (k6 script still unwritten).
+- **State (2026-11-22):** Phase 4 closed (k6 script still unwritten).
   Booking flow complete: availability, landing, shell, strip,
   timelines, picking, pay sheet, hold + create, mock capture +
-  webhook seam, pay-remaining, receipt, Upcoming/history pending.
-  Phase 5 open: confirmations (recipient rule fixed: admin side),
-  extra charges, cancel/refund, reconciliation, test-key E2E.
+  webhook seam, pay-remaining, receipt, Upcoming/history pending,
+  staff bookings home (calendar, tabs, pages, search, identity),
+  session hardening (fan-out, rotation, grace ring, parsed sharing).
+  Phase 5 done: confirmations (admin side), pending balances +
+  pay-remaining, receipt. Phase 5 open: extra charges, cancel/refund,
+  reconciliation, test-key E2E.
 - **Pay sheet (owner: step by step, Razorpay swap must stay easy):**
   `quoteForSlots` pure helper (per-line price × advance, tested —
   suite 33 → 37); availability carries resolved `advancePercent` per
