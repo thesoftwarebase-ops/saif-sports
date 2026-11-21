@@ -927,6 +927,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Charges flow into totals and settle (owner: ₹100 added but
+  total never moved):** pending charges join every figure — Pending
+  hero, card lines (`+ Racket`), progress base, Pay amount, receipt
+  money + receipt lines. Balance orders cover remainder + charges
+  (per-item payments); capture settles charges without touching slot
+  math. Live: charge 201 → Pending shows note → due 82000 (72000 +
+  10000) → settle → booking paid, charge paid, receipt lists it;
+  wiped.
 - **Special prices glow + next-day escape (owner: peak treatment
   for specials; dead-end at end-of-day — not too much, honest):**
   availability flags per-block overrides; special blocks wear the
