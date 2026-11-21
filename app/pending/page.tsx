@@ -87,28 +87,35 @@ export default async function PendingPage() {
               }) => (
                 <li
                   key={b.id}
-                  className="rounded-2xl bg-white/[0.03] px-4 py-3.5 ring-1 ring-white/10 transition-all hover:ring-white/20"
+                  className="overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10 transition-all hover:ring-white/20"
                 >
-                  <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40">
-                    {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
-                  </p>
-                  <div className="mt-1.5 flex items-end justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-[15px] font-extrabold text-white">{fmtDay(b.date)}</p>
-                      <p className="mt-0.5 text-[13px] font-bold text-white/55 tabular-nums">
-                        {fmtRange(b.slotStart, b.slotEnd)}
-                      </p>
+                  <div className="px-4 pb-3.5 pt-3.5">
+                    <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40">
+                      {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
+                    </p>
+                    <div className="mt-1.5 flex items-end justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-[15px] font-extrabold text-white">{fmtDay(b.date)}</p>
+                        <p className="mt-0.5 text-[13px] font-bold text-white/55 tabular-nums">
+                          {fmtRange(b.slotStart, b.slotEnd)}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-xl font-black tracking-tight text-white tabular-nums">
+                          {inr(b.amountPaise - b.paidPaise)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-bold text-white/45 tabular-nums">
+                          {p.paidLabel} {inr(b.paidPaise)} · {p.balanceLabel}
+                        </p>
+                      </div>
                     </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-xl font-black tracking-tight text-white tabular-nums">
-                        {inr(b.amountPaise - b.paidPaise)}
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-bold text-white/45 tabular-nums">
-                        {p.paidLabel} {inr(b.paidPaise)} · {p.balanceLabel}
-                      </p>
-                    </div>
-                  </div>
-                  <PendingPayButton
+                    <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+                      <span
+                        className="block h-full rounded-full bg-red shadow-[0_0_8px_rgba(220,38,38,0.7)]"
+                        style={{ width: `${b.amountPaise > 0 ? Math.min(100, Math.round((b.paidPaise / b.amountPaise) * 100)) : 0}%` }}
+                      />
+                    </span>
+                    <PendingPayButton
                     bookingId={b.id}
                     amountPaise={b.amountPaise - b.paidPaise}
                     dev={process.env.NODE_ENV !== 'production'}
@@ -121,6 +128,7 @@ export default async function PendingPage() {
                       payPaymentFailedLabel: ui.dashboard.payPaymentFailedLabel,
                     }}
                   />
+                  </div>
                 </li>
               ),
             )}
