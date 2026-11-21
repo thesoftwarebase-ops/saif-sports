@@ -924,6 +924,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Staff calendar picker + sleek pass (owner: year/month jump,
+  less heavy):** tappable month title opens a year pager + 12-month
+  grid (server links, no JS); calendar and cards lightened — hairline
+  rings, tighter type, glowing dots, weekend tint, 44px targets kept.
 - **Staff bookings calendar (owner: days as a calendar, numbered
   pages, 5-per-page sample):** month grid (Mon-first, month chevrons,
   today ring, red/emerald booking dots from one monthly count query)
