@@ -25,7 +25,86 @@ function fmtRange(start: string, end: string) {
   return `${a.text} ${a.ap} – ${b.text} ${b.ap}`
 }
 
-export default async function PendingPage() {
+function pageHref(o: number, h: number) {
+  const q = new URLSearchParams()
+  if (o > 1) q.set('opage', String(o))
+  if (h > 1) q.set('hpage', String(h))
+  const s = q.toString()
+  return s ? `/pending?${s}` : '/pending'
+}
+
+function PageNav({
+  page,
+  pages,
+  other,
+  which,
+  prevLabel,
+  nextLabel,
+}: {
+  page: number
+  pages: number
+  other: number
+  which: 'o' | 'h'
+  prevLabel: string
+  nextLabel: string
+}) {
+  if (pages <= 1) return null
+  const nums = [...new Set([1, pages, page - 1, page, page + 1])]
+    .filter((n) => n >= 1 && n <= pages)
+    .sort((a, b) => a - b)
+  const hrefFor = (n: number) => (which === 'o' ? pageHref(n, other) : pageHref(other, n))
+  return (
+    <nav className="mt-4 flex items-center justify-center gap-1.5" aria-label={`${prevLabel} / ${nextLabel}`}>
+      <Link
+        href={hrefFor(Math.max(1, page - 1))}
+        aria-label={prevLabel}
+        aria-disabled={page <= 1}
+        className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full ring-1 transition-all active:scale-[0.97] ${
+          page <= 1 ? 'text-white/25 ring-white/[0.08]' : 'text-white/65 ring-white/10 hover:bg-white/[0.05] hover:text-white'
+        }`}
+      >
+        <span aria-hidden className="text-lg font-black leading-none">‹</span>
+      </Link>
+      {nums.map((n, i) => (
+        <span key={n} className="flex items-center gap-1.5">
+          {i > 0 && nums[i - 1]! < n - 1 && (
+            <span aria-hidden className="px-0.5 text-[12px] font-black text-white/30">
+              …
+            </span>
+          )}
+          <Link
+            href={hrefFor(n)}
+            aria-label={`${n}`}
+            aria-current={n === page ? 'page' : undefined}
+            className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[12px] font-extrabold tabular-nums transition-all active:scale-[0.97] ${
+              n === page
+                ? 'bg-red text-white shadow-[0_6px_20px_rgba(220,38,38,0.4)]'
+                : 'text-white/55 ring-1 ring-white/[0.08] hover:bg-white/[0.04] hover:text-white'
+            }`}
+          >
+            {n}
+          </Link>
+        </span>
+      ))}
+      <Link
+        href={hrefFor(Math.min(pages, page + 1))}
+        aria-label={nextLabel}
+        aria-disabled={page >= pages}
+        className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full ring-1 transition-all active:scale-[0.97] ${
+          page >= pages ? 'text-white/25 ring-white/[0.08]' : 'text-white/65 ring-white/10 hover:bg-white/[0.06] hover:text-white'
+        }`}
+      >
+        <span aria-hidden className="text-lg font-black leading-none">›</span>
+      </Link>
+    </nav>
+  )
+}
+
+export default async function PendingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ opage?: string; hpage?: string }>
+}) {
   const jar = await cookies()
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
   const session =
@@ -33,6 +112,10 @@ export default async function PendingPage() {
   if (!session) redirect('/login')
   // Players only — staff use a separate profile/tab.
   if (session.role !== 'player') redirect('/super-admin')
+  const sp = await searchParams
+  const PAGE = 5
+  const opage = Math.max(1, parseInt(typeof sp.opage === 'string' ? sp.opage : '1', 10) || 1)
+  const hpage = Math.max(1, parseInt(typeof sp.hpage === 'string' ? sp.hpage : '1', 10) || 1)
   const [ui, sports, bookings] = await Promise.all([getUi(), getSports(), getBookingsByPhone(session.user.phone)])
   const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
   const courtName = new Map<string, string>()
@@ -73,12 +156,18 @@ export default async function PendingPage() {
   const history = (bookings as Row[])
     .filter((b) => b.status === 'cancelled' || (b.status === 'paid' && b.date < todayStr))
     .sort((a, b) => (a.date === b.date ? (a.slotStart < b.slotStart ? -1 : 1) : a.date < b.date ? 1 : -1))
+  const opages = Math.max(1, Math.ceil(upcoming.length / PAGE))
+  const hpages = Math.max(1, Math.ceil(history.length / PAGE))
+  const oPage = Math.min(opage, opages)
+  const hPage = Math.min(hpage, hpages)
+  const upcomingShown = upcoming.slice((oPage - 1) * PAGE, oPage * PAGE)
+  const historyShown = history.slice((hPage - 1) * PAGE, hPage * PAGE)
   const { getPaymentsByBooking } = await import('@/data/site')
   const shownPayments = await Promise.all(
-    [...upcoming, ...history].map((b) => getPaymentsByBooking(b.id)),
+    [...upcomingShown, ...historyShown].map((b) => getPaymentsByBooking(b.id)),
   )
   const orderOf = new Map<string, string>()
-  ;[...upcoming, ...history].forEach((b, i) => {
+  ;[...upcomingShown, ...historyShown].forEach((b, i) => {
     const pays = shownPayments[i] as Array<{ orderId?: string }>
     const last = pays.filter((p) => p.orderId).pop()
     if (last?.orderId) orderOf.set(b.id, last.orderId)
@@ -107,9 +196,11 @@ export default async function PendingPage() {
 
         {upcoming.length > 0 && (
           <>
-            <h2 className="mt-8 text-lg font-extrabold text-white">{p.upcomingTitle}</h2>
+            <h2 className="mt-8 text-lg font-extrabold text-white">
+              {p.upcomingTitle} <span className="text-white/40 tabular-nums">· {upcoming.length}</span>
+            </h2>
             <ul className="mt-3 space-y-3 sm:grid sm:grid-cols-2 sm:items-start sm:gap-4 sm:space-y-0">
-              {upcoming.map((b: Row) => {
+              {upcomingShown.map((b: Row) => {
                 const orderHref = orderOf.get(b.id)
                 const balance = b.amountPaise - b.paidPaise
                 const summary = (
@@ -153,7 +244,7 @@ export default async function PendingPage() {
                 return (
                   <li
                     key={b.id}
-                    className="overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10 transition-all hover:ring-white/20"
+                    className="overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.015] transition-all hover:border-white/20 hover:bg-white/[0.03] active:scale-[0.99]"
                   >
                     <div className="px-4 pb-3.5 pt-3.5">
                       {orderHref ? (
@@ -186,14 +277,24 @@ export default async function PendingPage() {
                 )
               })}
             </ul>
+            <PageNav
+              page={oPage}
+              pages={opages}
+              other={hPage}
+              which="o"
+              prevLabel={ui.staff.bookingsPrevPageLabel}
+              nextLabel={ui.staff.bookingsNextPageLabel}
+            />
           </>
         )}
 
         {history.length > 0 && (
           <>
-            <h2 className="mt-8 text-lg font-extrabold text-white">{p.historyTitle}</h2>
+            <h2 className="mt-8 text-lg font-extrabold text-white">
+              {p.historyTitle} <span className="text-white/40 tabular-nums">· {history.length}</span>
+            </h2>
             <ul className="mt-3 divide-y divide-dashed divide-white/10 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">
-              {history.map(
+              {historyShown.map(
                 (b: {
                   id: string
                   sportSlug: string
@@ -243,6 +344,14 @@ export default async function PendingPage() {
                 },
               )}
             </ul>
+            <PageNav
+              page={hPage}
+              pages={hpages}
+              other={oPage}
+              which="h"
+              prevLabel={ui.staff.bookingsPrevPageLabel}
+              nextLabel={ui.staff.bookingsNextPageLabel}
+            />
           </>
         )}
       </section>

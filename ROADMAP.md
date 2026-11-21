@@ -924,6 +924,11 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token hash server-side; genuinely sequential replays still nuke, as
   theft defense requires. Auth E2E 7/7 green with the change (replay
   revocation intact).
+- **Player pending mirrors staff (owner: same pagination, ongoing
+  on top, godlike):** Upcoming (overdue-first) + History with
+  independent numbered pages (5 each), counts in headers, receipt
+  links, Pay buttons, progress bars, light design system. Live: 7
+  bookings paged 5+2 with current-page state; wiped.
 - **Cancelled-paid truth (owner: paid bookings read Cancelled):**
   forensics showed 7 fully-paid rows flipped by my own test-time
   cancel-all script — money trail perfect, status artifact. Paid>0
