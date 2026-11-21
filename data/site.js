@@ -226,6 +226,17 @@ export async function getBooking(id) {
   return row ? bookingSchema.parse(row) : null
 }
 
+// Staff list: newest bookings first, capped. No filters yet — the
+// Phase 7 transactions calendar brings those.
+export async function getRecentBookings(limit = 100) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('bookings').find({}).sort({ _id: -1 }).toArray()
+    return docs.slice(0, limit).map((d) => bookingSchema.parse(toPlain(d)))
+  }
+  return bookings.slice(-limit).reverse().map((b) => bookingSchema.parse(b))
+}
+
 export async function getPaymentsByBooking(bookingId) {
   if (provider() === 'atlas') {
     const db = await getDb()

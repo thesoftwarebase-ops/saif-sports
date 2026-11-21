@@ -908,6 +908,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   every row links to its order receipt; settled past stays in
   history). Live: receipt 200 Paid, pending 200
   with Upcoming; wiped to zero.
+- **Staff bookings home (extra charges + cancel will ride here):**
+  Bookings tab in the console (new icon, sidebar + drawer) →
+  `/super-admin/bookings` (newest-first rows with status pills into
+  each room) → `/super-admin/bookings/[id]` (player, slot, money,
+  payments, extra charges with honest empty state). Gates accept
+  admin + super-admin from day one so Phase 6/7 plug in with zero
+  rework. Live as chief: list 200 with the fresh booking, detail 200
+  with payments + charges, anon 307; temp wiped.
 - **Booking confirmations (owner: admin side receives, brief §6):**
   `notifyBookingConfirmed({ orderId })` resolves the order, sends one
   Meta-template-shaped confirmation to player + env admin number

@@ -1,0 +1,180 @@
+import Link from 'next/link'
+import { cookies } from 'next/headers'
+import { notFound, redirect } from 'next/navigation'
+import { ArrowLeft } from 'lucide-react'
+import {
+  getBooking,
+  getCourts,
+  getExtraChargesByBooking,
+  getPaymentsByBooking,
+  getSports,
+  getUi,
+} from '@/data/site'
+
+export const dynamic = 'force-dynamic'
+
+function fmtDay(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dt = new Date(y!, m! - 1, d!)
+  return `${dt.toLocaleDateString('en-GB', { weekday: 'short' })} ${dt.getDate()} ${dt.toLocaleDateString('en-GB', { month: 'short' })}`
+}
+
+function fmtRange(start: string, end: string) {
+  const t = (x: string) => {
+    const [h, m] = x.split(':').map(Number)
+    const ap = h! >= 12 ? 'PM' : 'AM'
+    const hh = h! % 12 === 0 ? 12 : h! % 12
+    return { text: `${hh}:${String(m).padStart(2, '0')}`, ap }
+  }
+  const a = t(start)
+  const b = t(end)
+  if (a.ap === b.ap) return `${a.text} – ${b.text} ${b.ap}`
+  return `${a.text} ${a.ap} – ${b.text} ${b.ap}`
+}
+
+// Staff booking room: one reservation with its player, slot, money,
+// payments, and extra charges. Extra-charge adds and cancel actions
+// land here next — the room is built for them, not around them.
+export default async function SuperAdminBookingPage({ params }: { params: Promise<{ id: string }> }) {
+  const jar = await cookies()
+  const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
+  const session =
+    (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
+  if (!session || (session.role !== 'admin' && session.role !== 'super-admin')) {
+    redirect(session ? '/dashboard' : '/super-admin/login')
+  }
+
+  const { id } = await params
+  const [ui, sports, booking] = await Promise.all([getUi(), getSports(), getBooking(id)])
+  if (!booking) notFound()
+  const [courts, payments, charges] = await Promise.all([
+    getCourts(booking.sportSlug),
+    getPaymentsByBooking(booking.id),
+    getExtraChargesByBooking(booking.id),
+  ])
+  const court = courts.find((c: { id: string }) => c.id === booking.courtId)
+  const sport = sports.find((s: { slug: string }) => s.slug === booking.sportSlug)
+
+  const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+  const s = ui.staff
+  const balance = booking.amountPaise - booking.paidPaise
+
+  return (
+    <section className="mx-auto max-w-5xl px-4 py-6">
+      <div className="flex items-center gap-3">
+        <Link
+          href="/super-admin/bookings"
+          aria-label={s.bookingsBackLabel}
+          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+        >
+          <ArrowLeft aria-hidden className="h-5 w-5" />
+        </Link>
+        <div className="min-w-0">
+          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-red-300">{s.bookingsHeading}</p>
+          <h1 className="truncate text-xl font-black tracking-tight text-white">
+            {booking.customerName} <span className="font-semibold text-white/45 tabular-nums">{booking.userPhone}</span>
+          </h1>
+        </div>
+      </div>
+
+      <div className="mt-5 grid items-start gap-4 md:grid-cols-5">
+        <div className="md:col-span-2">
+          <div className="rounded-[24px] bg-white/[0.03] px-5 py-5 ring-1 ring-white/10">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/45">
+              {sport?.name ?? booking.sportSlug} · {court?.name ?? booking.courtId}
+            </p>
+            <p className="mt-1 text-2xl font-black tracking-tight text-white">{fmtDay(booking.date)}</p>
+            <p className="mt-0.5 text-[15px] font-bold text-white/60 tabular-nums">
+              {fmtRange(booking.slotStart, booking.slotEnd)}
+            </p>
+            <p
+              className={`mt-3 inline-block rounded-full px-3 py-1 text-[12px] font-black ${
+                booking.status === 'paid'
+                  ? 'bg-emerald-400/15 text-emerald-200 ring-1 ring-emerald-400/40'
+                  : booking.status === 'pending'
+                    ? 'bg-red/15 text-red-200 ring-1 ring-red/40'
+                    : 'bg-white/[0.06] text-white/50 ring-1 ring-white/15'
+              }`}
+            >
+              {booking.status === 'paid'
+                ? s.bookingsPaidLabel
+                : booking.status === 'pending'
+                  ? s.bookingsPendingLabel
+                  : s.bookingsCancelledLabel}
+            </p>
+          </div>
+
+          <div className="mt-3 space-y-1.5 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-[13px] font-bold tabular-nums ring-1 ring-white/10">
+            <p className="flex items-center justify-between text-white/70">
+              <span>{s.bookingsTotalLabel}</span>
+              <span className="text-white">{inr(booking.amountPaise)}</span>
+            </p>
+            <p className="flex items-center justify-between text-white/70">
+              <span>{s.bookingsPaidRowLabel}</span>
+              <span className="text-emerald-200">{inr(booking.paidPaise)}</span>
+            </p>
+            {balance > 0 && (
+              <p className="flex items-center justify-between text-white">
+                <span>{s.bookingsBalanceLabel}</span>
+                <span className="text-base font-black">{inr(balance)}</span>
+              </p>
+            )}
+            <p className="flex items-center justify-between text-white/45">
+              <span>{s.bookingsOrderLabel}</span>
+              <span className="font-mono text-[12px]">{payments[0]?.orderId ?? '—'}</span>
+            </p>
+          </div>
+        </div>
+
+        <div className="md:col-span-3">
+          <h2 className="text-lg font-extrabold text-white">{s.bookingsPaymentsTitle}</h2>
+          <ul className="mt-3 divide-y divide-dashed divide-white/10 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">
+            {payments.map(
+              (p: { id: string; amountPaise: number; status: string; method: string; razorpayPaymentId: string }) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-mono text-[12px] font-bold text-white/75">{p.razorpayPaymentId}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold text-white/40">
+                      {p.method} · {p.status}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-[14px] font-black text-white tabular-nums">{inr(p.amountPaise)}</span>
+                </li>
+              ),
+            )}
+          </ul>
+
+          <h2 className="mt-8 text-lg font-extrabold text-white">{s.bookingsChargesTitle}</h2>
+          {charges.length === 0 ? (
+            <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
+              {s.bookingsChargesEmptyLabel}
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-dashed divide-white/10 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">
+              {charges.map(
+                (c: {
+                  id: string
+                  label: string
+                  amountPaise: number
+                  recordedBy: string
+                  paymentMode: string
+                  status: string
+                }) => (
+                  <li key={c.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-bold text-white/75">{c.label}</p>
+                      <p className="mt-0.5 truncate text-[11px] font-semibold text-white/40">
+                        {c.recordedBy} · {c.paymentMode} · {c.status}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-[14px] font-black text-white tabular-nums">{inr(c.amountPaise)}</span>
+                  </li>
+                ),
+              )}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}

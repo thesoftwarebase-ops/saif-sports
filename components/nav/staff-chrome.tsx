@@ -12,13 +12,14 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { LayoutDashboard, LogOut, Menu, Settings, Trophy, X } from 'lucide-react'
+import { ClipboardList, LayoutDashboard, LogOut, Menu, Settings, Trophy, X } from 'lucide-react'
 import { toast } from '@/components/ui/toaster'
 import { authedFetch } from '@/components/lib/authed-fetch'
 
 const ICONS = {
   console: LayoutDashboard,
   sports: Trophy,
+  bookings: ClipboardList,
   settings: Settings,
 } as const
 
