@@ -160,7 +160,7 @@ export default async function PendingPage({
     .filter((b) => b.date >= todayStr || b.status === 'pending')
     .sort((a, b) => (a.date === b.date ? (a.slotStart < b.slotStart ? -1 : 1) : a.date < b.date ? -1 : 1))
   const history = (bookings as Row[])
-    .filter((b) => b.status === 'cancelled' || (b.status === 'paid' && b.date < todayStr))
+    .filter((b) => b.status === 'cancelled' || b.status === 'refund-done' || (b.status === 'paid' && b.date < todayStr))
     .sort((a, b) => (a.date === b.date ? (a.slotStart < b.slotStart ? -1 : 1) : a.date < b.date ? 1 : -1))
   const { getExtraChargesByBooking } = await import('@/data/site')
   // Charges attach to every upcoming booking — including fully-paid
@@ -383,6 +383,10 @@ export default async function PendingPage({
                         <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold text-emerald-200">
                           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                           <span className="tabular-nums">{inr(b.paidPaise)}</span>
+                        </span>
+                      ) : b.status === 'refund-done' ? (
+                        <span className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[11px] font-extrabold text-teal-100 ring-1 ring-teal-300/40">
+                          {p.refundDoneLabel}
                         </span>
                       ) : (
                         <span className="shrink-0 text-[12px] font-bold text-white/40">{p.cancelledLabel}</span>

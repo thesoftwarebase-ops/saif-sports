@@ -93,6 +93,8 @@ export default async function SuperAdminBookingsPage({
               ? { active: first.total, completed: completedTotal }
               : { active: activeTotal, completed: first.total },
           dots,
+          dayCancelled: await isDayCancelled(date),
+          canDayCancel: session.role === 'super-admin',
         }}
         copy={{
           calendarLabel: s.bookingsCalendarLabel,
@@ -110,6 +112,24 @@ export default async function SuperAdminBookingsPage({
           pendingLabel: s.bookingsPendingLabel,
           paidLabel: s.bookingsPaidLabel,
           cancelledLabel: s.bookingsCancelledLabel,
+          refundDoneLabel: s.bookingsRefundDoneLabel,
+          dayCancelLabel: s.bookingsDayCancelLabel,
+          dayCancelBody: s.bookingsDayCancelBody,
+          dayCancelYesLabel: s.bookingsDayCancelYesLabel,
+          dayCancelNote: s.bookingsDayCancelNote,
+          dayCancelledTitle: s.bookingsDayCancelledTitle,
+          dayCancelDoneTitle: s.bookingsDayCancelDoneTitle,
+          dayRevertLabel: s.bookingsDayRevertLabel,
+          dayRevertBody: s.bookingsDayRevertBody,
+          dayRevertYesLabel: s.bookingsDayRevertYesLabel,
+          dayRevertedTitle: s.bookingsDayRevertedTitle,
+          dayRevertSkippedLabel: s.bookingsDayRevertSkippedLabel,
+          dayElapsedLabel: s.bookingsDayElapsedLabel,
+          dayInvalidLabel: s.bookingsDayInvalidLabel,
+          dayNothingLabel: s.bookingsDayNothingLabel,
+          dayBusyLabel: s.bookingsDayBusyLabel,
+          dayRetryLabel: s.bookingsDayRetryLabel,
+          dayNoLabel: s.bookingsCancelNoLabel,
           prevPageLabel: s.bookingsPrevPageLabel,
           nextPageLabel: s.bookingsNextPageLabel,
           loadingLabel: s.bookingsLoadingLabel,
@@ -122,6 +142,17 @@ export default async function SuperAdminBookingsPage({
       />
     </section>
   )
+}
+
+async function isDayCancelled(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
+  if (process.env.DATA_PROVIDER === 'atlas') {
+    const { getDb } = await import('@/lib/db')
+    const db = await getDb()
+    return (await db.collection('bookings').findOne({ date, dayCancel: date })) !== null
+  }
+  const { bookings } = await import('@/data/mock/booking/bookings.js')
+  return (bookings as Array<{ date: string; dayCancel?: string }>).some((b) => b.date === date && b.dayCancel === date)
 }
 
 async function enrich(

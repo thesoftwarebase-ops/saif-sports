@@ -92,9 +92,11 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
   const states = receipt.bookings.map((b: { status: string }) => b.status)
   const status = states.every((s: string) => s === 'paid')
     ? 'paid'
-    : states.every((s: string) => s === 'cancelled')
-      ? 'cancelled'
-      : 'pending'
+    : states.every((s: string) => s === 'refund-done')
+      ? 'refund-done'
+      : states.every((s: string) => s === 'cancelled' || s === 'refund-done')
+        ? 'cancelled'
+        : 'pending'
   const cancelNote = (receipt.bookings as Array<{ cancelReason?: string }>)
     .map((b) => b.cancelReason)
     .find((r) => typeof r === 'string' && r.length > 0) ?? null
@@ -121,22 +123,28 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
         className={`flex items-center gap-4 rounded-[24px] px-5 py-5 ring-1 ${
           status === 'paid'
             ? 'bg-emerald-500/10 ring-emerald-400/40'
-            : status === 'cancelled'
-              ? 'bg-white/[0.03] ring-white/10'
-              : 'bg-red/[0.08] ring-red/30'
+            : status === 'refund-done'
+              ? 'bg-teal-400/[0.08] ring-teal-300/40'
+              : status === 'cancelled'
+                ? 'bg-white/[0.03] ring-white/10'
+                : 'bg-red/[0.08] ring-red/30'
         }`}
       >
         <span
           className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ring-1 ${
             status === 'paid'
               ? 'bg-emerald-400/20 ring-emerald-300/50'
-              : status === 'cancelled'
-                ? 'bg-white/[0.06] ring-white/15'
-                : 'bg-red/20 ring-red/50 shadow-[0_0_24px_rgba(220,38,38,0.5)]'
+              : status === 'refund-done'
+                ? 'bg-teal-400/20 ring-teal-300/50'
+                : status === 'cancelled'
+                  ? 'bg-white/[0.06] ring-white/15'
+                  : 'bg-red/20 ring-red/50 shadow-[0_0_24px_rgba(220,38,38,0.5)]'
           }`}
         >
           {status === 'paid' ? (
             <Check aria-hidden className="h-5 w-5 text-emerald-200" strokeWidth={3} />
+          ) : status === 'refund-done' ? (
+            <Check aria-hidden className="h-5 w-5 text-teal-100" strokeWidth={3} />
           ) : status === 'cancelled' ? (
             <X aria-hidden className="h-5 w-5 text-white/50" strokeWidth={3} />
           ) : (
@@ -146,10 +154,10 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
         <div className="min-w-0">
           <p
             className={`text-2xl font-black tracking-tight ${
-              status === 'paid' ? 'text-emerald-100' : status === 'cancelled' ? 'text-white/60' : 'text-white'
+              status === 'paid' ? 'text-emerald-100' : status === 'refund-done' ? 'text-teal-100' : status === 'cancelled' ? 'text-white/60' : 'text-white'
             }`}
           >
-            {status === 'paid' ? o.paidLabel : status === 'cancelled' ? o.cancelledLabel : o.pendingLabel}
+            {status === 'paid' ? o.paidLabel : status === 'refund-done' ? o.refundDoneLabel : status === 'cancelled' ? o.cancelledLabel : o.pendingLabel}
           </p>
           <p className="mt-0.5 text-4xl font-black tracking-tight text-white tabular-nums">
             {inr(status === 'pending' ? dueNow : total)}
@@ -234,7 +242,7 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
             </>
           )}
 
-          {dueNow > 0 && status !== 'cancelled' && (
+          {dueNow > 0 && status !== 'cancelled' && status !== 'refund-done' && (
             <div className="mt-4">
               <PendingPayButton
                 orderId={orderId}

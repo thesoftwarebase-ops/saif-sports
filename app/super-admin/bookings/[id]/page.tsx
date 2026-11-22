@@ -109,14 +109,18 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
                   ? 'bg-emerald-400/15 text-emerald-200 ring-1 ring-emerald-400/40'
                   : booking.status === 'pending'
                     ? 'bg-red/15 text-red-200 ring-1 ring-red/40'
-                    : 'bg-white/[0.06] text-white/50 ring-1 ring-white/15'
+                    : booking.status === 'refund-done'
+                      ? 'bg-teal-400/15 text-teal-100 ring-1 ring-teal-300/40'
+                      : 'bg-white/[0.06] text-white/50 ring-1 ring-white/15'
               }`}
             >
               {booking.status === 'paid'
                 ? s.bookingsPaidLabel
                 : booking.status === 'pending'
                   ? s.bookingsPendingLabel
-                  : s.bookingsCancelledLabel}
+                  : booking.status === 'refund-done'
+                    ? s.bookingsRefundDoneLabel
+                    : s.bookingsCancelledLabel}
             </p>
             {typeof booking.cancelReason === 'string' && booking.cancelReason.length > 0 && (
               <p className="mt-2 text-[13px] font-semibold leading-relaxed text-white/60">

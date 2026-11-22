@@ -602,7 +602,8 @@ export const disabledDaySchema = z.object({
 
 // Staff closures (scoped day/blocks shutdown): date + note always;
 // sport narrows to one sport, court to one court, start/end to a time
-// window. All empty = whole venue, whole day.
+// window. All empty = whole venue, whole day. dayCancel stamps rows
+// created by whole-day cancel so revert removes only its own shutdown.
 export const closureSchema = z
   .object({
     date: isoDate,
@@ -611,6 +612,7 @@ export const closureSchema = z
     court: z.string().min(1).max(100).nullable(),
     start: timeHHMM.nullable(),
     end: timeHHMM.nullable(),
+    dayCancel: isoDate.nullish(),
   })
   .refine((v) => v.court === null || v.sport !== null, { message: 'court-needs-sport' })
   .refine((v) => (v.start === null) === (v.end === null), { message: 'window-needs-both-ends' })
@@ -860,6 +862,23 @@ export const uiSchema = z.object({
     bookingsRestoreClosedLabel: z.string().max(300),
     bookingsRestoreElapsedLabel: z.string().max(300),
     bookingsRestoreGoneLabel: z.string().max(300),
+    bookingsRefundDoneLabel: z.string().max(50),
+    bookingsDayCancelLabel: z.string().max(50),
+    bookingsDayCancelBody: z.string().max(300),
+    bookingsDayCancelYesLabel: z.string().max(50),
+    bookingsDayCancelNote: z.string().max(300),
+    bookingsDayCancelledTitle: z.string().max(100),
+    bookingsDayCancelDoneTitle: z.string().max(100),
+    bookingsDayRevertLabel: z.string().max(50),
+    bookingsDayRevertBody: z.string().max(300),
+    bookingsDayRevertYesLabel: z.string().max(50),
+    bookingsDayRevertedTitle: z.string().max(100),
+    bookingsDayRevertSkippedLabel: z.string().max(300),
+    bookingsDayElapsedLabel: z.string().max(300),
+    bookingsDayInvalidLabel: z.string().max(300),
+    bookingsDayNothingLabel: z.string().max(300),
+    bookingsDayBusyLabel: z.string().max(300),
+    bookingsDayRetryLabel: z.string().max(300),
     bookingsCancelReasonLabel: z.string().max(100),
     bookingsCancelReasonPlaceholder: z.string().max(100),
     chargesAddTitle: z.string().max(100),
@@ -993,6 +1012,7 @@ export const uiSchema = z.object({
     paidLabel: z.string().max(50),
     pendingLabel: z.string().max(50),
     cancelledLabel: z.string().max(50),
+    refundDoneLabel: z.string().max(50),
     totalLabel: z.string().max(50),
     paidRowLabel: z.string().max(50),
     balanceLabel: z.string().max(50),
@@ -1083,6 +1103,7 @@ export const uiSchema = z.object({
       balanceLabel: z.string().max(50),
       historyTitle: z.string().max(100),
       cancelledLabel: z.string().max(50),
+      refundDoneLabel: z.string().max(50),
     }),
     profile: z.object({ heading: z.string().max(200) }),
     notFound: z.object({
