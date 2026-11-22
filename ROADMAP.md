@@ -1085,4 +1085,15 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   fast-200, notifications never break money. Live WhatsApp branch
   implemented in-adapter (keys unlock it, no call-site changes). Live:
   capture → inbox entry to both numbers with template + full params;
-  `.env` staging reverted; wiped to zero. Suite 37 → 39.
+   `.env` staging reverted; wiped to zero. Suite 37 → 39.
+- **Pay-before-book (owner: Rs.0-paid bookings must never exist):**
+  reserve (holds + order + intent, zero rows) → capture creates bookings
+  paid from the first paise via `applyCapture` (webhook + mock share the
+  branch; duplicate deliveries noop on existing rows, races serialize on
+  `booked_slot_unique` with cleanup + winner hand-back). Abandoned sheets
+  leave expiring holds only. Reserve refuses Rs.0 orders (zero-advance
+  config). Taken-at-confirm 409s with no rows; real-money-taken webhooks
+  200 + `payment.needs-refund` audit. Sheet warns the hold window (slot
+  goes free). Live: reserve 0 rows → capture creates paid → dup noop →
+  taken-at-confirm clean → webhook needs-refund flagged → zero-advance
+  422; wiped to zero.

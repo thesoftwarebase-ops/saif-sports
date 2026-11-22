@@ -3,16 +3,21 @@ import { cookies } from 'next/headers'
 import crypto from 'node:crypto'
 
 /*
- * POST /api/bookings — hold + create.
+ * POST /api/bookings — hold + order (reserve, no booking rows yet).
  *
  * Body: { sport, date, mode: 'advance' | 'full', slots: [{ courtId, slotStart }] }
- * One call does the whole reservation, in this order:
- *   1. quote (shared lib — catalog/closure/past/grid/taken checks, server-side prices)
- *   2. holds (5 min from settings.holdMinutes, tagged with one batch id)
- *   3. order (mock today, Razorpay tomorrow — see below)
- *   4. bookings (pending, paid 0) + payments (created, one per booking)
- *   5. holds consumed (pending bookings guard the slots from here)
- * Any failure after step 2 releases that batch's holds — no orphans.
+ * One call reserves the slots, in this order:
+ *   1. release unpaid-expired rows (abandoned reserves never block)
+ *   2. quote (shared lib — catalog/closure/past/grid/taken checks, server-side prices)
+ *   3. refuse a zero-amount order (a ₹0 order can never be paid)
+ *   4. holds (5 min from settings.holdMinutes, tagged with one batch id)
+ *   5. order (mock today, Razorpay tomorrow — see below)
+ *   6. intent (what the player picked — the capture step turns it into
+ *      real bookings only after money is verified, so a ₹0-paid booking
+ *      can never be created by abandoning the sheet)
+ * Any failure after step 4 releases that batch's holds — no orphans.
+ * Booking rows are born ONLY in the capture step, paid from the first paise.
+ * Abandoning the sheet leaves expiring holds and an order with no bookings.
  *
  * One-winner without transactions: the `active_hold_unique` and
  * `booked_slot_unique` partial indexes serialize racers (Atlas M0-class
@@ -106,50 +111,37 @@ export async function POST(request: Request) {
   const userPhone: string = session.user.phone
   const customerName: string = session.user.username ?? 'Player'
 
+  // A ₹0 order can never be paid (misconfigured zero advance) — refuse
+  // it before anything is held, so it can never become a booking.
+  const orderPaise = mode === 'advance' ? quote.advancePaise : quote.totalPaise
+  if (!Number.isInteger(orderPaise) || orderPaise <= 0) {
+    return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+  }
+
   if (process.env.DATA_PROVIDER !== 'atlas') {
-    // Mock: single process, no races — bookings land straight in memory.
-    // Holds stay invisible here (availability's mock branch reads none),
-    // so nothing is written for them; Atlas is the real path.
-    const { bookings } = await import('@/data/mock/booking/bookings.js')
-    const { payments } = await import('@/data/mock/booking/payments.js')
+    // Mock: single process, no races — the intent banks the pick and the
+    // capture step turns it into rows. Nothing bookable is written here.
+    const { intents } = await import('@/data/mock/booking/intents.js')
     const { createOrder } = await import('@/lib/payments.js')
-    const order = await createOrder({ amountPaise: mode === 'advance' ? quote.advancePaise : quote.totalPaise, receipt: `${b.sport}-${b.date}-${quote.lines.length}` })
-    const made: Array<{ id: string; courtId: string; slotStart: string; slotEnd: string }> = []
-    quote.lines.forEach((line, i) => {
-      const id = `bk-${stamp}-${i}`
-      bookings.push({
-        id,
-        userPhone,
-        customerName,
-        sportSlug: b.sport as string,
-        date: b.date as string,
+    const order = await createOrder({ amountPaise: orderPaise, receipt: `${b.sport}-${b.date}-${quote.lines.length}` })
+    intents.push({
+      orderId: order.id,
+      userPhone,
+      customerName,
+      sportSlug: b.sport as string,
+      date: b.date as string,
+      mode,
+      lines: quote.lines.map((line) => ({
         courtId: line.courtId,
         slotStart: line.slotStart,
         slotEnd: line.slotEnd,
-        status: 'pending',
-        amountPaise: line.pricePaise,
+        pricePaise: line.pricePaise,
         advancePaise: advanceFor(line.pricePaise, line.advancePercent),
-        paidPaise: 0,
-        paymentMode: mode,
-        unpaidExpiresAt: unpaidExpiresAtIso,
-        createdAt: now.toISOString(),
-      })
-      const due = mode === 'advance' ? advanceFor(line.pricePaise, line.advancePercent) : line.pricePaise
-      payments.push({
-        id: `pay-${stamp}-${i}`,
-        bookingId: id,
-        orderId: order.id,
-        razorpayPaymentId: `pay_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-        amountPaise: due,
-        currency: 'INR',
-        status: 'created',
-        method: 'mock',
-        createdAt: now.toISOString(),
-      })
-      made.push({ id, courtId: line.courtId, slotStart: line.slotStart, slotEnd: line.slotEnd })
+      })),
+      createdAt: now.toISOString(),
     })
     return NextResponse.json(
-      { ok: true, order, mode, totalPaise: quote.totalPaise, advancePaise: quote.advancePaise, bookings: made },
+      { ok: true, order, mode, totalPaise: quote.totalPaise, advancePaise: quote.advancePaise },
       { status: 201 },
     )
   }
@@ -157,8 +149,6 @@ export async function POST(request: Request) {
   const { getDb } = await import('@/lib/db')
   const db = await getDb()
   const holdsCol = db.collection('slotHolds')
-  const bookingsCol = db.collection('bookings')
-  const paymentsCol = db.collection('payments')
 
   const releaseHolds = () => holdsCol.deleteMany({ batch }).catch(() => null)
   const isDup = (err: unknown) =>
@@ -179,6 +169,7 @@ export async function POST(request: Request) {
           date: b.date,
           slotStart: line.slotStart,
           sportSlug: b.sport,
+          mode,
           userPhone,
           createdAt: now,
           expiresAt,
@@ -196,7 +187,7 @@ export async function POST(request: Request) {
     try {
       const { createOrder } = await import('@/lib/payments.js')
       order = await createOrder({
-        amountPaise: mode === 'advance' ? quote.advancePaise : quote.totalPaise,
+        amountPaise: orderPaise,
         receipt: `${b.sport}-${b.date}-${quote.lines.length}`,
       })
     } catch {
@@ -207,67 +198,37 @@ export async function POST(request: Request) {
       await holdsCol.updateOne({ _id: id as never }, { $set: { orderId: order.id } }).catch(() => null)
     }
 
-    // Then bookings + payments, one tracked write at a time.
-    const made: Array<{ id: string; courtId: string; slotStart: string; slotEnd: string }> = []
-    const madeBookingIds: unknown[] = []
+    // Intent banked — bookings are born at capture, paid from the start.
     try {
-      for (let i = 0; i < quote.lines.length; i += 1) {
-        const line = quote.lines[i]!
-        const id = `bk-${stamp}-${i}`
-        const lineAdvance = advanceFor(line.pricePaise, line.advancePercent)
-        const due = mode === 'advance' ? lineAdvance : line.pricePaise
-        const booking = {
-          _id: id,
-          userPhone,
-          customerName,
-          sportSlug: b.sport,
-          date: b.date,
+      await db.collection('bookingIntents').insertOne({
+        _id: order.id,
+        userPhone,
+        customerName,
+        sportSlug: b.sport,
+        date: b.date,
+        mode,
+        lines: quote.lines.map((line) => ({
           courtId: line.courtId,
           slotStart: line.slotStart,
           slotEnd: line.slotEnd,
-          status: 'pending',
-          amountPaise: line.pricePaise,
-          advancePaise: lineAdvance,
-          paidPaise: 0,
-          paymentMode: mode,
-          unpaidExpiresAt: new Date(unpaidExpiresAtIso),
-          orderId: order.id,
-          createdAt: now.toISOString(),
-        }
-        await bookingsCol.insertOne(booking as never)
-        madeBookingIds.push(id)
-        await paymentsCol.insertOne({
-          _id: `pay-${stamp}-${i}`,
-          bookingId: id,
-          orderId: order.id,
-          razorpayPaymentId: `pay_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-          amountPaise: due,
-          currency: 'INR',
-          status: 'created',
-          method: 'mock',
-          createdAt: now.toISOString(),
-        } as never)
-        made.push({ id, courtId: line.courtId, slotStart: line.slotStart, slotEnd: line.slotEnd })
-      }
-    } catch (err) {
-      if (madeBookingIds.length > 0) {
-        await bookingsCol.deleteMany({ _id: { $in: madeBookingIds } } as never).catch(() => null)
-        await paymentsCol.deleteMany({ bookingId: { $in: madeBookingIds } } as never).catch(() => null)
-      }
+          pricePaise: line.pricePaise,
+          advancePaise: advanceFor(line.pricePaise, line.advancePercent),
+        })),
+        unpaidExpiresAt: new Date(unpaidExpiresAtIso),
+        createdAt: now,
+      })
+    } catch {
+      await db.collection('bookingIntents').deleteMany({ _id: order.id }).catch(() => null)
       await releaseHolds()
-      if (isDup(err)) return NextResponse.json({ ok: false, code: 'taken' }, { status: 409 })
-      throw err
+      return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
     }
-
-    // Pending bookings guard the slots now — holds are consumed.
-    await releaseHolds()
 
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({
       actor: userPhone,
-      action: 'booking.create',
+      action: 'booking.reserve',
       target: order.id,
-      meta: { sport: b.sport, date: b.date, mode, slots: made.length, totalPaise: quote.totalPaise },
+      meta: { sport: b.sport, date: b.date, mode, slots: quote.lines.length, totalPaise: quote.totalPaise },
     })
 
     return NextResponse.json(
@@ -277,8 +238,7 @@ export async function POST(request: Request) {
         mode,
         totalPaise: quote.totalPaise,
         advancePaise: quote.advancePaise,
-        amountPaise: mode === 'advance' ? quote.advancePaise : quote.totalPaise,
-        bookings: made,
+        amountPaise: orderPaise,
       },
       { status: 201 },
     )

@@ -61,7 +61,7 @@ export interface BookingScreenCopy {
   payUnpaidTitle: string
   payUnpaidPre: string
   payUnpaidPost: string
-  unpaidMinutes: number
+  expiryMinutes: number
   loadFailedLabel: string
   retryLabel: string
   loadingLabel: string
@@ -839,7 +839,7 @@ export function BookingScreen({
 
             {orderId !== null && payStatus !== 'captured' && (
               <p role="alert" className="mt-3 rounded-2xl bg-amber-400/10 px-4 py-2.5 text-[13px] font-bold text-amber-200 ring-1 ring-amber-400/40 tabular-nums">
-                {copy.payUnpaidTitle} — {copy.payUnpaidPre} <span className="text-base font-black text-white">{copy.unpaidMinutes}</span> {copy.payUnpaidPost}
+                {copy.payUnpaidTitle} — {copy.payUnpaidPre} <span className="text-base font-black text-white">{copy.expiryMinutes}</span> {copy.payUnpaidPost}
               </p>
             )}
             {orderId !== null && (

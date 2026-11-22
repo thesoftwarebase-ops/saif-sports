@@ -46,7 +46,26 @@ export async function POST(request: Request) {
       const db = await getDb()
       await db.collection('paymentLogs').insertOne({ ...norm, receivedAt: new Date() }).catch(() => null)
     }
-    const result = await applyCapture({ orderId: norm.orderId, outcome: norm.status, paymentId: norm.paymentId })
+    let result
+    try {
+      result = await applyCapture({ orderId: norm.orderId, outcome: norm.status, paymentId: norm.paymentId })
+    } catch (err) {
+      // Confirm-time refusal with real money captured but no booking:
+      // hold the 200 (gateway stops retrying) and flag the manual refund.
+      const code = (err as { code?: unknown }).code
+      const status = (err as { status?: unknown }).status
+      if (typeof code === 'string' && typeof status === 'number') {
+        const { logAudit } = await import('@/lib/audit.js')
+        await logAudit({
+          actor: 'razorpay-webhook',
+          action: 'payment.needs-refund',
+          target: norm.orderId,
+          meta: { code, paymentId: norm.paymentId },
+        })
+        return NextResponse.json({ ok: true, code }, { status: 200 })
+      }
+      throw err
+    }
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({
       actor: 'razorpay-webhook',

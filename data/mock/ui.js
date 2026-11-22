@@ -393,7 +393,7 @@ export const ui = {
     payBalanceLabel: 'Left to pay',
     payUnpaidTitle: 'Not paid yet',
     payUnpaidPre: 'Complete payment within',
-    payUnpaidPost: 'minutes or this booking is cancelled and the slot goes free.',
+    payUnpaidPost: 'minutes or the slot goes free.',
   },
   order: {
     title: 'Booking receipt',

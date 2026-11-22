@@ -63,7 +63,19 @@ export async function POST(request: Request) {
 
   try {
     const { applyCapture } = await import('@/lib/payments.js')
-    const result = await applyCapture({ orderId: b.orderId, outcome: b.outcome })
+    let result
+    try {
+      result = await applyCapture({ orderId: b.orderId, outcome: b.outcome })
+    } catch (err) {
+      // Confirm-time refusal (slot taken / shut / elapsed since reserving):
+      // no row was written, so the sheet can say exactly why.
+      const code = (err as { code?: unknown }).code
+      const status = (err as { status?: unknown }).status
+      if (typeof code === 'string' && typeof status === 'number') {
+        return NextResponse.json({ ok: false, code }, { status })
+      }
+      throw err
+    }
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({
       actor: session.user.phone ?? session.user.id,
