@@ -57,6 +57,7 @@ export interface BrowserCopy {
   expandLabel: string
   yearLabel: string
   chargesTitle: string
+  paidRowLabel: string
 }
 
 function isoDay(y: number, m: number, d: number) {
@@ -635,7 +636,14 @@ export function BookingsBrowser({
                         {b.sportName} · {b.courtName}
                       </p>
                     </div>
-                    <p className="shrink-0 text-[15px] font-extrabold text-white tabular-nums">{inr(b.amountPaise)}</p>
+                    <div className="shrink-0 text-right">
+                      <p className="text-[15px] font-extrabold text-white tabular-nums">{inr(b.amountPaise)}</p>
+                      {b.paidPaise > 0 && (
+                        <p className="mt-0.5 text-[11px] font-bold text-emerald-200 tabular-nums">
+                          {copy.paidRowLabel} {inr(b.paidPaise)}
+                        </p>
+                      )}
+                    </div>
                   </div>
                   {b.chargesPaise > 0 && (
                     <p className="mt-1.5 truncate text-[11px] font-bold text-white/45 tabular-nums">
