@@ -392,8 +392,9 @@ export const ui = {
     payTakenLabel: 'These slots were just booked. Pick other blocks.',
     payBalanceLabel: 'Left to pay',
     payUnpaidTitle: 'Not paid yet',
-    payUnpaidPre: 'Complete payment within',
-    payUnpaidPost: 'minutes or the slot goes free.',
+    payHoldLeftPost: 'left — complete payment or the slot goes free.',
+    payHoldExpiredTitle: 'Hold expired',
+    payHoldExpiredBody: 'Someone else may take these slots now. Close and pick again.',
   },
   order: {
     title: 'Booking receipt',

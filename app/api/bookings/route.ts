@@ -124,6 +124,7 @@ export async function POST(request: Request) {
     const { intents } = await import('@/data/mock/booking/intents.js')
     const { createOrder } = await import('@/lib/payments.js')
     const order = await createOrder({ amountPaise: orderPaise, receipt: `${b.sport}-${b.date}-${quote.lines.length}` })
+    const holdExpiresAt = new Date(Date.now() + liveSettings.holdMinutes * 60000).toISOString()
     intents.push({
       orderId: order.id,
       userPhone,
@@ -141,7 +142,7 @@ export async function POST(request: Request) {
       createdAt: now.toISOString(),
     })
     return NextResponse.json(
-      { ok: true, order, mode, totalPaise: quote.totalPaise, advancePaise: quote.advancePaise },
+      { ok: true, order, mode, totalPaise: quote.totalPaise, advancePaise: quote.advancePaise, holdExpiresAt },
       { status: 201 },
     )
   }
@@ -239,6 +240,7 @@ export async function POST(request: Request) {
         totalPaise: quote.totalPaise,
         advancePaise: quote.advancePaise,
         amountPaise: orderPaise,
+        holdExpiresAt: expiresAt.toISOString(),
       },
       { status: 201 },
     )

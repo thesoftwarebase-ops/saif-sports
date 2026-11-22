@@ -87,8 +87,9 @@ export default async function DashboardSportPage({ params }: { params: Promise<{
           payTakenLabel: d.payTakenLabel,
           payBalanceLabel: d.payBalanceLabel,
           payUnpaidTitle: d.payUnpaidTitle,
-          payUnpaidPre: d.payUnpaidPre,
-          payUnpaidPost: d.payUnpaidPost,
+          payHoldLeftPost: d.payHoldLeftPost,
+          payHoldExpiredTitle: d.payHoldExpiredTitle,
+          payHoldExpiredBody: d.payHoldExpiredBody,
           expiryMinutes: settings.holdMinutes ?? 5,
         }}
         dev={process.env.NODE_ENV !== 'production'}

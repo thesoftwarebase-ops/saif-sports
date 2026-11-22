@@ -59,8 +59,9 @@ export interface BookingScreenCopy {
   payTakenLabel: string
   payBalanceLabel: string
   payUnpaidTitle: string
-  payUnpaidPre: string
-  payUnpaidPost: string
+  payHoldLeftPost: string
+  payHoldExpiredTitle: string
+  payHoldExpiredBody: string
   expiryMinutes: number
   loadFailedLabel: string
   retryLabel: string
@@ -158,10 +159,26 @@ export function BookingScreen({
   const [ordering, setOrdering] = useState(false)
   const [orderFailed, setOrderFailed] = useState(false)
   const [orderId, setOrderId] = useState<string | null>(null)
+  const [holdExpiry, setHoldExpiry] = useState<number | null>(null)
+  const [nowTick, setNowTick] = useState(() => Date.now())
   const [payStatus, setPayStatus] = useState<'created' | 'captured' | 'failed' | null>(null)
   const [capturing, setCapturing] = useState(false)
   const [captureFailed, setCaptureFailed] = useState(false)
   const [taken, setTaken] = useState(false)
+
+  useEffect(() => {
+    if (!orderId || payStatus === 'captured') return
+    const t = setInterval(() => setNowTick(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [orderId, payStatus])
+
+  const holdLeftMs = holdExpiry !== null && orderId !== null && payStatus !== 'captured' ? holdExpiry - nowTick : null
+  const holdExpired = holdLeftMs !== null && holdLeftMs <= 0
+  const holdUrgent = holdLeftMs !== null && holdLeftMs > 0 && holdLeftMs < 60000
+  const fmtLeft = (ms: number) => {
+    const s = Math.max(0, Math.ceil(ms / 1000))
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  }
   const router = useRouter()
   const rails = useRef(new Map<string, HTMLDivElement | null>())
   const ticking = useRef(false)
@@ -310,6 +327,8 @@ export function BookingScreen({
     setOrderFailed(false)
     setTaken(false)
     setOrderId(null)
+    setHoldExpiry(null)
+    setNowTick(Date.now())
     setOrdering(false)
     setPayStatus(null)
     setCaptureFailed(false)
@@ -324,11 +343,12 @@ export function BookingScreen({
       setPayMode('advance')
       setReloadKey((k) => k + 1)
     }
+    setHoldExpiry(null)
     setPayOpen(false)
   }
 
   const capture = async (outcome: 'captured' | 'failed') => {
-    if (capturing || !orderId) return
+    if (capturing || !orderId || holdExpired) return
     setCapturing(true)
     setCaptureFailed(false)
     try {
@@ -378,6 +398,10 @@ export function BookingScreen({
       }
       const data = await res.json()
       setOrderId(data.order?.id ?? null)
+      const fallback = Date.now() + copy.expiryMinutes * 60000
+      const stamp = typeof data.holdExpiresAt === 'string' ? new Date(data.holdExpiresAt).getTime() : NaN
+      setHoldExpiry(Number.isFinite(stamp) ? stamp : fallback)
+      setNowTick(Date.now())
       setPayStatus('created')
       setOrdering(false)
     } catch {
@@ -837,9 +861,23 @@ export function BookingScreen({
               </p>
             </div>
 
-            {orderId !== null && payStatus !== 'captured' && (
-              <p role="alert" className="mt-3 rounded-2xl bg-amber-400/10 px-4 py-2.5 text-[13px] font-bold text-amber-200 ring-1 ring-amber-400/40 tabular-nums">
-                {copy.payUnpaidTitle} — {copy.payUnpaidPre} <span className="text-base font-black text-white">{copy.expiryMinutes}</span> {copy.payUnpaidPost}
+            {orderId !== null && payStatus !== 'captured' && holdLeftMs !== null && !holdExpired && (
+              <p
+                role="timer"
+                aria-live="off"
+                className={`mt-3 rounded-2xl px-4 py-2.5 text-center text-[13px] font-bold tabular-nums ring-1 transition-colors ${
+                  holdUrgent
+                    ? 'bg-red/10 text-red-200 ring-red/40 animate-pulse'
+                    : 'bg-amber-400/10 text-amber-200 ring-amber-400/40'
+                }`}
+              >
+                {copy.payUnpaidTitle} — <span className="text-xl font-black tracking-tight text-white">{fmtLeft(holdLeftMs)}</span>{' '}
+                {copy.payHoldLeftPost}
+              </p>
+            )}
+            {orderId !== null && payStatus !== 'captured' && holdExpired && (
+              <p role="alert" className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
+                {copy.payHoldExpiredTitle} — {copy.payHoldExpiredBody}
               </p>
             )}
             {orderId !== null && (
@@ -871,8 +909,8 @@ export function BookingScreen({
                     suppressHydrationWarning
                     type="button"
                     onClick={() => capture('captured')}
-                    disabled={capturing}
-                    aria-disabled={capturing}
+                    disabled={capturing || holdExpired}
+                    aria-disabled={capturing || holdExpired}
                     className="flex min-h-[48px] items-center justify-center rounded-2xl bg-emerald-500/15 px-4 text-[14px] font-extrabold text-emerald-200 ring-1 ring-emerald-400/40 transition-all hover:bg-emerald-500/25 active:scale-[0.99] disabled:opacity-60"
                   >
                     {copy.payMarkPaidLabel}
@@ -881,8 +919,8 @@ export function BookingScreen({
                     suppressHydrationWarning
                     type="button"
                     onClick={() => capture('failed')}
-                    disabled={capturing}
-                    aria-disabled={capturing}
+                    disabled={capturing || holdExpired}
+                    aria-disabled={capturing || holdExpired}
                     className="flex min-h-[48px] items-center justify-center rounded-2xl bg-red/10 px-4 text-[14px] font-extrabold text-red-200 ring-1 ring-red/40 transition-all hover:bg-red/20 active:scale-[0.99] disabled:opacity-60"
                   >
                     {copy.payMarkFailedLabel}

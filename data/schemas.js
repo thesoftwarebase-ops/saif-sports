@@ -1012,8 +1012,9 @@ export const uiSchema = z.object({
     payTakenLabel: z.string().max(300),
     payBalanceLabel: z.string().max(50),
     payUnpaidTitle: z.string().max(50),
-    payUnpaidPre: z.string().max(100),
-    payUnpaidPost: z.string().max(200),
+    payHoldLeftPost: z.string().max(200),
+    payHoldExpiredTitle: z.string().max(100),
+    payHoldExpiredBody: z.string().max(300),
   }),
   order: z.object({
     title: z.string().max(100),
