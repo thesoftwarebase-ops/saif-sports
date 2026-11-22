@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { Check } from 'lucide-react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getBookingsByPhone, getCourts, getSports, getUi } from '@/data/site'
+import { getBookingsByPhone, getCourts, getSettings, getSports, getUi } from '@/data/site'
 import { PendingPayButton } from '@/components/pending/pending-pay-button'
 
 export const dynamic = 'force-dynamic'
@@ -126,7 +126,13 @@ export default async function PendingPage({
   const PAGE = 5
   const opage = Math.max(1, parseInt(typeof sp.opage === 'string' ? sp.opage : '1', 10) || 1)
   const hpage = Math.max(1, parseInt(typeof sp.hpage === 'string' ? sp.hpage : '1', 10) || 1)
-  const [ui, sports, bookings] = await Promise.all([getUi(), getSports(), getBookingsByPhone(session.user.phone)])
+  const [ui, sports, bookings, settings] = await Promise.all([
+    getUi(),
+    getSports(),
+    getBookingsByPhone(session.user.phone),
+    getSettings(),
+  ])
+  const unpaidMinutes = settings.unpaidExpiryMinutes ?? 30
   const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
   const courtName = new Map<string, string>()
   const sportName = new Map<string, string>()
@@ -272,6 +278,11 @@ export default async function PendingPage({
                           </span>
                         )}
                       </div>
+                      {b.paidPaise === 0 && dueNow > 0 && (
+                        <p className="mt-1.5 rounded-xl bg-amber-400/10 px-2.5 py-1.5 text-[11px] font-bold leading-snug text-amber-200 ring-1 ring-amber-400/40 tabular-nums">
+                          {p.unpaidPre} <span className="text-[13px] font-black text-white">{unpaidMinutes}</span> {p.unpaidPost}
+                        </p>
+                      )}
                       {extras.length > 0 && (
                         <ul className="mt-1.5 space-y-1 border-t border-dashed border-white/10 pt-1.5">
                           {extras.map((c) => (

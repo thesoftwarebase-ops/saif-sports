@@ -58,6 +58,8 @@ export async function GET(request: Request) {
   }
 
   try {
+    const { releaseUnpaidExpired } = await import('@/lib/unpaid.js')
+    await releaseUnpaidExpired()
     const { getSports, getCourts, getSettings, getClosures } = await import('@/data/site')
     const { buildSlots } = await import('@/lib/slots.js')
     const { resolveAdvancePercent, resolveSlotLengthMinutes, priceForSlot, resolvePeakPrice, isPeakSlot } = await import('@/lib/pricing.js')

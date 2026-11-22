@@ -58,6 +58,10 @@ export interface BookingScreenCopy {
   payPaymentFailedLabel: string
   payTakenLabel: string
   payBalanceLabel: string
+  payUnpaidTitle: string
+  payUnpaidPre: string
+  payUnpaidPost: string
+  unpaidMinutes: number
   loadFailedLabel: string
   retryLabel: string
   loadingLabel: string
@@ -833,6 +837,11 @@ export function BookingScreen({
               </p>
             </div>
 
+            {orderId !== null && payStatus !== 'captured' && (
+              <p role="alert" className="mt-3 rounded-2xl bg-amber-400/10 px-4 py-2.5 text-[13px] font-bold text-amber-200 ring-1 ring-amber-400/40 tabular-nums">
+                {copy.payUnpaidTitle} — {copy.payUnpaidPre} <span className="text-base font-black text-white">{copy.unpaidMinutes}</span> {copy.payUnpaidPost}
+              </p>
+            )}
             {orderId !== null && (
               <>
                 <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[13px] font-bold text-white/70 ring-1 ring-white/10">

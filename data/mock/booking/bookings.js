@@ -4,6 +4,6 @@
 // mock/catalog/courts.js): no stale court id can leak into the app.
 
 /**
- * @type {Array<{ id: string, userPhone: string, customerName: string, sportSlug: string, date: string, courtId: string, slotStart: string, slotEnd: string, status: string, amountPaise: number, advancePaise: number, paidPaise: number, paymentMode: string, createdAt: string }>}
+ * @type {Array<{ id: string, userPhone: string, customerName: string, sportSlug: string, date: string, courtId: string, slotStart: string, slotEnd: string, status: string, amountPaise: number, advancePaise: number, paidPaise: number, paymentMode: string, unpaidExpiresAt?: string, createdAt: string }>}
  */
 export const bookings = []

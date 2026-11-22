@@ -10,7 +10,7 @@
 
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { CalendarDays, Timer } from 'lucide-react'
+import { CalendarDays, Hourglass, Timer } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
 
@@ -21,6 +21,8 @@ export interface SettingsFormCopy {
   windowHint: string
   holdLabel: string
   holdHint: string
+  unpaidLabel: string
+  unpaidHint: string
   saveLabel: string
   savingLabel: string
   savedTitle: string
@@ -28,6 +30,7 @@ export interface SettingsFormCopy {
   invalidLabel: string
   errWindowLabel: string
   errHoldLabel: string
+  errUnpaidLabel: string
   failedLabel: string
 }
 
@@ -36,13 +39,14 @@ export interface SettingsValues {
   defaultSlotLengthMinutes: number
   defaultAdvancePercent: number
   holdMinutes: number
+  unpaidExpiryMinutes: number
 }
 
 const label = 'mb-1.5 block text-[13px] font-extrabold uppercase tracking-[0.14em] text-white/55'
 const field =
   'min-h-[56px] w-full rounded-2xl bg-black/30 px-4 text-2xl font-black tracking-tight text-white ring-1 ring-white/10 transition-all focus:bg-black/40 focus:outline-none focus:ring-2 focus:ring-red aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red'
 
-type Bad = 'window' | 'hold' | null
+type Bad = 'window' | 'hold' | 'unpaid' | null
 
 function fmtDay(d: Date) {
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -52,6 +56,7 @@ export function SettingsForm({ initial, copy }: { initial: SettingsValues; copy:
   const [form, setForm] = useState({
     window: String(initial.bookingWindowDays),
     hold: String(initial.holdMinutes),
+    unpaid: String(initial.unpaidExpiryMinutes),
   })
   const [bad, setBad] = useState<Bad>(null)
   const [failed, setFailed] = useState(false)
@@ -80,6 +85,11 @@ export function SettingsForm({ initial, copy }: { initial: SettingsValues; copy:
       setBad('hold')
       return
     }
+    const unpaid = Number(form.unpaid)
+    if (!Number.isFinite(unpaid) || !Number.isInteger(unpaid) || unpaid < 5 || unpaid > 180) {
+      setBad('unpaid')
+      return
+    }
     setBusy(true)
     setBad(null)
     setFailed(false)
@@ -87,7 +97,7 @@ export function SettingsForm({ initial, copy }: { initial: SettingsValues; copy:
       const res = await authedFetch('/api/super-admin/settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bookingWindowDays: windowDays, holdMinutes: hold }),
+        body: JSON.stringify({ bookingWindowDays: windowDays, holdMinutes: hold, unpaidExpiryMinutes: unpaid }),
         session: true,
       })
       if (!res.ok) {
@@ -105,20 +115,24 @@ export function SettingsForm({ initial, copy }: { initial: SettingsValues; copy:
   const errText: Record<Exclude<Bad, null>, string> = {
     window: copy.errWindowLabel,
     hold: copy.errHoldLabel,
+    unpaid: copy.errUnpaidLabel,
   }
 
   const cards = [
     { key: 'window', icon: CalendarDays, tint: 'red', label: copy.windowLabel, hint: copy.windowHint, current: `${initial.bookingWindowDays}`, badKey: 'window' as const, mode: 'numeric' as const },
     { key: 'hold', icon: Timer, tint: 'amber', label: copy.holdLabel, hint: copy.holdHint, current: `${initial.holdMinutes}`, badKey: 'hold' as const, mode: 'numeric' as const },
+    { key: 'unpaid', icon: Hourglass, tint: 'teal', label: copy.unpaidLabel, hint: copy.unpaidHint, current: `${initial.unpaidExpiryMinutes}`, badKey: 'unpaid' as const, mode: 'numeric' as const },
   ]
 
   const tintRing: Record<string, string> = {
     red: 'ring-red/30',
     amber: 'ring-amber-300/25',
+    teal: 'ring-teal-300/25',
   }
   const tintChip: Record<string, string> = {
     red: 'bg-red/15 text-red-200 ring-red/40',
     amber: 'bg-amber-400/10 text-amber-200 ring-amber-300/30',
+    teal: 'bg-teal-400/10 text-teal-200 ring-teal-300/30',
   }
 
   return (

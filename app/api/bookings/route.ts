@@ -86,6 +86,8 @@ export async function POST(request: Request) {
   const { quoteBooking } = await import('@/lib/quote.js')
   let quote: Awaited<ReturnType<typeof quoteBooking>>
   try {
+    const { releaseUnpaidExpired } = await import('@/lib/unpaid.js')
+    await releaseUnpaidExpired()
     quote = await quoteBooking({ sportSlug: b.sport, date: b.date, slots: b.slots })
   } catch (err) {
     const c = coded(err)
@@ -94,6 +96,10 @@ export async function POST(request: Request) {
   }
 
   const { advanceFor } = await import('@/lib/pricing.js')
+  const { unpaidWindowMs } = await import('@/lib/unpaid.js')
+  const { getSettings } = await import('@/data/site')
+  const liveSettings = await getSettings()
+  const unpaidExpiresAtIso = new Date(Date.now() + unpaidWindowMs(liveSettings)).toISOString()
   const stamp = Date.now().toString(36)
   const batch = `hb-${stamp}-${crypto.randomBytes(4).toString('hex')}`
   const now = new Date()
@@ -125,6 +131,7 @@ export async function POST(request: Request) {
         advancePaise: advanceFor(line.pricePaise, line.advancePercent),
         paidPaise: 0,
         paymentMode: mode,
+        unpaidExpiresAt: unpaidExpiresAtIso,
         createdAt: now.toISOString(),
       })
       const due = mode === 'advance' ? advanceFor(line.pricePaise, line.advancePercent) : line.pricePaise
@@ -148,7 +155,6 @@ export async function POST(request: Request) {
   }
 
   const { getDb } = await import('@/lib/db')
-  const { getSettings } = await import('@/data/site')
   const db = await getDb()
   const holdsCol = db.collection('slotHolds')
   const bookingsCol = db.collection('bookings')
@@ -160,7 +166,7 @@ export async function POST(request: Request) {
     String((err as { message?: string })?.message ?? '').includes('E11000')
 
   try {
-    const settings = await getSettings()
+    const settings = liveSettings
     const expiresAt = new Date(now.getTime() + settings.holdMinutes * 60000)
 
     // Holds first — the unique index decides the race.
@@ -224,6 +230,7 @@ export async function POST(request: Request) {
           advancePaise: lineAdvance,
           paidPaise: 0,
           paymentMode: mode,
+          unpaidExpiresAt: new Date(unpaidExpiresAtIso),
           orderId: order.id,
           createdAt: now.toISOString(),
         }

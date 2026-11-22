@@ -59,6 +59,8 @@ export async function POST(request: Request) {
   }
 
   try {
+    const { releaseUnpaidExpired } = await import('@/lib/unpaid.js')
+    await releaseUnpaidExpired()
     if (process.env.DATA_PROVIDER !== 'atlas') {
       return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
     }

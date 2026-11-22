@@ -43,7 +43,9 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
   if (session.role !== 'player') redirect('/super-admin')
 
   const { orderId } = await params
-  const [ui, sports, receipt] = await Promise.all([getUi(), getSports(), getOrderReceipt(orderId)])
+  const { getSettings } = await import('@/data/site')
+  const [ui, sports, receipt, settings] = await Promise.all([getUi(), getSports(), getOrderReceipt(orderId), getSettings()])
+  const unpaidMinutes = settings.unpaidExpiryMinutes ?? 30
   if (!receipt || receipt.bookings.length === 0) notFound()
   if (receipt.bookings.some((b: { userPhone: string }) => b.userPhone !== session.user.phone)) notFound()
 
@@ -244,6 +246,11 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
 
           {dueNow > 0 && status !== 'cancelled' && status !== 'refund-done' && (
             <div className="mt-4">
+              {paid === 0 && (
+                <p role="alert" className="mb-2.5 rounded-2xl bg-amber-400/10 px-4 py-2.5 text-[13px] font-bold text-amber-200 ring-1 ring-amber-400/40 tabular-nums">
+                  {o.payUnpaidPre} <span className="text-[15px] font-black text-white">{unpaidMinutes}</span> {o.payUnpaidPost}
+                </p>
+              )}
               <PendingPayButton
                 orderId={orderId}
                 amountPaise={dueNow}

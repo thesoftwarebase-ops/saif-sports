@@ -99,6 +99,7 @@ export const settingsSchema = z.object({
   defaultSlotLengthMinutes: z.number().int().min(15).max(240),
   defaultAdvancePercent: z.number().min(0).max(100),
   holdMinutes: z.number().int().min(1).max(30),
+  unpaidExpiryMinutes: z.number().int().min(5).max(180),
   otpExpiryMinutes: z.number().int().min(1).max(30),
   currency: z.literal('INR'),
 })
@@ -111,6 +112,7 @@ export const settingsWriteInputSchema = z
     defaultSlotLengthMinutes: z.number().int().min(15).max(240).optional(),
     defaultAdvancePercent: z.number().min(0).max(100).optional(),
     holdMinutes: z.number().int().min(1).max(30).optional(),
+    unpaidExpiryMinutes: z.number().int().min(5).max(180).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'empty-patch' })
 
@@ -809,6 +811,8 @@ export const uiSchema = z.object({
     settingsWindowHint: z.string().max(200),
     settingsHoldLabel: z.string().max(100),
     settingsHoldHint: z.string().max(200),
+    settingsUnpaidLabel: z.string().max(100),
+    settingsUnpaidHint: z.string().max(200),
     settingsSaveLabel: z.string().max(100),
     settingsSavingLabel: z.string().max(100),
     settingsSavedTitle: z.string().max(100),
@@ -816,6 +820,7 @@ export const uiSchema = z.object({
     settingsInvalidLabel: z.string().max(200),
     settingsErrWindowLabel: z.string().max(200),
     settingsErrHoldLabel: z.string().max(200),
+    settingsErrUnpaidLabel: z.string().max(200),
     settingsFailedLabel: z.string().max(200),
     questionsHeading: z.string().max(100),
     questionsBody: z.string().max(200),
@@ -1006,6 +1011,9 @@ export const uiSchema = z.object({
     payPaymentFailedLabel: z.string().max(300),
     payTakenLabel: z.string().max(300),
     payBalanceLabel: z.string().max(50),
+    payUnpaidTitle: z.string().max(50),
+    payUnpaidPre: z.string().max(100),
+    payUnpaidPost: z.string().max(200),
   }),
   order: z.object({
     title: z.string().max(100),
@@ -1018,6 +1026,8 @@ export const uiSchema = z.object({
     balanceLabel: z.string().max(50),
     orderLabel: z.string().max(50),
     payBalanceLabel: z.string().max(50),
+    payUnpaidPre: z.string().max(100),
+    payUnpaidPost: z.string().max(200),
     paymentsTitle: z.string().max(100),
     totalBalanceLabel: z.string().max(50),
     cancelReasonLabel: z.string().max(50),
@@ -1104,6 +1114,8 @@ export const uiSchema = z.object({
       historyTitle: z.string().max(100),
       cancelledLabel: z.string().max(50),
       refundDoneLabel: z.string().max(50),
+      unpaidPre: z.string().max(100),
+      unpaidPost: z.string().max(200),
     }),
     profile: z.object({ heading: z.string().max(200) }),
     notFound: z.object({

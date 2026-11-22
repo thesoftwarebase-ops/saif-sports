@@ -28,6 +28,7 @@ export default async function SuperAdminSettingsPage() {
           defaultSlotLengthMinutes: settings.defaultSlotLengthMinutes,
           defaultAdvancePercent: settings.defaultAdvancePercent,
           holdMinutes: settings.holdMinutes,
+          unpaidExpiryMinutes: settings.unpaidExpiryMinutes ?? 30,
         }}
         copy={{
           heading: staff.settingsHeading,
@@ -36,6 +37,8 @@ export default async function SuperAdminSettingsPage() {
           windowHint: staff.settingsWindowHint,
           holdLabel: staff.settingsHoldLabel,
           holdHint: staff.settingsHoldHint,
+          unpaidLabel: staff.settingsUnpaidLabel,
+          unpaidHint: staff.settingsUnpaidHint,
           saveLabel: staff.settingsSaveLabel,
           savingLabel: staff.settingsSavingLabel,
           savedTitle: staff.settingsSavedTitle,
@@ -43,6 +46,7 @@ export default async function SuperAdminSettingsPage() {
           invalidLabel: staff.settingsInvalidLabel,
           errWindowLabel: staff.settingsErrWindowLabel,
           errHoldLabel: staff.settingsErrHoldLabel,
+          errUnpaidLabel: staff.settingsErrUnpaidLabel,
           failedLabel: staff.settingsFailedLabel,
         }}
       />

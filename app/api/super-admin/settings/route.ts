@@ -47,6 +47,7 @@ export async function GET() {
           defaultSlotLengthMinutes: settings.defaultSlotLengthMinutes,
           defaultAdvancePercent: settings.defaultAdvancePercent,
           holdMinutes: settings.holdMinutes,
+          unpaidExpiryMinutes: settings.unpaidExpiryMinutes,
         },
       },
       { status: 200 },
