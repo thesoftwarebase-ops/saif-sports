@@ -17,7 +17,10 @@ export interface RestoreCopy {
   yesLabel: string
   noLabel: string
   doneTitle: string
-  failedLabel: string
+  takenLabel: string
+  closedLabel: string
+  elapsedLabel: string
+  goneLabel: string
 }
 
 export function RestoreBookingButton({
@@ -30,13 +33,24 @@ export function RestoreBookingButton({
   const router = useRouter()
   const [armed, setArmed] = useState(false)
   const [working, setWorking] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failedCode, setFailedCode] = useState<string | null>(null)
   const [done, setDone] = useState(false)
+
+  const failedMessage =
+    failedCode === 'taken'
+      ? copy.takenLabel
+      : failedCode === 'closed'
+        ? copy.closedLabel
+        : failedCode === 'elapsed'
+          ? copy.elapsedLabel
+          : failedCode
+            ? copy.goneLabel
+            : null
 
   const restore = async () => {
     if (working) return
     setWorking(true)
-    setFailed(false)
+    setFailedCode(null)
     try {
       const res = await authedFetch('/api/super-admin/bookings/restore', {
         method: 'POST',
@@ -44,7 +58,14 @@ export function RestoreBookingButton({
         body: JSON.stringify({ bookingId }),
       })
       if (!res.ok) {
-        setFailed(true)
+        let code: string | null = null
+        try {
+          const data = (await res.json()) as { code?: unknown }
+          if (typeof data?.code === 'string') code = data.code
+        } catch {
+          code = null
+        }
+        setFailedCode(code ?? 'unknown')
         setWorking(false)
         return
       }
@@ -52,7 +73,7 @@ export function RestoreBookingButton({
       setWorking(false)
       router.refresh()
     } catch {
-      setFailed(true)
+      setFailedCode('unknown')
       setWorking(false)
     }
   }
@@ -81,14 +102,14 @@ export function RestoreBookingButton({
   return (
     <div className="mt-3 rounded-2xl bg-emerald-500/[0.07] px-4 py-3.5 ring-1 ring-emerald-400/40" role="alertdialog" aria-label={copy.restoreLabel}>
       <p className="text-[13px] font-bold leading-relaxed text-emerald-100/90">{copy.confirmBody}</p>
-      {failed && <p role="alert" className="mt-1.5 text-[12px] font-bold text-red-200">{copy.failedLabel}</p>}
+      {failedMessage && <p role="alert" className="mt-1.5 text-[12px] font-bold text-red-200">{failedMessage}</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           suppressHydrationWarning
           type="button"
           onClick={() => {
             setArmed(false)
-            setFailed(false)
+            setFailedCode(null)
           }}
           className="flex min-h-[52px] items-center justify-center rounded-2xl bg-white/[0.06] px-4 text-[14px] font-extrabold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.1] active:scale-[0.99]"
         >

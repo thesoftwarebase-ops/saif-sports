@@ -184,7 +184,10 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
                 yesLabel: s.bookingsRestoreYesLabel,
                 noLabel: s.bookingsCancelNoLabel,
                 doneTitle: s.bookingsRestoredTitle,
-                failedLabel: s.bookingsFailedLabel,
+                takenLabel: s.bookingsRestoreTakenLabel,
+                closedLabel: s.bookingsRestoreClosedLabel,
+                elapsedLabel: s.bookingsRestoreElapsedLabel,
+                goneLabel: s.bookingsRestoreGoneLabel,
               }}
             />
           )}
