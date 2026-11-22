@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { ExtraChargeForm } from '@/components/super-admin/extra-charge-form'
 import { CancelBookingButton } from '@/components/super-admin/cancel-booking-button'
+import { RestoreBookingButton } from '@/components/super-admin/restore-booking-button'
 import {
   getBooking,
   getCourts,
@@ -171,6 +172,19 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
                 failedLabel: s.bookingsFailedLabel,
                 reasonLabel: s.bookingsCancelReasonLabel,
                 reasonPlaceholder: s.bookingsCancelReasonPlaceholder,
+              }}
+            />
+          )}
+          {booking.status === 'cancelled' && (
+            <RestoreBookingButton
+              bookingId={booking.id}
+              copy={{
+                restoreLabel: s.bookingsRestoreLabel,
+                confirmBody: s.bookingsRestoreBody,
+                yesLabel: s.bookingsRestoreYesLabel,
+                noLabel: s.bookingsCancelNoLabel,
+                doneTitle: s.bookingsRestoredTitle,
+                failedLabel: s.bookingsFailedLabel,
               }}
             />
           )}
