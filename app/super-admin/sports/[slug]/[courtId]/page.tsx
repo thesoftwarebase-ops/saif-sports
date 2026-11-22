@@ -122,6 +122,21 @@ export default async function SuperAdminCourtPage({ params }: { params: Promise<
           closeRemovedTitle: staff.closeRemovedTitle,
           cancelLabel: staff.sportsCancelLabel,
           savingLabel: staff.sportsSavingLabel,
+          refundDoneLabel: staff.bookingsRefundDoneLabel,
+          withBookingsTitle: staff.closeWithBookingsTitle,
+          withBookingsLine: staff.closeWithBookingsLine,
+          withBookingsYes: staff.closeWithBookingsYes,
+          reopenStampedTitle: staff.reopenStampedTitle,
+          reopenStampedLine: staff.reopenStampedLine,
+          reopenStampedYes: staff.reopenStampedYes,
+          skippedLabel: staff.closeSkippedLabel,
+          refundedTitle: staff.closeRefundedTitle,
+          reopenedTitle: staff.closeReopenedTitle,
+          dayElapsedLabel: staff.bookingsDayElapsedLabel,
+          dayInvalidLabel: staff.bookingsDayInvalidLabel,
+          dayNothingLabel: staff.bookingsDayNothingLabel,
+          dayBusyLabel: staff.bookingsDayBusyLabel,
+          dayRetryLabel: staff.bookingsDayRetryLabel,
         }}
       />
     </section>

@@ -9,7 +9,6 @@
  */
 
 import Link from 'next/link'
-import { DayCancelControls } from '@/components/super-admin/day-cancel-controls'
 import { Search, X } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { authedFetch } from '@/components/lib/authed-fetch'
@@ -49,23 +48,6 @@ export interface BrowserCopy {
   paidLabel: string
   cancelledLabel: string
   refundDoneLabel: string
-  dayCancelLabel: string
-  dayCancelBody: string
-  dayCancelYesLabel: string
-  dayCancelNote: string
-  dayCancelledTitle: string
-  dayCancelDoneTitle: string
-  dayRevertLabel: string
-  dayRevertBody: string
-  dayRevertYesLabel: string
-  dayRevertedTitle: string
-  dayRevertSkippedLabel: string
-  dayElapsedLabel: string
-  dayInvalidLabel: string
-  dayNothingLabel: string
-  dayBusyLabel: string
-  dayRetryLabel: string
-  dayNoLabel: string
   prevPageLabel: string
   nextPageLabel: string
   loadingLabel: string
@@ -141,8 +123,6 @@ export function BookingsBrowser({
     page: number
     counts: { active: number; completed: number }
     dots: Record<string, { active: number; completed: number }>
-    dayCancelled: boolean
-    canDayCancel: boolean
   }
   copy: BrowserCopy
 }) {
@@ -157,7 +137,6 @@ export function BookingsBrowser({
   const [pages, setPages] = useState(initial.pages)
   const [counts, setCounts] = useState(initial.counts)
   const [dots, setDots] = useState(initial.dots)
-  const [dayCancelled, setDayCancelled] = useState(initial.dayCancelled)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerView, setPickerView] = useState<'months' | 'years'>('months')
   const [calOpen, setCalOpen] = useState(!initial.date)
@@ -210,7 +189,6 @@ export function BookingsBrowser({
         setTotal(data.total ?? 0)
         setPages(Math.max(1, data.pages ?? 1))
         if (data.counts) setCounts(data.counts)
-        if (typeof data.dayCancelled === 'boolean') setDayCancelled(data.dayCancelled)
         setPageNum(p)
         setLoadingRows(false)
       } catch {
@@ -278,13 +256,8 @@ export function BookingsBrowser({
     }
   }
 
-  const dayChanged = (cancelled: boolean) => {
-    setDayCancelled(cancelled)
-    void loadRows(date, tab, 1, phone)
-    void loadMonth(ym.y, ym.m)
-  }
-
-  const submitSearch = (e?: { preventDefault?: () => void }) => {    e?.preventDefault?.()
+  const submitSearch = (e?: { preventDefault?: () => void }) => {
+    e?.preventDefault?.()
     const digits = query.replace(/\D/g, '')
     setPhone(digits)
     setDate(null)
@@ -541,32 +514,6 @@ export function BookingsBrowser({
         )}
       </div>
 
-      {date && !phone && initial.canDayCancel && (
-        <DayCancelControls
-          date={date}
-          dayCancelled={dayCancelled}
-          copy={{
-            cancelLabel: copy.dayCancelLabel,
-            cancelBody: copy.dayCancelBody,
-            cancelYesLabel: copy.dayCancelYesLabel,
-            cancelledBanner: copy.dayCancelledTitle,
-            cancelDoneTitle: copy.dayCancelDoneTitle,
-            revertLabel: copy.dayRevertLabel,
-            revertBody: copy.dayRevertBody,
-            revertYesLabel: copy.dayRevertYesLabel,
-            revertedTitle: copy.dayRevertedTitle,
-            skippedLabel: copy.dayRevertSkippedLabel,
-            noLabel: copy.dayNoLabel,
-            note: copy.dayCancelNote,
-            elapsedLabel: copy.dayElapsedLabel,
-            invalidLabel: copy.dayInvalidLabel,
-            nothingLabel: copy.dayNothingLabel,
-            busyLabel: copy.dayBusyLabel,
-            retryLabel: copy.dayRetryLabel,
-          }}
-          onChanged={dayChanged}
-        />
-      )}
       {(date || phone) && (
         <div className="mt-3.5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.04]" role="tablist">          {(
             [

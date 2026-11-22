@@ -89,21 +89,6 @@ export async function GET(request: Request) {
 
     const pages = Math.max(1, Math.ceil(booked.total / PAGE_SIZE))
     const counts = tab === 'active' ? { active: booked.total, completed: otherTotal } : { active: otherTotal, completed: booked.total }
-    // The whole-day state rides along so the island can offer revert:
-    // stamped rows mean this date was day-cancelled and not yet reverted.
-    let dayCancelled = false
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      if (process.env.DATA_PROVIDER === 'atlas') {
-        const { getDb } = await import('@/lib/db')
-        const db = await getDb()
-        dayCancelled = (await db.collection('bookings').findOne({ date, dayCancel: date })) !== null
-      } else {
-        const { bookings } = await import('@/data/mock/booking/bookings.js')
-        dayCancelled = (bookings as Array<{ date: string; dayCancel?: string }>).some(
-          (b) => b.date === date && b.dayCancel === date,
-        )
-      }
-    }
     const items = booked.items.map(
       (b: {
         id: string
@@ -129,7 +114,7 @@ export async function GET(request: Request) {
         }
       },
     )
-    return NextResponse.json({ ok: true, items, total: booked.total, pages, page: Math.min(booked.page, pages), counts, dayCancelled }, { status: 200 })
+    return NextResponse.json({ ok: true, items, total: booked.total, pages, page: Math.min(booked.page, pages), counts }, { status: 200 })
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }
