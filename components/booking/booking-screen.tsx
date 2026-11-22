@@ -77,6 +77,10 @@ interface AvailSlot {
   special: boolean
   status: 'free' | 'held' | 'booked' | 'past' | 'closed'
   note: string | null
+  mine: boolean
+  orderId: string | null
+  holdExpiresAt: string | null
+  holdMode: 'advance' | 'full' | null
 }
 
 interface AvailCourt {
@@ -336,6 +340,39 @@ export function BookingScreen({
     setPayOpen(true)
   }
 
+  const resumePay = (orderId: string) => {
+    // Your own hold survived the sheet closing — reopen payment on the
+    // live order instead of minting a second reserve on the same slots.
+    const keys: string[] = []
+    let mode: 'advance' | 'full' = 'advance'
+    let expiry: number | null = null
+    for (const c of courts ?? []) {
+      for (const s of c.slots) {
+        if (s.orderId === orderId) {
+          keys.push(`${c.id}|${s.start}`)
+          if (s.holdMode) mode = s.holdMode
+          if (s.holdExpiresAt) {
+            const t = new Date(s.holdExpiresAt).getTime()
+            if (Number.isFinite(t)) expiry = t
+          }
+        }
+      }
+    }
+    if (keys.length === 0) return
+    setPicked(keys)
+    setPayMode(mode)
+    setOrderFailed(false)
+    setTaken(false)
+    setOrderId(orderId)
+    setHoldExpiry(expiry)
+    setNowTick(Date.now())
+    setPayStatus('created')
+    setCaptureFailed(false)
+    setCapturing(false)
+    setOrdering(false)
+    setPayOpen(true)
+  }
+
   const closePay = () => {
     if (orderId !== null || taken) {
       setPicked([])
@@ -492,7 +529,9 @@ export function BookingScreen({
         suppressHydrationWarning
         type="button"
         onClick={() =>
-          setInfo({ courtName, start: s.start, end: s.end, price: s.pricePaise, status: words, note: s.note })
+          s.status === 'held' && s.mine && s.orderId
+            ? resumePay(s.orderId)
+            : setInfo({ courtName, start: s.start, end: s.end, price: s.pricePaise, status: words, note: s.note })
         }
         aria-label={`${s.start} ${words}`}
         className={`flex min-h-[62px] min-w-[76px] flex-1 flex-col items-center justify-center gap-0.5 transition-all active:scale-[0.97] ${

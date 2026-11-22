@@ -81,7 +81,7 @@ export async function GET(request: Request) {
     }
 
     const courtIds = courts.map((c: { id: string }) => c.id)
-    let holds: Array<{ courtId: string; slotStart: string }> = []
+    let holds: Array<{ courtId: string; slotStart: string; userPhone?: string; orderId?: string; expiresAt?: Date; mode?: string }> = []
     let taken: Array<{ courtId: string; slotStart: string }> = []
     const priceByBlock = new Map<string, { pricePaise: number }>()
     if (process.env.DATA_PROVIDER === 'atlas') {
@@ -143,6 +143,9 @@ export async function GET(request: Request) {
         const pricePaise = priceForSlot({ slotPrice: override, slotStart: b.start, court, sport })
         const shut = closureForBlock(dayShuts, { sportId: court.sportId, courtId: court.id, start: b.start })
         const past = date === today && toMin(b.start) < nowMin
+        const myHold = holds.find(
+          (h) => h.courtId === court.id && h.slotStart === b.start && h.userPhone === session.user.phone && typeof h.orderId === 'string',
+        )
         const status = shut !== null ? 'closed' : past ? 'past' : taken.some((t) => t.courtId === court.id && t.slotStart === b.start) ? 'booked' : holds.some((h) => h.courtId === court.id && h.slotStart === b.start) ? 'held' : 'free'
         slots.push({
           start: b.start,
@@ -152,6 +155,10 @@ export async function GET(request: Request) {
           special: override !== null,
           status,
           note: shut ? (shut as { note: string }).note : null,
+          mine: myHold !== undefined,
+          orderId: myHold?.orderId ?? null,
+          holdExpiresAt: myHold?.expiresAt instanceof Date ? myHold.expiresAt.toISOString() : null,
+          holdMode: myHold?.mode === 'advance' || myHold?.mode === 'full' ? myHold.mode : null,
         })
       }
       out.push({ id: court.id, name: court.name, slotLengthMinutes: length, advancePercent, slots })
