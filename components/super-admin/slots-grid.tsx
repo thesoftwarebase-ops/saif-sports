@@ -449,6 +449,7 @@ export function SlotsGrid({
         setShutConfirm(null)
         return
       }
+      const created = (await res.json().catch(() => null)) as { id?: unknown } | null
       toast.show({ title: copy.closeSavedTitle, body: '', tone: 'success' })
       if (shutConfirm.kind === 'block') {
         setEditing(null)
@@ -456,8 +457,21 @@ export function SlotsGrid({
       } else {
         setPanelNote('')
       }
+      // The new row opens its own refunds — the staff lands straight on
+      // the handover checklist. A beat for the list to repaint first.
+      const newId = typeof created?.id === 'string' ? created.id : null
       setShutConfirm(null)
       refresh()
+      if (newId) {
+        setExpandedRefund(newId)
+        window.setTimeout(() => {
+          try {
+            document.getElementById(`shut-${newId}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+          } catch {
+            // Scroll is decoration; the list already opened.
+          }
+        }, 600)
+      }
     } finally {
       setBusy(false)
     }
@@ -648,6 +662,7 @@ export function SlotsGrid({
                 .map((r) => (
                   <li
                     key={r.id ?? `${r.start ?? 'full'}`}
+                    id={r.id ? `shut-${r.id}` : undefined}
                     className="rounded-xl bg-black/30 px-3 py-2 ring-1 ring-white/10"
                   >
                     <div className="flex items-center gap-2">
@@ -825,6 +840,7 @@ export function SlotsGrid({
                         .map((r) => (
                           <li
                             key={r.id ?? `${r.start ?? 'full'}`}
+                            id={r.id ? `shut-${r.id}` : undefined}
                             className="rounded-xl bg-black/30 px-3 py-2 ring-1 ring-white/10"
                           >
                             <div className="flex items-center gap-2">

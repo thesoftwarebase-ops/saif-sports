@@ -90,25 +90,26 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
   const [addConfirm, setAddConfirm] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const load = async () => {
+  const load = async (): Promise<DayRow[]> => {
     try {
       const res = await authedFetch('/api/super-admin/closures', { session: true })
       if (!res.ok) {
         setFailed(true)
-        return
+        return []
       }
       const data = await res.json()
       const all = Array.isArray(data.closures) ? data.closures : []
-      setRows(
-        all
-          .filter(
-            (c: { sport: string | null; court: string | null; start: string | null }) =>
-              c.sport === null && c.court === null && c.start === null,
-          )
-          .sort((a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : 1)),
-      )
+      const venue = all
+        .filter(
+          (c: { sport: string | null; court: string | null; start: string | null }) =>
+            c.sport === null && c.court === null && c.start === null,
+        )
+        .sort((a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : 1))
+      setRows(venue)
+      return venue as DayRow[]
     } catch {
       setFailed(true)
+      return []
     }
   }
 
@@ -155,6 +156,19 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
             : copy.failedLabel
 
   const [reason, setReason] = useState<string | null>(null)
+  // After a confirmed shut the list repaints and the new row opens its
+  // refunds itself — the staff lands straight on the handover checklist.
+  const openRowRefunds = (all: Array<{ id: string | null; date: string }>, shutDate: string) => {
+    const row = all.find((r) => r.date === shutDate)
+    if (!row) return
+    const key = row.id ?? row.date
+    setExpanded(key)
+    try {
+      document.getElementById(`shut-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    } catch {
+      // Scroll is decoration; the list already opened.
+    }
+  }
 
   const postShutDay = async (): Promise<boolean> => {
     const res = await authedFetch('/api/super-admin/closures', {
@@ -211,11 +225,13 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
     setFailed(false)
     setReason(null)
     try {
+      const shutDate = date
       if (!(await postShutDay())) return
       toast.show({ title: copy.savedTitle, body: '', tone: 'success' })
       setNote('')
       setAddConfirm(null)
-      await load()
+      const all = await load()
+      openRowRefunds(all, shutDate)
     } finally {
       setBusy(false)
     }
@@ -290,6 +306,7 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
           ) : (
             <li
               key={r.id ?? r.date}
+              id={`shut-${r.id ?? r.date}`}
               className="rounded-2xl bg-slate-500/[0.07] px-4 py-3 ring-1 ring-slate-400/25"
             >
               <div className="flex items-center gap-3">

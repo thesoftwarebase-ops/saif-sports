@@ -1097,3 +1097,16 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   goes free). Live: reserve 0 rows → capture creates paid → dup noop →
   taken-at-confirm clean → webhook needs-refund flagged → zero-advance
   422; wiped to zero.
+- **Per-booking refund ticks (owner: marking is one by one, no bulk):**
+  bulk day-cancel/revert removed entirely. Shutting (venue/sport/court/
+  block) only blocks - a counted confirm names the workload, booking rows
+  stay live. Each handover is one super-admin-only tick: flips that single
+  booking to refund-done, stamps the scope, and writes the money row (amount
+  within paid, Cash/GPay, note, recorder, timestamp) in a single write.
+  A covering shut is required (player-fault bookings can never be ticked);
+  dupes 409; unpaid/cancelled/non-covered refused with the field named.
+  Refunds checklist (5-per-page) lives under each shut row and auto-opens
+  after every shut; detail room is read-only; receipt timeline shows each
+  refund. Live: shut-no-mark, tick flips+stamps, dup 409, over/bad-mode 422,
+  no-shut/wrong-scope/cancelled/zero-paid refused, edit works, venue-wide
+  paging 5+5, room shows line with no form; wiped to zero.
