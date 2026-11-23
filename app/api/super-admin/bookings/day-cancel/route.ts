@@ -59,49 +59,60 @@ export async function GET(request: Request) {
       (scope.sport === null || b.sportSlug === scope.sport) &&
       (scope.court === null || b.courtId === scope.court) &&
       inWindow(b.slotStart)
+    const { getUsersByPhones, getSports, getCourts } = await import('@/data/site')
+    const allSports = await getSports()
+    type LiveRow = { userPhone: string; customerName: string; sportSlug: string; courtId: string; slotStart: string; paidPaise: number }
+    let liveRows: LiveRow[] = []
     if (process.env.DATA_PROVIDER !== 'atlas') {
       const { bookings } = await import('@/data/mock/booking/bookings.js')
-      const rows = bookings as Array<{ date: string; sportSlug: string; courtId: string; slotStart: string; status: string; dayCancel?: string; dayCancelSport?: string | null; dayCancelCourt?: string | null; dayCancelStart?: string | null; dayCancelEnd?: string | null }>
-      return NextResponse.json(
-        {
-          ok: true,
-          date,
-          live: rows.filter((b) => match(b) && LIVE.includes(b.status)).length,
-          stamped: rows.filter(
-            (b) =>
-              match(b) &&
-              b.status === 'refund-done' &&
-              b.dayCancel === date &&
-              (b.dayCancelSport ?? null) === scope.sport &&
-              (b.dayCancelCourt ?? null) === scope.court &&
-              (b.dayCancelStart ?? null) === scope.start &&
-              (b.dayCancelEnd ?? null) === scope.end,
-          ).length,
-        },
-        { status: 200 },
-      )
+      const rows = bookings as Array<Record<string, unknown>>
+      liveRows = rows
+        .filter((b) => match(b as { date: string; sportSlug: string; courtId: string; slotStart: string }) && LIVE.includes(b.status as string))
+        .sort((a, b) => (String(a.slotStart) < String(b.slotStart) ? -1 : 1))
+        .slice(0, 50)
+        .map((b) => ({
+          userPhone: b.userPhone as string,
+          customerName: (b.customerName as string) || '',
+          sportSlug: b.sportSlug as string,
+          courtId: b.courtId as string,
+          slotStart: b.slotStart as string,
+          paidPaise: Number(b.paidPaise ?? 0),
+        }))
+    } else {
+      const { getDb } = await import('@/lib/db')
+      const db = await getDb()
+      const base: Record<string, unknown> = { date, status: { $in: LIVE } }
+      if (scope.sport !== null) base.sportSlug = scope.sport
+      if (scope.court !== null) base.courtId = scope.court
+      if (scope.start !== null) base.slotStart = { $gte: scope.start, $lt: scope.end }
+      liveRows = (
+        (await db.collection('bookings').find(base).sort({ slotStart: 1, courtId: 1 }).limit(50).toArray()) as Array<Record<string, unknown>>
+      ).map((b) => ({
+        userPhone: b.userPhone as string,
+        customerName: (b.customerName as string) || '',
+        sportSlug: b.sportSlug as string,
+        courtId: b.courtId as string,
+        slotStart: b.slotStart as string,
+        paidPaise: Number(b.paidPaise ?? 0),
+      }))
     }
-    const { getDb } = await import('@/lib/db')
-    const db = await getDb()
-    const base: Record<string, unknown> = { date }
-    if (scope.sport !== null) base.sportSlug = scope.sport
-    if (scope.court !== null) base.courtId = scope.court
-    const windowed: Record<string, unknown> =
-      scope.start === null ? {} : { slotStart: { $gte: scope.start, $lt: scope.end } }
-    const [live, stamped] = await Promise.all([
-      db.collection('bookings').countDocuments({ ...base, ...windowed, status: { $in: LIVE } }),
-      db.collection('bookings').countDocuments({
-        ...base,
-        ...windowed,
-        status: 'refund-done',
-        dayCancel: date,
-        dayCancelSport: scope.sport,
-        dayCancelCourt: scope.court,
-        dayCancelStart: scope.start,
-        dayCancelEnd: scope.end,
+    const usersByPhone = (await getUsersByPhones(liveRows.map((b) => b.userPhone))) as Map<string, { username?: string }>
+    const courtName = new Map<string, string>()
+    const neededSports = [...new Set(liveRows.map((b) => b.sportSlug))]
+    await Promise.all(
+      neededSports.map(async (slug) => {
+        const courts = (await getCourts(slug)) as Array<{ id: string; name: string }>
+        for (const c of courts) courtName.set(`${slug}|${c.id}`, c.name)
       }),
-    ])
-    return NextResponse.json({ ok: true, date, live, stamped }, { status: 200 })
+    )
+    const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+    const sample = liveRows.slice(0, 5).map((b) => ({
+      playerName: usersByPhone.get(b.userPhone)?.username || b.customerName || b.userPhone,
+      slotStart: b.slotStart,
+      courtName: courtName.get(`${b.sportSlug}|${b.courtId}`) ?? b.courtId,
+      paidLabel: inr(b.paidPaise),
+    }))
+    return NextResponse.json({ ok: true, date, live: liveRows.length, sample, truncated: liveRows.length > sample.length }, { status: 200 })
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }

@@ -87,7 +87,10 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
   const [noteBad, setNoteBad] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [addConfirm, setAddConfirm] = useState<number | null>(null)
+  const [addConfirm, setAddConfirm] = useState<{
+    live: number
+    sample: Array<{ playerName: string; slotStart: string; courtName: string; paidLabel: string }>
+  } | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = async (): Promise<DayRow[]> => {
@@ -205,8 +208,8 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
       const probe = await authedFetch(`/api/super-admin/bookings/day-cancel?date=${date}`, { session: true })
       if (probe.ok) {
         const data = await probe.json().catch(() => null)
-        if (typeof data?.live === 'number' && data.live > 0) {
-          setAddConfirm(data.live)
+        if (typeof data?.live === 'number' && data.live > 0 && Array.isArray(data?.sample)) {
+          setAddConfirm({ live: data.live, sample: data.sample })
           return
         }
       }
@@ -425,8 +428,21 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
             {copy.withBookingsTitle} · {date}
           </p>
           <p className="mt-0.5 text-[13px] font-bold text-red-100/80 tabular-nums">
-            <span className="text-base font-black text-white">{addConfirm}</span> {copy.withBookingsLine}
+            <span className="text-base font-black text-white">{addConfirm.live}</span> {copy.withBookingsLine}
           </p>
+          <ul className="mt-2 space-y-1">
+            {addConfirm.sample.map((b, i) => (
+              <li key={`${b.playerName}-${b.slotStart}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-black/30 px-3 py-2 text-[12px] font-bold text-white/85 ring-1 ring-white/10 tabular-nums">
+                <span className="truncate">{b.playerName} · {b.slotStart}</span>
+                <span className="shrink-0 text-white/60">{b.paidLabel}</span>
+              </li>
+            ))}
+          </ul>
+          {addConfirm.live > addConfirm.sample.length && (
+            <p className="mt-1.5 text-[11px] font-bold text-white/45 tabular-nums">
+              +{addConfirm.live - addConfirm.sample.length} more — the full list opens after shutting.
+            </p>
+          )}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               suppressHydrationWarning

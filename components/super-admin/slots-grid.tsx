@@ -165,7 +165,7 @@ export function SlotsGrid({
   const [elapsedMsg, setElapsedMsg] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmClear, setConfirmClear] = useState<'day' | 'all' | null>(null)
-  const [shutConfirm, setShutConfirm] = useState<{ kind: 'sport' | 'court' | 'block'; courtId?: string; start?: string; end?: string; live: number; note: string } | null>(null)
+  const [shutConfirm, setShutConfirm] = useState<{ kind: 'sport' | 'court' | 'block'; courtId?: string; start?: string; end?: string; live: number; note: string; sample: Array<{ playerName: string; slotStart: string; courtName: string; paidLabel: string }> } | null>(null)
   const [expandedRefund, setExpandedRefund] = useState<string | null>(null)
 
   const refundBoxCopy = {
@@ -309,8 +309,8 @@ export function SlotsGrid({
     setBusy(true)
     setShutBad(false)
     try {
-      // A shut block with live bookings refunds them — the confirm
-      // names the count first so the tap stays deliberate.
+      // A shut block with live bookings names them first so the tap
+      // stays deliberate.
       const counts = await probeCounts(editing.courtId, editing.start, editing.end)
       if (counts && counts.live > 0) {
         setShutConfirm({
@@ -320,6 +320,7 @@ export function SlotsGrid({
           end: editing.end,
           live: counts.live,
           note: shutNote.trim(),
+          sample: counts.sample,
         })
         return
       }
@@ -389,8 +390,8 @@ export function SlotsGrid({
     const res = await authedFetch(q, { session: true })
     if (!res.ok) return null
     const data = await res.json().catch(() => null)
-    if (typeof data?.live !== 'number' || typeof data?.stamped !== 'number') return null
-    return data as { live: number; stamped: number }
+    if (typeof data?.live !== 'number' || !Array.isArray(data?.sample)) return null
+    return data as { live: number; sample: Array<{ playerName: string; slotStart: string; courtName: string; paidLabel: string }> }
   }
 
   const onShutCourt = async (id: string) => {
@@ -402,11 +403,11 @@ export function SlotsGrid({
     setBusy(true)
     setPanelBad(false)
     try {
-      // A shut court with live bookings refunds them — the confirm
-      // names the count first so the tap stays deliberate.
+      // A shut court with live bookings names them first so the tap
+      // stays deliberate. Shutting only ever blocks.
       const counts = await probeCounts(id)
       if (counts && counts.live > 0) {
-        setShutConfirm({ kind: 'court', courtId: id, live: counts.live, note: panelNote.trim() })
+        setShutConfirm({ kind: 'court', courtId: id, live: counts.live, note: panelNote.trim(), sample: counts.sample })
         return
       }
       const res = await authedFetch('/api/super-admin/closures', {
@@ -488,7 +489,7 @@ export function SlotsGrid({
     try {
       const counts = await probeCounts()
       if (counts && counts.live > 0) {
-        setShutConfirm({ kind: 'sport', live: counts.live, note: panelNote.trim() })
+        setShutConfirm({ kind: 'sport', live: counts.live, note: panelNote.trim(), sample: counts.sample })
         return
       }
       const res = await authedFetch('/api/super-admin/closures', {
@@ -627,6 +628,19 @@ export function SlotsGrid({
           <p className="mt-0.5 text-[13px] font-bold text-red-100/80 tabular-nums">
             <span className="text-base font-black text-white">{shutConfirm.live}</span> {copy.withBookingsLine}
           </p>
+          <ul className="mt-2 space-y-1">
+            {shutConfirm.sample.map((b, i) => (
+              <li key={`${b.playerName}-${b.slotStart}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-black/30 px-3 py-2 text-[12px] font-bold text-white/85 ring-1 ring-white/10 tabular-nums">
+                <span className="truncate">{b.playerName} · {b.slotStart}</span>
+                <span className="shrink-0 text-white/60">{b.paidLabel}</span>
+              </li>
+            ))}
+          </ul>
+          {shutConfirm.live > shutConfirm.sample.length && (
+            <p className="mt-1.5 text-[11px] font-bold text-white/45 tabular-nums">
+              +{shutConfirm.live - shutConfirm.sample.length} more — the full list opens after shutting.
+            </p>
+          )}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               suppressHydrationWarning
