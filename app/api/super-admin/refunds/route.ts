@@ -5,12 +5,16 @@ import crypto from 'node:crypto'
 /*
  * POST|PATCH /api/super-admin/refunds — the refund ledger.
  *
- * A Refund-done marking says the money went back; this row proves it:
- * how much, by which hand (cash/GPay), with an optional note, stamped
- * with who recorded it and when. One row per booking — a second record
- * is a 409, edits fix the first. Bounds always re-check against the
- * booking's paid money (amount 1..paidPaise). History is permanent:
- * reverts never delete these rows.
+ * Each handover is ticked one by one, by hand, by a super-admin: the
+ * booking must be live (pending/paid) with paid money, and a shutdown
+ * must actually cover its slot (refunds only exist because the venue
+ * shut something — player-fault cases go through single-cancel, which
+ * refunds nothing). One save flips the booking to refund-done, stamps
+ * the scope, and writes the money row (how much, by which hand, note,
+ * who, when) in a single write — status and money can never disagree.
+ * One row per booking (a second tick is a 409); edits fix the first.
+ * Bounds always re-check the booking's paid money (1..paidPaise).
+ * History is permanent: nothing here ever un-marks a refund.
  */
 
 async function staffSession() {
@@ -58,6 +62,35 @@ const PAGE_SIZE = 5
  * super-admin has written the handover down. Super-admin only: this is
  * the checklist behind the shut screens, 5 rows at a time.
  */
+function covers(
+  shut: { sport: string | null; court: string | null; start: string | null; end: string | null },
+  booking: { sportSlug: string; courtId: string; slotStart: string },
+) {
+  if (shut.sport !== null && shut.sport !== booking.sportSlug) return false
+  if (shut.court !== null && shut.court !== booking.courtId) return false
+  if (shut.start !== null && (booking.slotStart < shut.start || (shut.end !== null && booking.slotStart >= shut.end))) {
+    return false
+  }
+  return true
+}
+
+function scopeOf(body: { sport?: unknown; court?: unknown; start?: unknown; end?: unknown }) {
+  const sport = body.sport ?? null
+  const court = body.court ?? null
+  const start = body.start ?? null
+  const end = body.end ?? null
+  if (sport !== null && (typeof sport !== 'string' || !sport)) return null
+  if (court !== null && (typeof court !== 'string' || !court)) return null
+  if (court !== null && sport === null) return null
+  if (start !== null || end !== null) {
+    if (court === null) return null
+    if (typeof start !== 'string' || typeof end !== 'string') return null
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) return null
+    if (start >= end) return null
+  }
+  return { sport, court, start, end }
+}
+
 export async function GET(request: Request) {
   const session = await staffSession()
   if (!session) return NextResponse.json({ ok: false, code: 'unauthorized' }, { status: 401 })
@@ -85,15 +118,22 @@ export async function GET(request: Request) {
     const { getRefundsByBooking, getUsersByPhones } = await import('@/data/site')
     if (process.env.DATA_PROVIDER !== 'atlas') {
       const { bookings } = await import('@/data/mock/booking/bookings.js')
-      const rows = (bookings as Array<Record<string, unknown>>).filter(
-        (b) =>
-          b.date === date &&
-          (sport === null || b.sportSlug === sport) &&
-          (court === null || b.courtId === court) &&
-          (start === null || (typeof b.slotStart === 'string' && b.slotStart >= start && (end === null || b.slotStart < end))) &&
-          b.status === 'refund-done' &&
-          b.dayCancel === date,
-      )
+      const rows = (bookings as Array<Record<string, unknown>>)
+        .filter(
+          (b) =>
+            b.date === date &&
+            (sport === null || b.sportSlug === sport) &&
+            (court === null || b.courtId === court) &&
+            (start === null || (typeof b.slotStart === 'string' && b.slotStart >= start && (end === null || b.slotStart < end))) &&
+            (b.status === 'pending' || b.status === 'paid' || b.status === 'refund-done'),
+        )
+        .sort((a, b) => {
+          const la = a.status === 'pending' || a.status === 'paid' ? 0 : 1
+          const lb = b.status === 'pending' || b.status === 'paid' ? 0 : 1
+          if (la !== lb) return la - lb
+          if (String(a.slotStart) === String(b.slotStart)) return String(a.courtId) < String(b.courtId) ? -1 : 1
+          return String(a.slotStart) < String(b.slotStart) ? -1 : 1
+        })
       const total = rows.length
       const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
       const usersByPhone = (await getUsersByPhones(slice.map((b) => b.userPhone as string))) as Map<string, { username?: string }>
@@ -128,7 +168,7 @@ export async function GET(request: Request) {
     }
     const { getDb } = await import('@/lib/db')
     const db = await getDb()
-    const base: Record<string, unknown> = { date, status: 'refund-done', dayCancel: date }
+    const base: Record<string, unknown> = { date, status: { $in: ['pending', 'paid', 'refund-done'] } }
     if (sport !== null) base.sportSlug = sport
     if (court !== null) base.courtId = court
     if (start !== null) base.slotStart = { $gte: start, $lt: end }
@@ -138,7 +178,7 @@ export async function GET(request: Request) {
     const docs = (await db
       .collection('bookings')
       .find(base)
-      .sort({ slotStart: 1, courtId: 1 })
+      .sort({ status: 1, slotStart: 1, courtId: 1 })
       .skip((page - 1) * PAGE_SIZE)
       .limit(PAGE_SIZE)
       .toArray()) as Array<Record<string, unknown>>
@@ -191,28 +231,52 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: false, code: 'bad-body' }, { status: 400 })
   }
-  const b = body as { bookingId?: unknown; amountPaise?: unknown; method?: unknown; note?: unknown }
+  const b = body as { bookingId?: unknown; amountPaise?: unknown; method?: unknown; note?: unknown; sport?: unknown; court?: unknown; start?: unknown; end?: unknown }
   if (typeof b.bookingId !== 'string' || !b.bookingId) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
   if (!validMethod(b.method)) return invalid('method')
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 200) : ''
   const by = session.user.email ?? session.user.username ?? session.user.id
+  const scope = scopeOf(b)
+  if (!scope) return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
 
   try {
     const id = `rf-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`
     if (process.env.DATA_PROVIDER !== 'atlas') {
       const { bookings } = await import('@/data/mock/booking/bookings.js')
       const { refunds } = await import('@/data/mock/booking/refunds.js')
+      const { closures } = await import('@/data/mock/booking/closures.js')
       const { refundSchema } = await import('@/data/schemas')
-      const booking = (bookings as Array<{ id: string; status: string; paidPaise: number }>).find((x) => x.id === b.bookingId)
+      const booking = (bookings as Array<{ id: string; sportSlug: string; courtId: string; date: string; slotStart: string; status: string; paidPaise: number }>).find(
+        (x) => x.id === b.bookingId,
+      )
       if (!booking) return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
-      if (booking.status !== 'refund-done' || !Number.isInteger(booking.paidPaise) || booking.paidPaise <= 0) {
+      if (booking.status !== 'pending' && booking.status !== 'paid' && booking.status !== 'refund-done') {
         return invalid('bookingId')
       }
+      if (!Number.isInteger(booking.paidPaise) || booking.paidPaise <= 0) return invalid('bookingId')
+      if (booking.sportSlug !== (scope.sport ?? booking.sportSlug) || booking.courtId !== (scope.court ?? booking.courtId)) {
+        return invalid('bookingId')
+      }
+      if (scope.start !== null && (booking.slotStart < scope.start || (scope.end !== null && booking.slotStart >= scope.end))) {
+        return invalid('bookingId')
+      }
+      const shut = (closures as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null }>).some(
+        (c) => c.date === booking.date && covers(c, booking),
+      )
+      if (!shut) return invalid('scope')
       if (!validAmount(b.amountPaise, booking.paidPaise)) return invalid('amountPaise')
       if ((refunds as Array<{ bookingId: string }>).some((r) => r.bookingId === b.bookingId)) {
         return NextResponse.json({ ok: false, code: 'exists' }, { status: 409 })
+      }
+      if (booking.status === 'pending' || booking.status === 'paid') {
+        booking.status = 'refund-done'
+        ;(booking as Record<string, unknown>).dayCancel = booking.date
+        ;(booking as Record<string, unknown>).dayCancelSport = scope.sport
+        ;(booking as Record<string, unknown>).dayCancelCourt = scope.court
+        ;(booking as Record<string, unknown>).dayCancelStart = scope.start
+        ;(booking as Record<string, unknown>).dayCancelEnd = scope.end
       }
       refunds.push(
         refundSchema.parse({
@@ -230,12 +294,52 @@ export async function POST(request: Request) {
       const db = await getDb()
       const booking = await db.collection('bookings').findOne({ _id: b.bookingId })
       if (!booking) return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
-      if (booking.status !== 'refund-done' || !Number.isInteger(booking.paidPaise) || booking.paidPaise <= 0) {
+      if (booking.status !== 'pending' && booking.status !== 'paid' && booking.status !== 'refund-done') {
         return invalid('bookingId')
+      }
+      if (!Number.isInteger(booking.paidPaise) || booking.paidPaise <= 0) return invalid('bookingId')
+      if (booking.sportSlug !== (scope.sport ?? booking.sportSlug) || booking.courtId !== (scope.court ?? booking.courtId)) {
+        return invalid('bookingId')
+      }
+      if (scope.start !== null && (booking.slotStart < scope.start || (scope.end !== null && booking.slotStart >= scope.end))) {
+        return invalid('bookingId')
+      }
+      const shuts = (await db.collection('closures').find({ date: booking.date }).toArray()) as Array<{
+        sport: string | null
+        court: string | null
+        start: string | null
+        end: string | null
+      }>
+      if (
+        !shuts.some((c) =>
+          covers(c, {
+            sportSlug: booking.sportSlug as string,
+            courtId: booking.courtId as string,
+            slotStart: booking.slotStart as string,
+          }),
+        )
+      ) {
+        return invalid('scope')
       }
       if (!validAmount(b.amountPaise, booking.paidPaise)) return invalid('amountPaise')
       if (await db.collection('refunds').findOne({ bookingId: b.bookingId })) {
         return NextResponse.json({ ok: false, code: 'exists' }, { status: 409 })
+      }
+      if (booking.status === 'pending' || booking.status === 'paid') {
+        const flipped = await db.collection('bookings').updateOne(
+          { _id: b.bookingId, status: { $in: ['pending', 'paid'] } },
+          {
+            $set: {
+              status: 'refund-done',
+              dayCancel: booking.date,
+              dayCancelSport: scope.sport,
+              dayCancelCourt: scope.court,
+              dayCancelStart: scope.start,
+              dayCancelEnd: scope.end,
+            },
+          },
+        )
+        if ((flipped.matchedCount ?? 0) === 0) return NextResponse.json({ ok: false, code: 'taken' }, { status: 409 })
       }
       await db.collection('refunds').insertOne({
         _id: id,

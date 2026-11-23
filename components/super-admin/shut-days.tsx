@@ -55,15 +55,8 @@ export interface ShutDaysCopy {
   withBookingsTitle: string
   withBookingsLine: string
   withBookingsYes: string
-  reopenStampedTitle: string
-  reopenStampedLine: string
-  reopenStampedYes: string
-  skippedLabel: string
-  refundedTitle: string
-  reopenedTitle: string
   dayElapsedLabel: string
   dayInvalidLabel: string
-  dayNothingLabel: string
   dayBusyLabel: string
   dayRetryLabel: string
 }
@@ -95,7 +88,6 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [addConfirm, setAddConfirm] = useState<number | null>(null)
-  const [revertStamped, setRevertStamped] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = async () => {
@@ -164,6 +156,23 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
 
   const [reason, setReason] = useState<string | null>(null)
 
+  const postShutDay = async (): Promise<boolean> => {
+    const res = await authedFetch('/api/super-admin/closures', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date, note: note.trim(), sport: null, court: null, start: null, end: null }),
+      session: true,
+    })
+    if (!res.ok) {
+      const data = await res.json().catch(() => null)
+      setReason(reasonMessage(typeof data?.code === 'string' ? data.code : null))
+      setFailed(true)
+      setAddConfirm(null)
+      return false
+    }
+    return true
+  }
+
   const onAdd = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
@@ -177,8 +186,8 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
     setReason(null)
     setAddConfirm(null)
     try {
-      // A shut day with live bookings refunds them — the confirm names
-      // the count first so the tap stays deliberate.
+      // Shutting only ever blocks — it never marks or refunds. The count
+      // just tells the staff how many handovers wait below.
       const probe = await authedFetch(`/api/super-admin/bookings/day-cancel?date=${date}`, { session: true })
       if (probe.ok) {
         const data = await probe.json().catch(() => null)
@@ -187,18 +196,7 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
           return
         }
       }
-      const res = await authedFetch('/api/super-admin/closures', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date, note: note.trim(), sport: null, court: null, start: null, end: null }),
-        session: true,
-      })
-      if (!res.ok) {
-        const data = await res.json().catch(() => null)
-        setReason(reasonMessage(typeof data?.code === 'string' ? data.code : null))
-        setFailed(true)
-        return
-      }
+      if (!(await postShutDay())) return
       toast.show({ title: copy.savedTitle, body: '', tone: 'success' })
       setNote('')
       await load()
@@ -207,83 +205,16 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
     }
   }
 
-  const onAddRefunds = async () => {
+  const onAddConfirm = async () => {
     if (busy) return
     setBusy(true)
     setFailed(false)
     setReason(null)
     try {
-      const res = await authedFetch('/api/super-admin/bookings/day-cancel', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date, note: note.trim() }),
-        session: true,
-      })
-      if (!res.ok) {
-        const data = await res.json().catch(() => null)
-        setReason(reasonMessage(typeof data?.code === 'string' ? data.code : null))
-        setFailed(true)
-        setAddConfirm(null)
-        return
-      }
-      toast.show({ title: copy.refundedTitle, body: '', tone: 'success' })
+      if (!(await postShutDay())) return
+      toast.show({ title: copy.savedTitle, body: '', tone: 'success' })
       setNote('')
       setAddConfirm(null)
-      await load()
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const onReopenTap = async (row: DayRow) => {
-    if (!row.id || busy) return
-    if (!row.dayCancel) {
-      setConfirmId(row.id)
-      setRevertStamped(null)
-      return
-    }
-    setBusy(true)
-    setFailed(false)
-    setReason(null)
-    try {
-      // A stamped shutdown carries refunds — reopening offers them back.
-      const probe = await authedFetch(`/api/super-admin/bookings/day-cancel?date=${row.date}`, { session: true })
-      const data = probe.ok ? await probe.json().catch(() => null) : null
-      setConfirmId(row.id)
-      setRevertStamped(typeof data?.stamped === 'number' ? data.stamped : 0)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const onReopenRefunds = async (id: string | null) => {
-    if (!id || busy) return
-    setBusy(true)
-    try {
-      const row = rows.find((r) => r.id === id)
-      const res = await authedFetch('/api/super-admin/bookings/day-revert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: row?.date ?? date }),
-        session: true,
-      })
-      if (!res.ok) {
-        const data = await res.json().catch(() => null)
-        const code = typeof data?.code === 'string' ? data.code : null
-        setReason(code === 'invalid' ? copy.dayNothingLabel : reasonMessage(code))
-        setFailed(true)
-        setConfirmId(null)
-        setRevertStamped(null)
-        return
-      }
-      const data = await res.json().catch(() => null)
-      toast.show({
-        title: copy.reopenedTitle,
-        body: Array.isArray(data?.skipped) && data.skipped.length > 0 ? copy.skippedLabel : '',
-        tone: 'success',
-      })
-      setConfirmId(null)
-      setRevertStamped(null)
       await load()
     } finally {
       setBusy(false)
@@ -327,40 +258,26 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
       <ul className="mt-4 space-y-2">
         {rows.map((r) =>
           confirmId === r.id ? (
-            <li key={r.id ?? r.date} className={`rounded-2xl p-3.5 ring-1 ${revertStamped !== null ? 'bg-teal-400/[0.07] ring-teal-300/40' : 'bg-red/10 ring-red/40'}`}>
-              {revertStamped !== null ? (
-                <>
-                  <p className="text-[13px] font-extrabold text-teal-100">
-                    {copy.reopenStampedTitle} · {r.date}
-                  </p>
-                  <p className="mt-0.5 text-xs font-semibold text-teal-100/80 tabular-nums">
-                    <span className="text-sm font-black text-teal-100">{revertStamped}</span> {copy.reopenStampedLine}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="text-[13px] font-extrabold text-red-100">
-                    {copy.confirmTitle} · {r.date}
-                  </p>
-                  <p className="mt-0.5 text-xs font-semibold text-red-200/80">{copy.confirmBody}</p>
-                </>
-              )}
+            <li key={r.id ?? r.date} className="rounded-2xl bg-red/10 p-3.5 ring-1 ring-red/40">
+              <p className="text-[13px] font-extrabold text-red-100">
+                {copy.confirmTitle} · {r.date}
+              </p>
+              <p className="mt-0.5 text-xs font-semibold text-red-200/80">{copy.confirmBody}</p>
               <div className="mt-2 flex gap-2">
                 <button
                   suppressHydrationWarning
                   type="button"
-                  onClick={() => (revertStamped !== null ? onReopenRefunds(r.id) : onReopen(r.id))}
+                  onClick={() => onReopen(r.id)}
                   disabled={busy}
-                  className={`${btn} px-5 text-white hover:scale-[1.02] ${revertStamped !== null ? 'bg-teal-500 text-[#06281f]' : 'bg-red'}`}
+                  className={`${btn} bg-red px-5 text-white hover:scale-[1.02]`}
                 >
-                  {revertStamped !== null ? copy.reopenStampedYes : copy.confirmLabel}
+                  {copy.confirmLabel}
                 </button>
                 <button
                   suppressHydrationWarning
                   type="button"
                   onClick={() => {
                     setConfirmId(null)
-                    setRevertStamped(null)
                   }}
                   disabled={busy}
                   className={`${btn} text-white/70 ring-white/15 hover:bg-white/[0.05]`}
@@ -378,21 +295,19 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
               <div className="flex items-center gap-3">
               <p className="text-[14px] font-black tracking-tight text-white">{r.date}</p>
               <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-300">{r.note}</p>
-              {r.dayCancel && (
-                <button
-                  suppressHydrationWarning
-                  type="button"
-                  onClick={() => setExpanded(expanded === (r.id ?? r.date) ? null : (r.id ?? r.date))}
-                  aria-expanded={expanded === (r.id ?? r.date)}
-                  className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40 transition-all hover:bg-teal-400/20"
-                >
-                  {copy.refundsTitleLabel}
-                </button>
-              )}
               <button
                 suppressHydrationWarning
                 type="button"
-                onClick={() => onReopenTap(r)}
+                onClick={() => setExpanded(expanded === (r.id ?? r.date) ? null : (r.id ?? r.date))}
+                aria-expanded={expanded === (r.id ?? r.date)}
+                className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40 transition-all hover:bg-teal-400/20"
+              >
+                {copy.refundsTitleLabel}
+              </button>
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={() => setConfirmId(r.id)}
                 disabled={busy}
                 aria-label={`${copy.reopenLabel} ${r.date}`}
                 className={`${btn} shrink-0 text-white/70 ring-white/15 hover:bg-white/[0.05] hover:text-white`}
@@ -400,7 +315,7 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
                 {copy.reopenLabel}
               </button>
               </div>
-              {r.dayCancel && expanded === (r.id ?? r.date) && (
+              {expanded === (r.id ?? r.date) && (
                 <RefundBox
                   date={r.date}
                   sport={null}
@@ -508,7 +423,7 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
             <button
               suppressHydrationWarning
               type="button"
-              onClick={onAddRefunds}
+              onClick={onAddConfirm}
               disabled={busy}
               aria-disabled={busy}
               className="flex min-h-[52px] items-center justify-center rounded-2xl bg-red px-4 text-[14px] font-black text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"

@@ -99,7 +99,10 @@ export function RefundBox({
     [date, sport, court, start, end],
   )
 
+  // One-shot page fetch on mount; every update after that is event-driven
+  // (pager taps, saved refunds), guarded by request ids — no render loop.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(1)
   }, [load])
 
@@ -148,6 +151,7 @@ export function RefundBox({
               bookingId={b.id}
               paidPaise={b.paidPaise}
               refund={b.refund}
+              scope={{ sport, court, start, end }}
               copy={copy}
               onSaved={() => load(pageNum)}
             />

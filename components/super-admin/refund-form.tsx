@@ -41,12 +41,14 @@ export function RefundForm({
   bookingId,
   paidPaise,
   refund,
+  scope,
   copy,
   onSaved,
 }: {
   bookingId: string
   paidPaise: number
   refund: RefundRow | null
+  scope: { sport: string | null; court: string | null; start: string | null; end: string | null } | null
   copy: RefundCopy
   onSaved?: () => void
 }) {
@@ -97,7 +99,16 @@ export function RefundForm({
         body: JSON.stringify(
           refund
             ? { id: refund.id, amountPaise: paise, method: mode, note: note.trim() }
-            : { bookingId, amountPaise: paise, method: mode, note: note.trim() },
+            : {
+                bookingId,
+                amountPaise: paise,
+                method: mode,
+                note: note.trim(),
+                sport: scope?.sport ?? null,
+                court: scope?.court ?? null,
+                start: scope?.start ?? null,
+                end: scope?.end ?? null,
+              },
         ),
       })
       if (!res.ok) {
