@@ -7,6 +7,7 @@ import { CancelBookingButton } from '@/components/super-admin/cancel-booking-but
 import { RestoreBookingButton } from '@/components/super-admin/restore-booking-button'
 import {
   getBooking,
+  getClosures,
   getCourts,
   getExtraChargesByBooking,
   getPaymentsByBooking,
@@ -14,6 +15,7 @@ import {
   getSports,
   getUi,
 } from '@/data/site'
+import { closureForBlock } from '@/lib/closures'
 
 export const dynamic = 'force-dynamic'
 
@@ -59,14 +61,23 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
   const { id } = await params
   const [ui, sports, booking] = await Promise.all([getUi(), getSports(), getBooking(id)])
   if (!booking) notFound()
-  const [courts, payments, charges, refunds] = await Promise.all([
+  const [courts, payments, charges, refunds, closures] = await Promise.all([
     getCourts(booking.sportSlug),
     getPaymentsByBooking(booking.id),
     getExtraChargesByBooking(booking.id),
     getRefundsByBooking(booking.id),
+    getClosures(),
   ])
   const court = courts.find((c: { id: string }) => c.id === booking.courtId)
   const sport = sports.find((s: { slug: string }) => s.slug === booking.sportSlug)
+  const shut =
+    booking.status !== 'refund-done' &&
+    closureForBlock(
+      (closures as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null; note: string }>).filter(
+        (c) => c.date === booking.date,
+      ),
+      { sportId: (court as { sportId?: string } | undefined)?.sportId ?? booking.sportSlug, courtId: booking.courtId, start: booking.slotStart },
+    ) !== null
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   const s = ui.staff
@@ -124,6 +135,12 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
                     ? s.bookingsRefundDoneLabel
                     : s.bookingsCancelledLabel}
             </p>
+            {shut && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-amber-200 ring-1 ring-amber-400/40">
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                {s.bookingsShutLabel}
+              </p>
+            )}
             {typeof booking.cancelReason === 'string' && booking.cancelReason.length > 0 && (
               <p className="mt-2 text-[13px] font-semibold leading-relaxed text-white/60">
                 <span className="font-extrabold text-white/40">{ui.order.cancelReasonLabel}: </span>

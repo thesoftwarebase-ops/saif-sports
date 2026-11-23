@@ -104,6 +104,7 @@ export default async function SuperAdminBookingsPage({
           yearLabel: s.bookingsYearLabel,
           chargesTitle: s.bookingsChargesTitle,
           paidRowLabel: s.bookingsPaidRowLabel,
+          shutLabel: s.bookingsShutLabel,
           tabActiveLabel: s.bookingsTabActiveLabel,
           tabCompletedLabel: s.bookingsTabCompletedLabel,
           emptyLabel: s.bookingsEmptyLabel,
@@ -151,12 +152,18 @@ async function enrich(
   const sportName = new Map<string, string>()
   sports.forEach((s: { slug: string; name: string }, i: number) => {
     sportName.set(s.slug, s.name)
-    for (const c of courtsBySport[i] as Array<{ id: string; name: string }>) courtName.set(c.id, c.name)
+    for (const c of courtsBySport[i] as Array<{ id: string; name: string; sportId?: string }>) {
+      courtName.set(c.id, c.name)
+      courtSport.set(c.id, c.sportId ?? s.slug)
+    }
   })
   const avatarPath = new Map<string, string>()
   for (const a of avatars as Array<{ id: string; path: string }>) avatarPath.set(a.id, a.path)
-  const { getExtraChargesByBooking } = await import('@/data/site')
+  const { getExtraChargesByBooking, getClosures } = await import('@/data/site')
+  const { closureForBlock } = await import('@/lib/closures.js')
   const chargesByBooking = await Promise.all(items.map((b) => getExtraChargesByBooking(b.id)))
+  const allClosures = (await getClosures()) as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null; note: string }>
+  const courtSport = new Map<string, string>()
   const chargesMap = new Map<string, number>()
   items.forEach((b, i) => {
     const open = (chargesByBooking[i] as Array<{ amountPaise: number; status: string; paymentMode: string }>).filter(
@@ -166,6 +173,11 @@ async function enrich(
   })
   return items.map((b) => {
     const who = usersByPhone.get(b.userPhone) as { username?: string; avatarId?: string | null } | undefined
+    const shut =
+      closureForBlock(
+        allClosures.filter((c) => c.date === b.date),
+        { sportId: courtSport.get(b.courtId) ?? b.sportSlug, courtId: b.courtId, start: b.slotStart },
+      ) !== null
     return {
       ...b,
       playerName: who?.username || b.customerName,
@@ -173,6 +185,7 @@ async function enrich(
       sportName: sportName.get(b.sportSlug) ?? b.sportSlug,
       courtName: courtName.get(b.courtId) ?? '',
       chargesPaise: chargesMap.get(b.id) ?? 0,
+      shut,
     }
   })
 }

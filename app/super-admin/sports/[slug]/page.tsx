@@ -247,7 +247,7 @@ export default async function SuperAdminSportPage({ params }: { params: Promise<
             refundEditLabel: staff.refundEditLabel,
             refundSavedTitle: staff.refundSavedTitle,
             refundErrLabel: staff.refundErrLabel,
-            refundErrAmountLabel: staff.refundErrAmountLabel,
+
             refundsTitleLabel: staff.refundsTitleLabel,
             refundsEmptyLabel: staff.refundsEmptyLabel,
             refundsLoadingLabel: staff.refundsLoadingLabel,

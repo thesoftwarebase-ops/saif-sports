@@ -52,7 +52,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { getBookingsPage, getSports, getCourts, getUsersByPhones, getAvatars, getExtraChargesByBooking } = await import('@/data/site')
+    const { getBookingsPage, getSports, getCourts, getUsersByPhones, getAvatars, getExtraChargesByBooking, getClosures } = await import('@/data/site')
+    const { closureForBlock } = await import('@/lib/closures.js')
     const [sports, booked, otherTotal] = await Promise.all([
       getSports(),
       getBookingsPage({ statuses: [...TABS[tab]], date: date || null, phone, page, limit: PAGE_SIZE, splitCharges: true }),
@@ -62,11 +63,16 @@ export async function GET(request: Request) {
     ])
     const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
     const courtName = new Map<string, string>()
+    const courtSport = new Map<string, string>()
     const sportName = new Map<string, string>()
     sports.forEach((s: { slug: string; name: string }, i: number) => {
       sportName.set(s.slug, s.name)
-      for (const c of courtsBySport[i] as Array<{ id: string; name: string }>) courtName.set(c.id, c.name)
+      for (const c of courtsBySport[i] as Array<{ id: string; name: string; sportId?: string }>) {
+        courtName.set(c.id, c.name)
+        courtSport.set(c.id, c.sportId ?? s.slug)
+      }
     })
+    const allClosures = (await getClosures()) as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null; note: string }>
     const usersByPhone = await getUsersByPhones(booked.items.map((b: { userPhone: string }) => b.userPhone))
     const avatars = await getAvatars()
     const chargesByBooking = await Promise.all(
@@ -104,6 +110,10 @@ export async function GET(request: Request) {
         paidPaise: number
       }) => {
         const who = usersByPhone.get(b.userPhone) as { username?: string; avatarId?: string | null } | undefined
+        const shut = closureForBlock(
+          allClosures.filter((c) => c.date === b.date),
+          { sportId: courtSport.get(b.courtId) ?? b.sportSlug, courtId: b.courtId, start: b.slotStart },
+        )
         return {
           ...b,
           playerName: who?.username || b.customerName,
@@ -111,6 +121,7 @@ export async function GET(request: Request) {
           sportName: sportName.get(b.sportSlug) ?? b.sportSlug,
           courtName: courtName.get(b.courtId) ?? '',
           chargesPaise: chargesMap.get(b.id) ?? 0,
+          shut: shut !== null,
         }
       },
     )

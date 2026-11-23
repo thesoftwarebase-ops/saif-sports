@@ -3,7 +3,8 @@ import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft, Check, X } from 'lucide-react'
 import { PendingPayButton } from '@/components/pending/pending-pay-button'
-import { getCourts, getOrderReceipt, getSports, getUi } from '@/data/site'
+import { getClosures, getCourts, getOrderReceipt, getSports, getUi } from '@/data/site'
+import { closureForBlock } from '@/lib/closures'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,10 +52,14 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
 
   const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
   const courtName = new Map<string, string>()
+  const courtSport = new Map<string, string>()
   const sportName = new Map<string, string>()
   sports.forEach((s: { slug: string; name: string }, i: number) => {
     sportName.set(s.slug, s.name)
-    for (const c of courtsBySport[i] as Array<{ id: string; name: string }>) courtName.set(c.id, c.name)
+    for (const c of courtsBySport[i] as Array<{ id: string; name: string; sportId?: string }>) {
+      courtName.set(c.id, c.name)
+      courtSport.set(c.id, c.sportId ?? s.slug)
+    }
   })
   const { getPaymentsByBooking } = await import('@/data/site')
   const paysByBooking = await Promise.all(receipt.bookings.map((b: { id: string }) => getPaymentsByBooking(b.id)))
@@ -114,6 +119,17 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
   const cancelNote = (receipt.bookings as Array<{ cancelReason?: string }>)
     .map((b) => b.cancelReason)
     .find((r) => typeof r === 'string' && r.length > 0) ?? null
+  const closures = (await getClosures()) as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null; note: string }>
+  const shutByBooking = new Map<string, boolean>(
+    (receipt.bookings as Array<{ id: string; sportSlug: string; courtId: string; date: string; slotStart: string; status: string }>).map((b) => [
+      b.id,
+      b.status !== 'refund-done' &&
+        closureForBlock(
+          closures.filter((c) => c.date === b.date),
+          { sportId: courtSport.get(b.courtId) ?? b.sportSlug, courtId: b.courtId, start: b.slotStart },
+        ) !== null,
+    ]),
+  )
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
@@ -302,6 +318,12 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
                   <span className="mt-0.5 block truncate text-[12px] font-semibold text-white/50">
                     {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
                   </span>
+                  {shutByBooking.get(b.id) === true && (
+                    <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-amber-200 ring-1 ring-amber-400/40">
+                      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                      {o.shutLabel}
+                    </span>
+                  )}
                 </span>
                 <span className="shrink-0 text-[14px] font-black text-white tabular-nums">{inr(b.amountPaise)}</span>
               </li>

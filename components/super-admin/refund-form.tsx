@@ -1,11 +1,12 @@
 'use client'
 
 /*
- * Refund recorder for the staff booking room: amount returned (₹ in,
- * paise out, capped at what the player paid) + hand (cash/GPay) +
- * optional note, add or edit in place. One row per booking — a second
- * record is refused, edits fix the first. Failures name the exact
- * field and red-ring it. Saves refresh the room server-side.
+ * Refund recorder: one tick per handover, entered by the super-admin.
+ * The amount is automatic — exactly what the player paid, no typing.
+ * Pick the hand (cash/GPay), add an optional note, save: the booking
+ * flips to refund-done and the money row is written in the same call.
+ * One row per booking — a second record is refused, edits fix mode or
+ * note. Saves refresh the list in place.
  */
 
 import { useState } from 'react'
@@ -34,7 +35,6 @@ export interface RefundCopy {
   editLabel: string
   savedTitle: string
   errLabel: string
-  errAmountLabel: string
 }
 
 export function RefundForm({
@@ -53,43 +53,32 @@ export function RefundForm({
   onSaved?: () => void
 }) {
   const router = useRouter()
-  const [rupees, setRupees] = useState('')
   const [mode, setMode] = useState<'cash' | 'gpay'>('cash')
   const [note, setNote] = useState('')
-  const [fieldError, setFieldError] = useState<'amount' | null>(null)
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [editing, setEditing] = useState(false)
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+  const amount = refund?.amountPaise ?? paidPaise
 
   const startEdit = () => {
     if (!refund) return
-    setRupees(String(refund.amountPaise / 100))
     setMode(refund.method === 'gpay' ? 'gpay' : 'cash')
     setNote(refund.note ?? '')
-    setFieldError(null)
     setFailed(false)
     setSaved(false)
     setEditing(true)
   }
 
   const reset = () => {
-    setRupees('')
     setMode('cash')
     setNote('')
-    setFieldError(null)
     setEditing(false)
   }
 
   const save = async () => {
     if (saving) return
-    const paise = Math.round(Number(rupees) * 100)
-    if (!rupees || !Number.isFinite(Number(rupees)) || !Number.isInteger(paise) || paise <= 0 || paise > paidPaise) {
-      setFieldError('amount')
-      return
-    }
-    setFieldError(null)
     setFailed(false)
     setSaving(true)
     try {
@@ -98,10 +87,10 @@ export function RefundForm({
         method: refund ? 'PATCH' : 'POST',
         body: JSON.stringify(
           refund
-            ? { id: refund.id, amountPaise: paise, method: mode, note: note.trim() }
+            ? { id: refund.id, amountPaise: refund.amountPaise, method: mode, note: note.trim() }
             : {
                 bookingId,
-                amountPaise: paise,
+                amountPaise: paidPaise,
                 method: mode,
                 note: note.trim(),
                 sport: scope?.sport ?? null,
@@ -112,8 +101,6 @@ export function RefundForm({
         ),
       })
       if (!res.ok) {
-        const data = await res.json().catch(() => null)
-        setFieldError(data?.field === 'amountPaise' ? 'amount' : null)
         setFailed(true)
         setSaving(false)
         return
@@ -155,41 +142,15 @@ export function RefundForm({
 
   return (
     <div className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-3.5 ring-1 ring-white/10">
-      <p className="text-[14px] font-extrabold text-white">
-        {editing ? `${copy.editLabel}` : copy.recordLabel}
-      </p>
+      <p className="text-[14px] font-extrabold text-white">{editing ? `${copy.editLabel}` : copy.recordLabel}</p>
 
-      <label htmlFor="rf-amount" className="mt-3 block text-[12px] font-extrabold text-white/70">
-        {copy.amountLabel}
-      </label>
-      <div
-        className={`mt-1.5 flex min-h-[52px] items-center rounded-2xl bg-white/[0.04] px-4 ring-1 focus-within:ring-2 focus-within:ring-red ${
-          fieldError === 'amount' ? 'ring-2 ring-red' : 'ring-white/10'
-        }`}
-      >
-        <span aria-hidden className="text-[14px] font-black text-white/45">
-          ₹
-        </span>
-        <input
-          id="rf-amount"
-          suppressHydrationWarning
-          value={rupees}
-          onChange={(e) => {
-            setRupees(e.target.value.replace(/[^0-9.]/g, ''))
-            setFieldError(null)
-          }}
-          placeholder={String(paidPaise / 100)}
-          inputMode="decimal"
-          aria-invalid={fieldError === 'amount'}
-          className="w-full bg-transparent px-2 text-[15px] font-black text-white tabular-nums placeholder:text-white/30 focus:outline-none"
-        />
+      <div className="mt-2.5 flex items-end justify-between gap-3 rounded-2xl bg-white/[0.03] px-4 py-3 ring-1 ring-white/10">
+        <div className="min-w-0">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/45">{copy.amountLabel}</p>
+          <p className="mt-0.5 text-[26px] font-black leading-none text-white tabular-nums">{inr(amount)}</p>
+        </div>
+        <p className="max-w-[45%] text-right text-[11px] font-semibold leading-snug text-white/40">{copy.amountHint}</p>
       </div>
-      <p className="mt-1.5 text-xs text-white/45">{copy.amountHint}</p>
-      {fieldError === 'amount' && (
-        <p role="alert" className="mt-1.5 text-[12px] font-bold text-red-200">
-          {copy.errAmountLabel}
-        </p>
-      )}
 
       <p className="mt-3 text-[12px] font-extrabold text-white/70">{copy.modeLabel}</p>
       <div className="mt-1.5 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={copy.modeLabel}>
@@ -251,10 +212,7 @@ export function RefundForm({
           aria-disabled={saving}
           className="flex min-h-[52px] flex-1 items-center justify-center rounded-2xl bg-red px-5 text-[14px] font-extrabold text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
         >
-          {copy.saveLabel}
-          {rupees && Number.isFinite(Number(rupees)) && Number(rupees) > 0 ? (
-            <span className="tabular-nums"> · {inr(Math.round(Number(rupees) * 100))}</span>
-          ) : null}
+          {copy.saveLabel} <span className="tabular-nums">· {inr(amount)}</span>
         </button>
         {editing && (
           <button

@@ -32,6 +32,7 @@ export interface BrowserBooking {
   amountPaise: number
   paidPaise: number
   chargesPaise: number
+  shut: boolean
 }
 
 export interface BrowserCopy {
@@ -59,6 +60,7 @@ export interface BrowserCopy {
   yearLabel: string
   chargesTitle: string
   paidRowLabel: string
+  shutLabel: string
 }
 
 function isoDay(y: number, m: number, d: number) {
@@ -635,6 +637,12 @@ export function BookingsBrowser({
                             : copy.cancelledLabel}
                     </span>
                   </div>
+                  {b.shut && b.status !== 'refund-done' && (
+                    <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-amber-200 ring-1 ring-amber-400/40">
+                      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                      {copy.shutLabel}
+                    </p>
+                  )}
                   <div className="mt-2 flex items-end justify-between gap-3 border-t border-white/[0.07] pt-2">
                     <div className="min-w-0">
                       <p className="truncate text-[13px] font-bold text-white tabular-nums">

@@ -80,7 +80,7 @@ export interface SlotsGridCopy {
   refundEditLabel: string
   refundSavedTitle: string
   refundErrLabel: string
-  refundErrAmountLabel: string
+
   refundsTitleLabel: string
   refundsEmptyLabel: string
   refundsLoadingLabel: string
@@ -181,7 +181,6 @@ export function SlotsGrid({
     editLabel: copy.refundEditLabel,
     savedTitle: copy.refundSavedTitle,
     errLabel: copy.refundErrLabel,
-    errAmountLabel: copy.refundErrAmountLabel,
     paidRowLabel: copy.refundsPaidRowLabel,
     titleLabel: copy.refundsTitleLabel,
     emptyLabel: copy.refundsEmptyLabel,

@@ -45,7 +45,7 @@ export interface ShutDaysCopy {
   refundEditLabel: string
   refundSavedTitle: string
   refundErrLabel: string
-  refundErrAmountLabel: string
+
   refundsTitleLabel: string
   refundsEmptyLabel: string
   refundsLoadingLabel: string
@@ -355,7 +355,6 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
                     editLabel: copy.refundEditLabel,
                     savedTitle: copy.refundSavedTitle,
                     errLabel: copy.refundErrLabel,
-                    errAmountLabel: copy.refundErrAmountLabel,
                     paidRowLabel: copy.refundsPaidRowLabel,
                     titleLabel: copy.refundsTitleLabel,
                     emptyLabel: copy.refundsEmptyLabel,

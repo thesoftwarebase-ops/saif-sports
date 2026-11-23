@@ -135,26 +135,38 @@ export function RefundBox({
       </p>
       <ul className="mt-2 space-y-2">
         {rows.map((b) => (
-          <li key={b.id} className="rounded-xl bg-black/30 px-3 py-2.5 ring-1 ring-white/10">
-            <div className="flex items-center justify-between gap-2">
-              <p className="min-w-0 truncate text-[13px] font-bold text-white">
-                {b.playerName} <span className="font-semibold text-white/45 tabular-nums">{b.userPhone}</span>
-              </p>
-              <p className="shrink-0 text-[12px] font-black text-white tabular-nums">
-                {fmtRange(b.slotStart, b.slotEnd)}
-              </p>
+          <li
+            key={b.id}
+            className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.015] transition-all hover:border-white/20"
+          >
+            <div className="flex items-center gap-3 px-3.5 pt-3.5">
+              <span
+                aria-hidden
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red/10 text-base font-black text-red-200 ring-1 ring-red/50"
+              >
+                {(b.playerName.trim().charAt(0) || '?').toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-extrabold text-white">{b.playerName}</p>
+                <p className="truncate text-[11px] font-semibold text-white/45 tabular-nums">{b.userPhone}</p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-[13px] font-black text-white tabular-nums">{fmtRange(b.slotStart, b.slotEnd)}</p>
+                <p className="mt-0.5 text-[11px] font-bold text-emerald-200/80 tabular-nums">
+                  {copy.paidRowLabel} {inr(b.paidPaise)}
+                </p>
+              </div>
             </div>
-            <p className="mt-0.5 text-[11px] font-bold text-white/45 tabular-nums">
-              {copy.paidRowLabel} {inr(b.paidPaise)}
-            </p>
-            <RefundForm
-              bookingId={b.id}
-              paidPaise={b.paidPaise}
-              refund={b.refund}
-              scope={{ sport, court, start, end }}
-              copy={copy}
-              onSaved={() => load(pageNum)}
-            />
+            <div className="px-3.5 pb-3.5">
+              <RefundForm
+                bookingId={b.id}
+                paidPaise={b.paidPaise}
+                refund={b.refund}
+                scope={{ sport, court, start, end }}
+                copy={copy}
+                onSaved={() => load(pageNum)}
+              />
+            </div>
           </li>
         ))}
       </ul>

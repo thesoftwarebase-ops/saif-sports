@@ -1110,3 +1110,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   refund. Live: shut-no-mark, tick flips+stamps, dup 409, over/bad-mode 422,
   no-shut/wrong-scope/cancelled/zero-paid refused, edit works, venue-wide
   paging 5+5, room shows line with no form; wiped to zero.
+  Refined: no amount entry — the tick shows the paid sum auto-filled and the
+  server still caps 1..paid; checklist rows are cards (avatar dot, slot +
+  paid); shut reflects back everywhere with a "Shut — refund to follow" tag
+  (player Current list, receipt lines, staff list cards, detail room; list
+  JSON carries `shut`). Live: paging 5+2, tick flips+stamps+records, dup 409,
+  bad-mode/over-paid/wrong-scope/no-shut/cancelled/zero-paid 422s, PATCH edit,
+  both lists flag shut, room + pending + receipt show the tag; wiped to zero.
