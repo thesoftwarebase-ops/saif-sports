@@ -37,15 +37,23 @@ function limited(ip: string) {
   return Math.ceil((record.reset - now) / 1000)
 }
 
-type Scope = { sport: string | null; court: string | null }
+type Scope = { sport: string | null; court: string | null; start: string | null; end: string | null }
 
-function scopeOf(body: { sport?: unknown; court?: unknown }): Scope | null {
+function scopeOf(body: { sport?: unknown; court?: unknown; start?: unknown; end?: unknown }): Scope | null {
   const sport = body.sport ?? null
   const court = body.court ?? null
+  const start = body.start ?? null
+  const end = body.end ?? null
   if (sport !== null && (typeof sport !== 'string' || !sport)) return null
   if (court !== null && (typeof court !== 'string' || !court)) return null
   if (court !== null && sport === null) return null
-  return { sport, court }
+  if (start !== null || end !== null) {
+    if (court === null) return null
+    if (typeof start !== 'string' || typeof end !== 'string') return null
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) return null
+    if (start >= end) return null
+  }
+  return { sport, court, start, end }
 }
 
 function covers(
@@ -94,24 +102,40 @@ export async function POST(request: Request) {
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
-  const scope = scopeOf(body as { sport?: unknown; court?: unknown })
+  const scope = scopeOf(body as { sport?: unknown; court?: unknown; start?: unknown; end?: unknown })
   if (!scope) return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
 
-  const mine = (s: Scope) => s.sport === scope.sport && s.court === scope.court
+  const mine = (s: Scope) =>
+    s.sport === scope.sport && s.court === scope.court && s.start === scope.start && s.end === scope.end
+
+  const stampMatches = (b: {
+    dayCancel?: string
+    dayCancelSport?: string | null
+    dayCancelCourt?: string | null
+    dayCancelStart?: string | null
+    dayCancelEnd?: string | null
+  }) =>
+    b.dayCancel === date &&
+    (b.dayCancelSport ?? null) === scope.sport &&
+    (b.dayCancelCourt ?? null) === scope.court &&
+    (b.dayCancelStart ?? null) === scope.start &&
+    (b.dayCancelEnd ?? null) === scope.end
 
   try {
     if (process.env.DATA_PROVIDER !== 'atlas') {
       const { bookings } = await import('@/data/mock/booking/bookings.js')
       const rows = bookings as unknown as Array<
-        Stamped & { date?: string; dayCancel?: string; dayCancelSport?: string | null; dayCancelCourt?: string | null }
+        Stamped & {
+          date?: string
+          dayCancel?: string
+          dayCancelSport?: string | null
+          dayCancelCourt?: string | null
+          dayCancelStart?: string | null
+          dayCancelEnd?: string | null
+        }
       >
       const stamped = rows.filter(
-        (b) =>
-          b.date === date &&
-          b.status === 'refund-done' &&
-          b.dayCancel === date &&
-          (b.dayCancelSport ?? null) === scope.sport &&
-          (b.dayCancelCourt ?? null) === scope.court,
+        (b) => b.date === date && b.status === 'refund-done' && stampMatches(b),
       )
       const { closures } = await import('@/data/mock/booking/closures.js')
       const shuts = closures as Array<{
@@ -124,12 +148,19 @@ export async function POST(request: Request) {
         dayCancel?: string
         dayCancelSport?: string | null
         dayCancelCourt?: string | null
+        dayCancelStart?: string | null
+        dayCancelEnd?: string | null
       }>
       const otherStamps = shuts.filter(
         (c) =>
           c.date === date &&
           typeof c.dayCancel === 'string' &&
-          !mine({ sport: c.dayCancelSport ?? null, court: c.dayCancelCourt ?? null }),
+          !mine({
+            sport: c.dayCancelSport ?? null,
+            court: c.dayCancelCourt ?? null,
+            start: c.dayCancelStart ?? null,
+            end: c.dayCancelEnd ?? null,
+          }),
       )
       const live = rows.filter((b) => b.status === 'pending' || b.status === 'paid')
       let restored = 0
@@ -147,13 +178,24 @@ export async function POST(request: Request) {
         delete b.dayCancel
         delete b.dayCancelSport
         delete b.dayCancelCourt
+        delete b.dayCancelStart
+        delete b.dayCancelEnd
         restored += 1
       }
       let shutGone = false
       if (skipped.length === 0) {
         for (let i = shuts.length - 1; i >= 0; i--) {
           const c = shuts[i]!
-          if (c.date === date && mine({ sport: c.dayCancelSport ?? null, court: c.dayCancelCourt ?? null }) && typeof c.dayCancel === 'string') {
+          if (
+            c.date === date &&
+            mine({
+              sport: c.dayCancelSport ?? null,
+              court: c.dayCancelCourt ?? null,
+              start: c.dayCancelStart ?? null,
+              end: c.dayCancelEnd ?? null,
+            }) &&
+            typeof c.dayCancel === 'string'
+          ) {
             shuts.splice(i, 1)
             shutGone = true
           }
@@ -169,9 +211,18 @@ export async function POST(request: Request) {
     const base: Record<string, unknown> = { date }
     if (scope.sport !== null) base.sportSlug = scope.sport
     if (scope.court !== null) base.courtId = scope.court
+    if (scope.start !== null) base.slotStart = { $gte: scope.start, $lt: scope.end }
     const stamped = (await db
       .collection('bookings')
-      .find({ ...base, status: 'refund-done', dayCancel: date, dayCancelSport: scope.sport, dayCancelCourt: scope.court })
+      .find({
+        ...base,
+        status: 'refund-done',
+        dayCancel: date,
+        dayCancelSport: scope.sport,
+        dayCancelCourt: scope.court,
+        dayCancelStart: scope.start,
+        dayCancelEnd: scope.end,
+      })
       .toArray()) as unknown as Stamped[]
     const live = (await db
       .collection('bookings')
@@ -189,11 +240,18 @@ export async function POST(request: Request) {
       end: string | null
       dayCancelSport?: string | null
       dayCancelCourt?: string | null
+      dayCancelStart?: string | null
+      dayCancelEnd?: string | null
     }>
     const held = (b: Stamped) =>
       otherStamps.some(
         (c) =>
-          !mine({ sport: c.dayCancelSport ?? null, court: c.dayCancelCourt ?? null }) &&
+          !mine({
+            sport: c.dayCancelSport ?? null,
+            court: c.dayCancelCourt ?? null,
+            start: c.dayCancelStart ?? null,
+            end: c.dayCancelEnd ?? null,
+          }) &&
           covers(c, { sportSlug: b.sportSlug, courtId: b.courtId, slotStart: b.slotStart }),
       )
     let restored = 0
@@ -206,8 +264,11 @@ export async function POST(request: Request) {
       const status = b.paidPaise >= b.amountPaise ? 'paid' : 'pending'
       await db.collection('bookings').updateOne(
         { _id: b._id },
-        { $set: { status }, $unset: { dayCancel: '', dayCancelSport: '', dayCancelCourt: '' } },
+        { $set: { status }, $unset: { dayCancel: '', dayCancelSport: '', dayCancelCourt: '', dayCancelStart: '', dayCancelEnd: '' } },
       )
+      // A restored row guards its slot for the rest of this run, so a
+      // second stamped row on the same slot skips instead of throwing.
+      taken.add(`${b.courtId}|${b.slotStart}`)
       restored += 1
     }
     // The shutdown stays while any of our rows are still held — the
@@ -215,7 +276,13 @@ export async function POST(request: Request) {
     // of ours remains, or when it was already stale.
     let shutGone = false
     if (skipped.length === 0) {
-      const shut = await db.collection('closures').deleteMany({ date, dayCancelSport: scope.sport, dayCancelCourt: scope.court })
+      const shut = await db.collection('closures').deleteMany({
+        date,
+        dayCancelSport: scope.sport,
+        dayCancelCourt: scope.court,
+        dayCancelStart: scope.start,
+        dayCancelEnd: scope.end,
+      })
       shutGone = (shut.deletedCount ?? 0) > 0
     }
     if (stamped.length === 0 && !shutGone) {

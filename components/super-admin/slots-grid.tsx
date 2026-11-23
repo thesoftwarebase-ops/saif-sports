@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
+import { RefundBox } from '@/components/super-admin/refund-box'
 
 export interface SlotsGridCopy {
   titleLabel: string
@@ -74,6 +75,25 @@ export interface SlotsGridCopy {
   dayNothingLabel: string
   dayBusyLabel: string
   dayRetryLabel: string
+  refundRecordLabel: string
+  refundAmountLabel: string
+  refundAmountHint: string
+  refundModeLabel: string
+  refundCashLabel: string
+  refundGPayLabel: string
+  refundNoteLabel: string
+  refundNotePlaceholder: string
+  refundSaveLabel: string
+  refundEditLabel: string
+  refundSavedTitle: string
+  refundErrLabel: string
+  refundErrAmountLabel: string
+  refundsTitleLabel: string
+  refundsEmptyLabel: string
+  refundsLoadingLabel: string
+  refundsPrevLabel: string
+  refundsNextLabel: string
+  refundsPaidRowLabel: string
 }
 
 interface SlotBlock {
@@ -152,8 +172,31 @@ export function SlotsGrid({
   const [elapsedMsg, setElapsedMsg] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmClear, setConfirmClear] = useState<'day' | 'all' | null>(null)
-  const [shutConfirm, setShutConfirm] = useState<{ kind: 'sport' | 'court'; courtId?: string; live: number } | null>(null)
+  const [shutConfirm, setShutConfirm] = useState<{ kind: 'sport' | 'court' | 'block'; courtId?: string; start?: string; end?: string; live: number; note: string } | null>(null)
   const [reopenRevert, setReopenRevert] = useState<{ id: string; stamped: number } | null>(null)
+  const [expandedRefund, setExpandedRefund] = useState<string | null>(null)
+
+  const refundBoxCopy = {
+    recordLabel: copy.refundRecordLabel,
+    amountLabel: copy.refundAmountLabel,
+    amountHint: copy.refundAmountHint,
+    modeLabel: copy.refundModeLabel,
+    cashLabel: copy.refundCashLabel,
+    gpayLabel: copy.refundGPayLabel,
+    noteLabel: copy.refundNoteLabel,
+    notePlaceholder: copy.refundNotePlaceholder,
+    saveLabel: copy.refundSaveLabel,
+    editLabel: copy.refundEditLabel,
+    savedTitle: copy.refundSavedTitle,
+    errLabel: copy.refundErrLabel,
+    errAmountLabel: copy.refundErrAmountLabel,
+    paidRowLabel: copy.refundsPaidRowLabel,
+    titleLabel: copy.refundsTitleLabel,
+    emptyLabel: copy.refundsEmptyLabel,
+    loadingLabel: copy.refundsLoadingLabel,
+    prevLabel: copy.refundsPrevLabel,
+    nextLabel: copy.refundsNextLabel,
+  }
   const [shuts, setShuts] = useState<ShutRow[]>([])
   const [shutNote, setShutNote] = useState('')
   const [shutBad, setShutBad] = useState(false)
@@ -274,6 +317,20 @@ export function SlotsGrid({
     setBusy(true)
     setShutBad(false)
     try {
+      // A shut block with live bookings refunds them — the confirm
+      // names the count first so the tap stays deliberate.
+      const counts = await probeCounts(editing.courtId, editing.start, editing.end)
+      if (counts && counts.live > 0) {
+        setShutConfirm({
+          kind: 'block',
+          courtId: editing.courtId,
+          start: editing.start,
+          end: editing.end,
+          live: counts.live,
+          note: shutNote.trim(),
+        })
+        return
+      }
       const res = await authedFetch('/api/super-admin/closures', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -295,6 +352,16 @@ export function SlotsGrid({
     } finally {
       setBusy(false)
     }
+  }
+
+  const onReopenEditor = async () => {
+    if (!editing || !editing.shutId || busy) return
+    const row = shuts.find((r) => r.id === editing.shutId)
+    if (!row) {
+      await onReopen(editing.shutId)
+      return
+    }
+    await onReopenTap(row)
   }
 
   const onReopen = async (id: string | null) => {
@@ -328,8 +395,10 @@ export function SlotsGrid({
             ? copy.dayRetryLabel
             : copy.failedLabel
 
-  const probeCounts = async (courtId?: string) => {
-    const q = `/api/super-admin/bookings/day-cancel?date=${date}&sport=${encodeURIComponent(sportSlug)}${courtId ? `&court=${encodeURIComponent(courtId)}` : ''}`
+  const probeCounts = async (courtId?: string, start?: string, end?: string) => {
+    let q = `/api/super-admin/bookings/day-cancel?date=${date}&sport=${encodeURIComponent(sportSlug)}`
+    if (courtId) q += `&court=${encodeURIComponent(courtId)}`
+    if (start && end) q += `&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`
     const res = await authedFetch(q, { session: true })
     if (!res.ok) return null
     const data = await res.json().catch(() => null)
@@ -350,7 +419,7 @@ export function SlotsGrid({
       // names the count first so the tap stays deliberate.
       const counts = await probeCounts(id)
       if (counts && counts.live > 0) {
-        setShutConfirm({ kind: 'court', courtId: id, live: counts.live })
+        setShutConfirm({ kind: 'court', courtId: id, live: counts.live, note: panelNote.trim() })
         return
       }
       const res = await authedFetch('/api/super-admin/closures', {
@@ -375,7 +444,13 @@ export function SlotsGrid({
       const res = await authedFetch('/api/super-admin/bookings/day-cancel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date, note: panelNote.trim(), sport: sportSlug, court: shutConfirm.courtId ?? null }),
+        body: JSON.stringify({
+          date,
+          note: shutConfirm.note,
+          sport: sportSlug,
+          ...(shutConfirm.courtId ? { court: shutConfirm.courtId } : {}),
+          ...(shutConfirm.start && shutConfirm.end ? { start: shutConfirm.start, end: shutConfirm.end } : {}),
+        }),
         session: true,
       })
       if (!res.ok) {
@@ -385,7 +460,12 @@ export function SlotsGrid({
         return
       }
       toast.show({ title: copy.refundedTitle, body: '', tone: 'success' })
-      setPanelNote('')
+      if (shutConfirm.kind === 'block') {
+        setEditing(null)
+        setShutNote('')
+      } else {
+        setPanelNote('')
+      }
       setShutConfirm(null)
       refresh()
     } finally {
@@ -404,7 +484,7 @@ export function SlotsGrid({
     try {
       const counts = await probeCounts()
       if (counts && counts.live > 0) {
-        setShutConfirm({ kind: 'sport', live: counts.live })
+        setShutConfirm({ kind: 'sport', live: counts.live, note: panelNote.trim() })
         return
       }
       const res = await authedFetch('/api/super-admin/closures', {
@@ -431,7 +511,7 @@ export function SlotsGrid({
     setBusy(true)
     try {
       // A stamped shutdown carries refunds — reopening offers them back.
-      const counts = await probeCounts(row.court ?? undefined)
+      const counts = await probeCounts(row.court ?? undefined, row.start ?? undefined, row.end ?? undefined)
       setReopenRevert({ id: row.id, stamped: counts?.stamped ?? 0 })
     } finally {
       setBusy(false)
@@ -450,6 +530,7 @@ export function SlotsGrid({
           date,
           sport: sportSlug,
           ...(row?.court ? { court: row.court } : {}),
+          ...(row?.start && row?.end ? { start: row.start, end: row.end } : {}),
         }),
         session: true,
       })
@@ -659,15 +740,22 @@ export function SlotsGrid({
                 .map((r) => (
                   <li
                     key={r.id ?? `${r.start ?? 'full'}`}
-                    className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2 ring-1 ring-white/10"
+                    className="rounded-xl bg-black/30 px-3 py-2 ring-1 ring-white/10"
                   >
+                    <div className="flex items-center gap-2">
                     <p className="min-w-0 flex-1 truncate text-[13px] font-bold text-slate-200">
                       {r.start !== null ? `${r.start}–${r.end}` : copy.closeFullSportLabel} · {r.note}
                     </p>
                     {r.dayCancel && (
-                      <span className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40">
-                        {copy.refundDoneLabel}
-                      </span>
+                      <button
+                        suppressHydrationWarning
+                        type="button"
+                        onClick={() => setExpandedRefund(expandedRefund === (r.id ?? 'sport') ? null : (r.id ?? 'sport'))}
+                        aria-expanded={expandedRefund === (r.id ?? 'sport')}
+                        className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40 transition-all hover:bg-teal-400/20"
+                      >
+                        {copy.refundsTitleLabel}
+                      </button>
                     )}
                     <button
                       suppressHydrationWarning
@@ -678,6 +766,17 @@ export function SlotsGrid({
                     >
                       {copy.reopenLabel}
                     </button>
+                    </div>
+                    {r.dayCancel && expandedRefund === (r.id ?? 'sport') && (
+                      <RefundBox
+                        date={date}
+                        sport={sportSlug}
+                        court={null}
+                        start={r.start}
+                        end={r.end}
+                        copy={refundBoxCopy}
+                      />
+                    )}
                   </li>
                 ))}
             </ul>
@@ -820,15 +919,22 @@ export function SlotsGrid({
                         .map((r) => (
                           <li
                             key={r.id ?? `${r.start ?? 'full'}`}
-                            className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2 ring-1 ring-white/10"
+                            className="rounded-xl bg-black/30 px-3 py-2 ring-1 ring-white/10"
                           >
+                            <div className="flex items-center gap-2">
                             <p className="min-w-0 flex-1 truncate text-[13px] font-bold text-slate-200">
                               {r.start !== null ? `${r.start}–${r.end}` : copy.closeFullCourtLabel} · {r.note}
                             </p>
                             {r.dayCancel && (
-                              <span className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40">
-                                {copy.refundDoneLabel}
-                              </span>
+                              <button
+                                suppressHydrationWarning
+                                type="button"
+                                onClick={() => setExpandedRefund(expandedRefund === (r.id ?? `${court.id}-full`) ? null : (r.id ?? `${court.id}-full`))}
+                                aria-expanded={expandedRefund === (r.id ?? `${court.id}-full`)}
+                                className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40 transition-all hover:bg-teal-400/20"
+                              >
+                                {copy.refundsTitleLabel}
+                              </button>
                             )}
                             <button
                               suppressHydrationWarning
@@ -839,6 +945,17 @@ export function SlotsGrid({
                             >
                               {copy.reopenLabel}
                             </button>
+                            </div>
+                            {r.dayCancel && expandedRefund === (r.id ?? `${court.id}-full`) && (
+                              <RefundBox
+                                date={date}
+                                sport={sportSlug}
+                                court={court.id}
+                                start={r.start}
+                                end={r.end}
+                                copy={refundBoxCopy}
+                              />
+                            )}
                           </li>
                         ))}
                     </ul>
@@ -949,11 +1066,25 @@ export function SlotsGrid({
                     <p className="mt-1 rounded-xl bg-slate-500/10 px-3 py-2 text-[13px] font-bold text-slate-200 ring-1 ring-slate-400/30">
                       {copy.closedLabel} · {editing.shutNote}
                     </p>
+                    {(() => {
+                      const row = shuts.find((r) => r.id === editing.shutId)
+                      if (!row?.dayCancel) return null
+                      return (
+                        <RefundBox
+                          date={date}
+                          sport={sportSlug}
+                          court={editing.courtId}
+                          start={editing.start}
+                          end={editing.end}
+                          copy={refundBoxCopy}
+                        />
+                      )
+                    })()}
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button
                         suppressHydrationWarning
                         type="button"
-                        onClick={() => onReopen(editing.shutId)}
+                        onClick={() => onReopenEditor()}
                         disabled={busy}
                         className={`${btn} bg-white/[0.05] px-5 text-white ring-white/15 hover:bg-white/[0.09]`}
                       >

@@ -11,6 +11,7 @@ import type { FormEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
+import { RefundBox } from '@/components/super-admin/refund-box'
 
 export interface ShutDaysCopy {
   heading: string
@@ -32,6 +33,25 @@ export interface ShutDaysCopy {
   failedLabel: string
   emptyLabel: string
   refundDoneLabel: string
+  refundRecordLabel: string
+  refundAmountLabel: string
+  refundAmountHint: string
+  refundModeLabel: string
+  refundCashLabel: string
+  refundGPayLabel: string
+  refundNoteLabel: string
+  refundNotePlaceholder: string
+  refundSaveLabel: string
+  refundEditLabel: string
+  refundSavedTitle: string
+  refundErrLabel: string
+  refundErrAmountLabel: string
+  refundsTitleLabel: string
+  refundsEmptyLabel: string
+  refundsLoadingLabel: string
+  refundsPrevLabel: string
+  refundsNextLabel: string
+  refundsPaidRowLabel: string
   withBookingsTitle: string
   withBookingsLine: string
   withBookingsYes: string
@@ -73,6 +93,7 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
   const [note, setNote] = useState('')
   const [noteBad, setNoteBad] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState<string | null>(null)
   const [addConfirm, setAddConfirm] = useState<number | null>(null)
   const [revertStamped, setRevertStamped] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -352,14 +373,21 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
           ) : (
             <li
               key={r.id ?? r.date}
-              className="flex items-center gap-3 rounded-2xl bg-slate-500/[0.07] px-4 py-3 ring-1 ring-slate-400/25"
+              className="rounded-2xl bg-slate-500/[0.07] px-4 py-3 ring-1 ring-slate-400/25"
             >
+              <div className="flex items-center gap-3">
               <p className="text-[14px] font-black tracking-tight text-white">{r.date}</p>
               <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-300">{r.note}</p>
               {r.dayCancel && (
-                <span className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40">
-                  {copy.refundDoneLabel}
-                </span>
+                <button
+                  suppressHydrationWarning
+                  type="button"
+                  onClick={() => setExpanded(expanded === (r.id ?? r.date) ? null : (r.id ?? r.date))}
+                  aria-expanded={expanded === (r.id ?? r.date)}
+                  className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40 transition-all hover:bg-teal-400/20"
+                >
+                  {copy.refundsTitleLabel}
+                </button>
               )}
               <button
                 suppressHydrationWarning
@@ -371,6 +399,37 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
               >
                 {copy.reopenLabel}
               </button>
+              </div>
+              {r.dayCancel && expanded === (r.id ?? r.date) && (
+                <RefundBox
+                  date={r.date}
+                  sport={null}
+                  court={null}
+                  start={null}
+                  end={null}
+                  copy={{
+                    recordLabel: copy.refundRecordLabel,
+                    amountLabel: copy.refundAmountLabel,
+                    amountHint: copy.refundAmountHint,
+                    modeLabel: copy.refundModeLabel,
+                    cashLabel: copy.refundCashLabel,
+                    gpayLabel: copy.refundGPayLabel,
+                    noteLabel: copy.refundNoteLabel,
+                    notePlaceholder: copy.refundNotePlaceholder,
+                    saveLabel: copy.refundSaveLabel,
+                    editLabel: copy.refundEditLabel,
+                    savedTitle: copy.refundSavedTitle,
+                    errLabel: copy.refundErrLabel,
+                    errAmountLabel: copy.refundErrAmountLabel,
+                    paidRowLabel: copy.refundsPaidRowLabel,
+                    titleLabel: copy.refundsTitleLabel,
+                    emptyLabel: copy.refundsEmptyLabel,
+                    loadingLabel: copy.refundsLoadingLabel,
+                    prevLabel: copy.refundsPrevLabel,
+                    nextLabel: copy.refundsNextLabel,
+                  }}
+                />
+              )}
             </li>
           ),
         )}

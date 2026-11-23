@@ -627,6 +627,8 @@ export const closureSchema = z
     dayCancel: isoDate.nullish(),
     dayCancelSport: z.string().min(1).max(100).nullish(),
     dayCancelCourt: z.string().min(1).max(100).nullish(),
+    dayCancelStart: timeHHMM.nullish(),
+    dayCancelEnd: timeHHMM.nullish(),
   })
   .refine((v) => v.court === null || v.sport !== null, { message: 'court-needs-sport' })
   .refine((v) => (v.start === null) === (v.end === null), { message: 'window-needs-both-ends' })
@@ -889,7 +891,6 @@ export const uiSchema = z.object({
     bookingsRestoreElapsedLabel: z.string().max(300),
     bookingsRestoreGoneLabel: z.string().max(300),
     bookingsRefundDoneLabel: z.string().max(50),
-    refundDueLabel: z.string().max(50),
     refundRecordLabel: z.string().max(100),
     refundAmountLabel: z.string().max(100),
     refundAmountHint: z.string().max(200),
@@ -903,6 +904,12 @@ export const uiSchema = z.object({
     refundSavedTitle: z.string().max(100),
     refundErrLabel: z.string().max(200),
     refundErrAmountLabel: z.string().max(300),
+    refundsTitleLabel: z.string().max(100),
+    refundsEmptyLabel: z.string().max(200),
+    refundsLoadingLabel: z.string().max(100),
+    refundsPrevLabel: z.string().max(50),
+    refundsNextLabel: z.string().max(50),
+    refundsPaidRowLabel: z.string().max(50),
     bookingsDayElapsedLabel: z.string().max(300),
     bookingsDayInvalidLabel: z.string().max(300),
     bookingsDayNothingLabel: z.string().max(300),

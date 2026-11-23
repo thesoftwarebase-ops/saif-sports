@@ -17,7 +17,7 @@ async function staffSession() {
   const jar = await cookies()
   const { sessionUser } = await import('@/lib/auth.js')
   const session = await sessionUser(jar.get('saif_access')?.value)
-  if (!session || (session.role !== 'admin' && session.role !== 'super-admin')) return null
+  if (!session || session.role !== 'super-admin') return null
   return session
 }
 
@@ -47,6 +47,127 @@ function validAmount(amount: unknown, paidPaise: number) {
 
 function validMethod(method: unknown) {
   return method === 'cash' || method === 'gpay'
+}
+
+const PAGE_SIZE = 5
+
+/*
+ * GET /api/super-admin/refunds?date=&sport=&court=&start=&end=&page= —
+ * one page of the bookings a scoped cancel stamped (venue day, whole
+ * sport, whole court, single block), each with its refund record if the
+ * super-admin has written the handover down. Super-admin only: this is
+ * the checklist behind the shut screens, 5 rows at a time.
+ */
+export async function GET(request: Request) {
+  const session = await staffSession()
+  if (!session) return NextResponse.json({ ok: false, code: 'unauthorized' }, { status: 401 })
+  const params = new URL(request.url).searchParams
+  const date = params.get('date') ?? ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+  }
+  const sport = params.get('sport') || null
+  const court = params.get('court') || null
+  const start = params.get('start') || null
+  const end = params.get('end') || null
+  if ((start === null) !== (end === null)) {
+    return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+  }
+  if (court !== null && sport === null) {
+    return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+  }
+  if (start !== null && court === null) {
+    return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+  }
+  const page = Math.max(1, parseInt(params.get('page') ?? '1', 10) || 1)
+
+  try {
+    const { getRefundsByBooking, getUsersByPhones } = await import('@/data/site')
+    if (process.env.DATA_PROVIDER !== 'atlas') {
+      const { bookings } = await import('@/data/mock/booking/bookings.js')
+      const rows = (bookings as Array<Record<string, unknown>>).filter(
+        (b) =>
+          b.date === date &&
+          (sport === null || b.sportSlug === sport) &&
+          (court === null || b.courtId === court) &&
+          (start === null || (typeof b.slotStart === 'string' && b.slotStart >= start && (end === null || b.slotStart < end))) &&
+          b.status === 'refund-done' &&
+          b.dayCancel === date,
+      )
+      const total = rows.length
+      const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+      const usersByPhone = (await getUsersByPhones(slice.map((b) => b.userPhone as string))) as Map<string, { username?: string }>
+      let recorded = 0
+      const items = []
+      for (const b of slice) {
+        const refunds = (await getRefundsByBooking(b.id as string)) as Array<Record<string, unknown>>
+        const r = refunds[0] ?? null
+        if (r) recorded += 1
+        items.push({
+          id: b.id,
+          playerName: usersByPhone.get(b.userPhone as string)?.username || b.customerName,
+          userPhone: b.userPhone,
+          slotStart: b.slotStart,
+          slotEnd: b.slotEnd,
+          amountPaise: b.amountPaise,
+          paidPaise: b.paidPaise,
+          refund: r
+            ? { id: r.id, amountPaise: r.amountPaise, method: r.method, note: r.note ?? '', recordedBy: r.recordedBy, createdAt: r.createdAt }
+            : null,
+        })
+      }
+      let recordedAll = recorded
+      for (const b of rows.slice((page - 1) * PAGE_SIZE + items.length)) {
+        const rs = await getRefundsByBooking(b.id as string)
+        if (rs.length > 0) recordedAll += 1
+      }
+      return NextResponse.json(
+        { ok: true, items, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), page, recorded: recordedAll },
+        { status: 200 },
+      )
+    }
+    const { getDb } = await import('@/lib/db')
+    const db = await getDb()
+    const base: Record<string, unknown> = { date, status: 'refund-done', dayCancel: date }
+    if (sport !== null) base.sportSlug = sport
+    if (court !== null) base.courtId = court
+    if (start !== null) base.slotStart = { $gte: start, $lt: end }
+    const total = await db.collection('bookings').countDocuments(base)
+    const scopedIds = (await db.collection('bookings').find(base).project({ _id: 1 }).toArray()).map((b: { _id: unknown }) => String(b._id))
+    const recorded = scopedIds.length > 0 ? await db.collection('refunds').countDocuments({ bookingId: { $in: scopedIds } }) : 0
+    const docs = (await db
+      .collection('bookings')
+      .find(base)
+      .sort({ slotStart: 1, courtId: 1 })
+      .skip((page - 1) * PAGE_SIZE)
+      .limit(PAGE_SIZE)
+      .toArray()) as Array<Record<string, unknown>>
+    const usersByPhone = (await getUsersByPhones(docs.map((d) => d.userPhone as string))) as Map<string, { username?: string }>
+    const items = await Promise.all(
+      docs.map(async (d: Record<string, unknown>) => {
+        const refunds = (await getRefundsByBooking(String(d._id))) as Array<Record<string, unknown>>
+        const r = refunds[0] ?? null
+        return {
+          id: String(d._id),
+          playerName: usersByPhone.get(d.userPhone as string)?.username || (d.customerName as string),
+          userPhone: d.userPhone as string,
+          slotStart: d.slotStart as string,
+          slotEnd: d.slotEnd as string,
+          amountPaise: d.amountPaise as number,
+          paidPaise: d.paidPaise as number,
+          refund: r
+            ? { id: r.id, amountPaise: r.amountPaise, method: r.method, note: (r.note as string) ?? '', recordedBy: r.recordedBy, createdAt: r.createdAt }
+            : null,
+        }
+      }),
+    )
+    return NextResponse.json(
+      { ok: true, items, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), page, recorded },
+      { status: 200 },
+    )
+  } catch {
+    return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
+  }
 }
 
 export async function POST(request: Request) {

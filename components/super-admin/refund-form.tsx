@@ -42,11 +42,13 @@ export function RefundForm({
   paidPaise,
   refund,
   copy,
+  onSaved,
 }: {
   bookingId: string
   paidPaise: number
   refund: RefundRow | null
   copy: RefundCopy
+  onSaved?: () => void
 }) {
   const router = useRouter()
   const [rupees, setRupees] = useState('')
@@ -108,6 +110,7 @@ export function RefundForm({
       reset()
       setSaved(true)
       setSaving(false)
+      onSaved?.()
       router.refresh()
     } catch {
       setFailed(true)
