@@ -365,7 +365,6 @@ export function BookingScreen({
     setTaken(false)
     setOrderId(orderId)
     setHoldExpiry(expiry)
-    setNowTick(Date.now())
     setPayStatus('created')
     setCaptureFailed(false)
     setCapturing(false)
