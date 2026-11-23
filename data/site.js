@@ -39,6 +39,7 @@ import { users, admins } from './mock/people/users.js'
 import { bookings } from './mock/booking/bookings.js'
 import { payments } from './mock/booking/payments.js'
 import { extraCharges } from './mock/booking/extra-charges.js'
+import { refunds } from './mock/booking/refunds.js'
 import { enquiries } from './mock/people/enquiries.js'
 import { disabledDays } from './mock/booking/disabled-days.js'
 import { closures } from './mock/booking/closures.js'
@@ -54,6 +55,7 @@ import {
   bookingSchema,
   paymentSchema,
   extraChargeSchema,
+  refundSchema,
   enquirySchema,
   disabledDaySchema,
   closureSchema,
@@ -384,6 +386,15 @@ export async function getExtraChargesByBooking(bookingId) {
     return docs.map((d) => extraChargeSchema.parse(toPlain(d)))
   }
   return extraCharges.filter((x) => x.bookingId === bookingId).map((x) => extraChargeSchema.parse(x))
+}
+
+export async function getRefundsByBooking(bookingId) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('refunds').find({ bookingId }).toArray()
+    return docs.map((d) => refundSchema.parse(toPlain(d)))
+  }
+  return refunds.filter((x) => x.bookingId === bookingId).map((x) => refundSchema.parse(x))
 }
 
 // ── Home ─────────────────────────────────────────────

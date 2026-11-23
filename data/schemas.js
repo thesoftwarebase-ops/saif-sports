@@ -190,6 +190,16 @@ export const extraChargeSchema = z.object({
   createdAt: z.string(),
 })
 
+export const refundSchema = z.object({
+  id: z.string(),
+  bookingId: z.string(),
+  amountPaise: paiseSchema,
+  method: z.enum(['cash', 'gpay']),
+  note: z.string().max(200),
+  recordedBy: z.string(),
+  createdAt: z.string(),
+})
+
 // Enquiries + disabled days.
 
 export const enquirySchema = z.object({
@@ -879,6 +889,20 @@ export const uiSchema = z.object({
     bookingsRestoreElapsedLabel: z.string().max(300),
     bookingsRestoreGoneLabel: z.string().max(300),
     bookingsRefundDoneLabel: z.string().max(50),
+    refundDueLabel: z.string().max(50),
+    refundRecordLabel: z.string().max(100),
+    refundAmountLabel: z.string().max(100),
+    refundAmountHint: z.string().max(200),
+    refundModeLabel: z.string().max(100),
+    refundCashLabel: z.string().max(50),
+    refundGPayLabel: z.string().max(50),
+    refundNoteLabel: z.string().max(100),
+    refundNotePlaceholder: z.string().max(100),
+    refundSaveLabel: z.string().max(100),
+    refundEditLabel: z.string().max(50),
+    refundSavedTitle: z.string().max(100),
+    refundErrLabel: z.string().max(200),
+    refundErrAmountLabel: z.string().max(300),
     bookingsDayElapsedLabel: z.string().max(300),
     bookingsDayInvalidLabel: z.string().max(300),
     bookingsDayNothingLabel: z.string().max(300),
@@ -1022,6 +1046,7 @@ export const uiSchema = z.object({
     pendingLabel: z.string().max(50),
     cancelledLabel: z.string().max(50),
     refundDoneLabel: z.string().max(50),
+    refundLabel: z.string().max(50),
     totalLabel: z.string().max(50),
     paidRowLabel: z.string().max(50),
     balanceLabel: z.string().max(50),

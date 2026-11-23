@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { ExtraChargeForm } from '@/components/super-admin/extra-charge-form'
+import { RefundForm } from '@/components/super-admin/refund-form'
 import { CancelBookingButton } from '@/components/super-admin/cancel-booking-button'
 import { RestoreBookingButton } from '@/components/super-admin/restore-booking-button'
 import {
@@ -10,6 +11,7 @@ import {
   getCourts,
   getExtraChargesByBooking,
   getPaymentsByBooking,
+  getRefundsByBooking,
   getSports,
   getUi,
 } from '@/data/site'
@@ -58,10 +60,11 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
   const { id } = await params
   const [ui, sports, booking] = await Promise.all([getUi(), getSports(), getBooking(id)])
   if (!booking) notFound()
-  const [courts, payments, charges] = await Promise.all([
+  const [courts, payments, charges, refunds] = await Promise.all([
     getCourts(booking.sportSlug),
     getPaymentsByBooking(booking.id),
     getExtraChargesByBooking(booking.id),
+    getRefundsByBooking(booking.id),
   ])
   const court = courts.find((c: { id: string }) => c.id === booking.courtId)
   const sport = sports.find((s: { slug: string }) => s.slug === booking.sportSlug)
@@ -163,7 +166,46 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
               <span>{s.bookingsOrderLabel}</span>
               <span className="font-mono text-[12px]">{payments[0]?.orderId ?? '—'}</span>
             </p>
+            {booking.status === 'refund-done' && booking.paidPaise > 0 && refunds.length === 0 && (
+              <p className="flex items-center justify-between text-white/70">
+                <span>{s.refundDueLabel}</span>
+                <span className="text-base font-black text-white tabular-nums">{inr(booking.paidPaise)}</span>
+              </p>
+            )}
           </div>
+          {booking.status === 'refund-done' && booking.paidPaise > 0 && (
+            <RefundForm
+              bookingId={booking.id}
+              paidPaise={booking.paidPaise}
+              refund={
+                refunds.length > 0
+                  ? (refunds[0] as {
+                      id: string
+                      amountPaise: number
+                      method: string
+                      note: string
+                      recordedBy: string
+                      createdAt: string
+                    })
+                  : null
+              }
+              copy={{
+                recordLabel: s.refundRecordLabel,
+                amountLabel: s.refundAmountLabel,
+                amountHint: s.refundAmountHint,
+                modeLabel: s.refundModeLabel,
+                cashLabel: s.refundCashLabel,
+                gpayLabel: s.refundGPayLabel,
+                noteLabel: s.refundNoteLabel,
+                notePlaceholder: s.refundNotePlaceholder,
+                saveLabel: s.refundSaveLabel,
+                editLabel: s.refundEditLabel,
+                savedTitle: s.refundSavedTitle,
+                errLabel: s.refundErrLabel,
+                errAmountLabel: s.refundErrAmountLabel,
+              }}
+            />
+          )}
           {booking.paidPaise > 0 && (booking.status === 'pending' || booking.status === 'paid') && (
             <CancelBookingButton
               bookingId={booking.id}

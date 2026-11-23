@@ -62,19 +62,31 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
   const chargesByBooking = await Promise.all(
     receipt.bookings.map((b: { id: string }) => getExtraChargesByBooking(b.id)),
   )
+  const { getRefundsByBooking } = await import('@/data/site')
+  const refundsByBooking = await Promise.all(receipt.bookings.map((b: { id: string }) => getRefundsByBooking(b.id)))
+  const refundLines = refundsByBooking.flatMap((list) =>
+    (list as Array<{ id: string; amountPaise: number; method: string; createdAt: string; recordedBy: string }>).map((r) => ({
+      id: r.id,
+      amountPaise: r.amountPaise,
+      status: 'refunded',
+      method: r.method === 'gpay' ? 'GPay' : 'Cash',
+      createdAt: r.createdAt,
+    })),
+  )
   const chargeLines = chargesByBooking.flatMap((list, i) =>
     (list as Array<{ id: string; label: string; amountPaise: number; status: string }>).map((c) => ({
       ...c,
       bookingId: (receipt.bookings[i] as { id: string }).id,
     })),
   )
-  const timeline = paysByBooking
-    .flatMap((pays, i) =>
+  const timeline = [
+    ...paysByBooking.flatMap((pays, i) =>
       (pays as Array<{ id: string; amountPaise: number; status: string; method: string; createdAt: string }>).map(
         (p) => ({ ...p, bookingId: (receipt.bookings[i] as { id: string }).id }),
       ),
-    )
-    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
+    ),
+    ...refundLines,
+  ].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   const o = ui.order
@@ -227,15 +239,17 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
                       className={`mt-1 h-[15px] w-[15px] shrink-0 rounded-full ring-4 ${
                         p.status === 'captured'
                           ? 'bg-emerald-400 ring-emerald-400/20'
-                          : p.status === 'failed'
-                            ? 'bg-red ring-red/20'
-                            : 'bg-white/25 ring-white/10'
+                          : p.status === 'refunded'
+                            ? 'bg-teal-300 ring-teal-300/20'
+                            : p.status === 'failed'
+                              ? 'bg-red ring-red/20'
+                              : 'bg-white/25 ring-white/10'
                       }`}
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-[14px] font-black text-white tabular-nums">{inr(p.amountPaise)}</p>
                       <p className="mt-0.5 truncate text-[11px] font-semibold capitalize text-white/45 tabular-nums">
-                        {p.method} · {p.status} · {fmtStamp(p.createdAt)}
+                        {p.method} · {p.status === 'refunded' ? o.refundLabel : p.status} · {fmtStamp(p.createdAt)}
                       </p>
                     </div>
                   </li>

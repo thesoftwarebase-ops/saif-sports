@@ -103,6 +103,7 @@ async function main() {
   await db.collection('payments').createIndex({ createdAt: -1 })
   await db.collection('paymentLogs').createIndex({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 3600 })
   await db.collection('extraCharges').createIndex({ bookingId: 1 })
+  await db.collection('refunds').createIndex({ bookingId: 1 }, { unique: true })
   await db.collection('enquiries').createIndex({ createdAt: -1 })
   await db.collection('refreshTokens').createIndex({ tokenHash: 1 }, { unique: true })
   await db.collection('refreshTokens').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
