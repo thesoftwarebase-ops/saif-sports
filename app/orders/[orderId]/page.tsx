@@ -70,11 +70,12 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
   const { getRefundsByBooking } = await import('@/data/site')
   const refundsByBooking = await Promise.all(receipt.bookings.map((b: { id: string }) => getRefundsByBooking(b.id)))
   const refundLines = refundsByBooking.flatMap((list) =>
-    (list as Array<{ id: string; amountPaise: number; method: string; createdAt: string; recordedBy: string }>).map((r) => ({
+    (list as Array<{ id: string; amountPaise: number; method: string; note: string; createdAt: string; recordedBy: string }>).map((r) => ({
       id: r.id,
       amountPaise: r.amountPaise,
       status: 'refunded',
       method: r.method === 'gpay' ? 'GPay' : 'Cash',
+      note: r.note ?? '',
       createdAt: r.createdAt,
     })),
   )
@@ -267,6 +268,11 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
                       <p className="mt-0.5 truncate text-[11px] font-semibold capitalize text-white/45 tabular-nums">
                         {p.method} · {p.status === 'refunded' ? o.refundLabel : p.status} · {fmtStamp(p.createdAt)}
                       </p>
+                      {p.status === 'refunded' && typeof (p as { note?: string }).note === 'string' && (p as { note?: string }).note!.length > 0 && (
+                        <p className="mt-1 break-words text-[12px] font-semibold leading-snug text-teal-100/80">
+                          {(p as { note?: string }).note}
+                        </p>
+                      )}
                     </div>
                   </li>
                 ))}

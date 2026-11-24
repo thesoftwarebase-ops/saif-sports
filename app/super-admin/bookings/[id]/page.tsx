@@ -183,12 +183,19 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
               <span className="font-mono text-[12px]">{payments[0]?.orderId ?? '—'}</span>
             </p>
             {booking.status === 'refund-done' && refunds.length > 0 && (
-              <p className="flex items-center justify-between gap-2 text-teal-100">
-                <span>{s.refundsTitleLabel}</span>
-                <span className="text-base font-black tabular-nums">
-                  {inr((refunds[0] as { amountPaise: number }).amountPaise)} · {(refunds[0] as { method: string }).method === 'gpay' ? s.refundGPayLabel : s.refundCashLabel}
-                </span>
-              </p>
+              <div className="flex flex-col gap-1 text-teal-100">
+                <p className="flex items-center justify-between gap-2">
+                  <span>{s.refundsTitleLabel}</span>
+                  <span className="text-base font-black tabular-nums">
+                    {inr((refunds[0] as { amountPaise: number }).amountPaise)} · {(refunds[0] as { method: string }).method === 'gpay' ? s.refundGPayLabel : s.refundCashLabel}
+                  </span>
+                </p>
+                {typeof (refunds[0] as { note?: string }).note === 'string' && ((refunds[0] as { note?: string }).note as string).length > 0 && (
+                  <p className="break-words text-[12px] font-semibold leading-snug text-teal-100/75">
+                    {(refunds[0] as { note?: string }).note}
+                  </p>
+                )}
+              </div>
             )}
           </div>
           {booking.paidPaise > 0 && (booking.status === 'pending' || booking.status === 'paid') && (
