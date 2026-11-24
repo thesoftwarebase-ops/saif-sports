@@ -284,6 +284,7 @@ export function SlotsGrid({
   const openEditor = (court: CourtSlots, s: SlotBlock) => {
     setEditing({ courtId: court.id, courtName: court.name, start: s.start, end: s.end, current: s.pricePaise, hasOverride: s.override !== null, shutNote: s.closedNote, shutId: s.closedId })
     setBlockRefundsFor(null)
+    setShutConfirm(null)
     setPrice((s.pricePaise / 100).toString())
     setPriceBad(false)
     setBlocked(false)
@@ -296,6 +297,7 @@ export function SlotsGrid({
     if (busy) return
     setEditing(null)
     setBlockRefundsFor(null)
+    setShutConfirm(null)
     setPriceBad(false)
     setBlocked(false)
     setElapsedMsg(false)
@@ -373,6 +375,7 @@ export function SlotsGrid({
       toast.show({ title: copy.closeRemovedTitle, body: '', tone: 'success' })
       setEditing(null)
       setShutNote('')
+      setShutConfirm(null)
       refresh()
     } finally {
       setBusy(false)
