@@ -32,7 +32,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 ### 0.2 Configuration
 - `next.config.mjs`: `output: 'standalone'`, ImageKit `remotePatterns` (Phase 1) / `unoptimized` (Phase 2), `optimizePackageImports`, headers placeholder. **[ENG]**
 - `postcss.config.mjs` + `tailwindcss@4` CSS-first; `tsconfig` strict; path aliases `@/*`. **[ENG]**
-- `vitest.config.ts`, `playwright.config.ts` present; **k6 scripts not written yet** (referenced by Phase 4/8 exits — land with the booking race test). **[ENG]**
+- `vitest.config.ts`, `playwright.config.ts` present; **k6 race script landed** (`tests/k6/same-slot-race.js`, `npm run test:race` — 25 racers, 1 win / 24 taken, proven live). K6 install itself is a machine setup step (winget `GrafanaLabs.k6`), not a repo dependency. **[ENG]**
 - Asset cleanup: rename `public/logo.jpeg` → `logo.png` (transparent PNG, keep alpha). **[BRIEF]** (logo exists; rename is housekeeping)
 
 ### 0.3 Design tokens
@@ -1155,3 +1155,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   its shut map after first use (same TDZ class as the courtSport crash —
   tsc cannot see it inside callbacks, so declaration order was eyeballed on
   every touched file).
+  k6 same-slot race (Phase 4 exit debt, owner: needed): `tests/k6/
+  same-slot-race.js` + `npm run test:race`. 25 temp players race one free
+  slot (scout picks it two days out); each racer is built serially in
+  setup (bcryptjs is pure-JS CPU burn — 25 parallel hashes starved the dev
+  box, so sessions are minted up front and the VU phase fires booking
+  POSTs only). Thresholds: exactly 1 win, 24 `409 taken`, 0 errors; the
+  referee re-reads availability and the slot must be held. Live on :3000:
+  1×201, 24×409 taken, 25/25 checks, slot held, 27 temp users + 1 hold
+  wiped to zero.
