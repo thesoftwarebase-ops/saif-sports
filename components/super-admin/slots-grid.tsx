@@ -195,6 +195,11 @@ export function SlotsGrid({
   const [panelNote, setPanelNote] = useState('')
   const [panelBad, setPanelBad] = useState(false)
 
+  // Single-court grid (court page) opens the slot dialog, which carries its
+  // own Refunds menu — the per-row menus would repeat it for the same shut,
+  // so they stay only where no dialog exists (sport page, venue list).
+  const rowRefunds = !(editable && courtId)
+
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
 
   // Elapsed blocks are history: past dates, or today's blocks already started.
@@ -875,20 +880,22 @@ export function SlotsGrid({
                               {copy.reopenLabel}
                             </button>
                             </div>
-                            <RefundExpander
-                              open={expandedRefund === (r.id ?? `${court.id}-full`)}
-                              onToggle={() => setExpandedRefund(expandedRefund === (r.id ?? `${court.id}-full`) ? null : (r.id ?? `${court.id}-full`))}
-                              label={copy.refundsTitleLabel}
-                            >
-                              <RefundBox
-                                date={date}
-                                sport={sportSlug}
-                                court={court.id}
-                                start={r.start}
-                                end={r.end}
-                                copy={refundBoxCopy}
-                              />
-                            </RefundExpander>
+                            {rowRefunds && (
+                              <RefundExpander
+                                open={expandedRefund === (r.id ?? `${court.id}-full`)}
+                                onToggle={() => setExpandedRefund(expandedRefund === (r.id ?? `${court.id}-full`) ? null : (r.id ?? `${court.id}-full`))}
+                                label={copy.refundsTitleLabel}
+                              >
+                                <RefundBox
+                                  date={date}
+                                  sport={sportSlug}
+                                  court={court.id}
+                                  start={r.start}
+                                  end={r.end}
+                                  copy={refundBoxCopy}
+                                />
+                              </RefundExpander>
+                            )}
                           </li>
                         ))}
                     </ul>
