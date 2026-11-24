@@ -1141,3 +1141,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   into the dialog left a stale-confirm trap (confirm for slot A surviving
   into slot B) — the confirm is now cleared on dialog open, close, and
   reopen.
+  Pay-after-shut closed: balance top-ups on shut-covered bookings are refused
+  (single tap 422 `shut`; whole orders pay on with covered bookings left
+  out and audit-noted). Pending cards and the receipt hide the pay button for
+  covered bookings (receipt shows the shut tag when nothing is payable, and
+  prices the button on the open dues only). Live: shut tap refused, mixed
+  order collects the open due only with nothing minted on the shut booking,
+  open tap still 201, one pay button on the open card, all-shut receipt has
+  the tag and no button; wiped to zero. Fixed en route: receipt declared
+  its shut map after first use (same TDZ class as the courtSport crash —
+  tsc cannot see it inside callbacks, so declaration order was eyeballed on
+  every touched file).
