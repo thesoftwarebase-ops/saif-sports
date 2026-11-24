@@ -136,44 +136,43 @@ export function MoneyBrowser({
         <p className="text-[12px] font-bold text-white/40 tabular-nums">{date}</p>
       </div>
 
-      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
-        <div className="xl:sticky xl:top-24">
-          <MoneyCalendar
-            year={year}
-            monthIdx={monthIdx}
-            days={days}
-            selected={date}
-            todayIso={today}
-            onPick={setDate}
-            onMonth={pickMonth}
-            copy={{
-              prevMonthLabel: copy.prevMonthLabel,
-              nextMonthLabel: copy.nextMonthLabel,
-              todayLabel: copy.todayLabel,
-              calendarLabel: copy.calendarLabel,
-            }}
-          />
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {(
-              [
-                { dot: 'bg-emerald-400', label: copy.legendMatchedLabel },
-                { dot: 'bg-amber-300', label: copy.legendOwedLabel },
-                { dot: 'bg-red', label: copy.legendGapLabel },
-              ] as const
-            ).map((l) => (
-              <span
-                key={l.label}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-extrabold text-white/60 ring-1 ring-white/10"
-              >
-                <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${l.dot}`} />
-                {l.label}
-              </span>
-            ))}
-          </div>
+      <div className="mt-5">
+        <MoneyCalendar
+          year={year}
+          monthIdx={monthIdx}
+          days={days}
+          selected={date}
+          todayIso={today}
+          onPick={setDate}
+          onMonth={pickMonth}
+          copy={{
+            prevMonthLabel: copy.prevMonthLabel,
+            nextMonthLabel: copy.nextMonthLabel,
+            todayLabel: copy.todayLabel,
+            calendarLabel: copy.calendarLabel,
+          }}
+        />
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {(
+            [
+              { dot: 'bg-emerald-400', label: copy.legendMatchedLabel },
+              { dot: 'bg-amber-300', label: copy.legendOwedLabel },
+              { dot: 'bg-red', label: copy.legendGapLabel },
+            ] as const
+          ).map((l) => (
+            <span
+              key={l.label}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-extrabold text-white/60 ring-1 ring-white/10"
+            >
+              <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${l.dot}`} />
+              {l.label}
+            </span>
+          ))}
         </div>
+      </div>
 
-        <div className="min-w-0">
-          {loading ? (
+      <div className="mt-5 min-w-0">
+        {loading ? (
             <div className="overflow-hidden rounded-3xl bg-white/[0.02] ring-1 ring-white/10" aria-label={copy.loadingLabel}>
               <div className="animate-pulse px-5 py-4">
                 <div className="h-7 w-2/3 rounded-lg bg-white/[0.07]" />
@@ -207,7 +206,6 @@ export function MoneyBrowser({
           ) : (
             <MoneyDay date={date} tally={tally} lines={lines} isFuture={date > today} copy={copy} />
           )}
-        </div>
       </div>
 
       <div className="mt-6 overflow-hidden rounded-3xl bg-white/[0.02] ring-1 ring-white/10">

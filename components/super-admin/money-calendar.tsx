@@ -97,7 +97,7 @@ export function MoneyCalendar({
                 onClick={() => onPick(c.iso)}
                 aria-label={c.iso}
                 aria-current={c.iso === selected ? 'date' : undefined}
-                className={`flex min-h-[48px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[13px] font-extrabold tabular-nums transition-all active:scale-[0.95] ${
+                className={`flex min-h-[60px] min-w-[44px] flex-col items-center justify-center gap-1 rounded-2xl text-[15px] font-extrabold tabular-nums transition-all active:scale-[0.95] sm:min-h-[72px] ${
                   c.iso === selected
                     ? 'bg-red text-white shadow-[0_6px_20px_rgba(220,38,38,0.4)]'
                     : c.iso === todayIso
