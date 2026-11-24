@@ -196,8 +196,9 @@ export function SlotsGrid({
   const [panelBad, setPanelBad] = useState(false)
 
   // Single-court grid (court page) opens the slot dialog, which carries its
-  // own Refunds menu — the per-row menus would repeat it for the same shut,
-  // so they stay only where no dialog exists (sport page, venue list).
+  // own Refunds menu for shut blocks — those rows skip the per-row menu so
+  // it is not shown twice. Whole-court rows keep theirs: no dialog covers
+  // the full-court scope.
   const rowRefunds = !(editable && courtId)
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
@@ -883,7 +884,7 @@ export function SlotsGrid({
                               {copy.reopenLabel}
                             </button>
                             </div>
-                            {rowRefunds && (
+                            {rowRefunds || r.start === null ? (
                               <RefundExpander
                                 open={expandedRefund === (r.id ?? `${court.id}-full`)}
                                 onToggle={() => setExpandedRefund(expandedRefund === (r.id ?? `${court.id}-full`) ? null : (r.id ?? `${court.id}-full`))}
@@ -898,7 +899,7 @@ export function SlotsGrid({
                                   copy={refundBoxCopy}
                                 />
                               </RefundExpander>
-                            )}
+                            ) : null}
                           </li>
                         ))}
                     </ul>
