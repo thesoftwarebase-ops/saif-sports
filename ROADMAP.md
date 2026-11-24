@@ -1135,6 +1135,9 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   De-duped: court page showed two Refunds menus for one shut (list row + slot
   dialog) — the list-row menu now renders only where no dialog exists (sport
   page, venue list); the court page keeps the single dialog menu.
+  Refinement: whole-court rows on the court page kept their menu after all —
+  only single-slot rows stay dialog-only, so a full-court shutdown still
+  lists every slot's bookings in one place.
   Re-sweep: venue auto-open still wired to the same expander state; Pending
   History tags (Refund done / Cancelled) confirmed; sport page keeps its row
   menus (no dialog there). One real miss caught: moving the block confirm
