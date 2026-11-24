@@ -599,6 +599,56 @@ export function SlotsGrid({
 
   const specialCount = courts?.reduce((n, c) => n + c.slots.filter((s) => s.override !== null).length, 0) ?? 0
 
+  // Count-confirm for a shut with live bookings. Sport/court confirms sit
+  // at the top next to their panels; a block confirm lives inside the slot
+  // dialog right under "Close this block" so the staff never has to scroll
+  // up to find it.
+  const shutConfirmBox =
+    shutConfirm === null ? null : (
+      <div className="mt-4 rounded-2xl bg-red/[0.07] px-4 py-3.5 ring-1 ring-red/40" role="alertdialog" aria-label={copy.withBookingsTitle}>
+        <p className="text-[13px] font-extrabold text-red-100">
+          {copy.withBookingsTitle} · {date}
+        </p>
+        <p className="mt-0.5 text-[13px] font-bold text-red-100/80 tabular-nums">
+          <span className="text-base font-black text-white">{shutConfirm.live}</span> {copy.withBookingsLine}
+        </p>
+        <ul className="mt-2 space-y-1">
+          {shutConfirm.sample.map((b, i) => (
+            <li key={`${b.playerName}-${b.slotStart}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-black/30 px-3 py-2 text-[12px] font-bold text-white/85 ring-1 ring-white/10 tabular-nums">
+              <span className="truncate">{b.playerName} · {b.slotStart}</span>
+              <span className="shrink-0 text-white/60">{b.paidLabel}</span>
+            </li>
+          ))}
+        </ul>
+        {shutConfirm.live > shutConfirm.sample.length && (
+          <p className="mt-1.5 text-[11px] font-bold text-white/45 tabular-nums">
+            +{shutConfirm.live - shutConfirm.sample.length} more — the full list opens after shutting.
+          </p>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            suppressHydrationWarning
+            type="button"
+            onClick={() => setShutConfirm(null)}
+            disabled={busy}
+            className="flex min-h-[52px] items-center justify-center rounded-2xl bg-white/[0.06] px-4 text-[14px] font-extrabold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.1] active:scale-[0.99]"
+          >
+            {copy.cancelLabel}
+          </button>
+          <button
+            suppressHydrationWarning
+            type="button"
+            onClick={onShutConfirm}
+            disabled={busy}
+            aria-disabled={busy}
+            className="flex min-h-[52px] items-center justify-center rounded-2xl bg-red px-4 text-[14px] font-black text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+          >
+            {copy.withBookingsYes}
+          </button>
+        </div>
+      </div>
+    )
+
   return (
     <section aria-label={copy.titleLabel} className="mt-6 rounded-3xl bg-white/[0.02] p-5 ring-1 ring-white/10">
       <h2 className="text-lg font-extrabold text-white">{copy.titleLabel}</h2>
@@ -622,50 +672,7 @@ export function SlotsGrid({
         </p>
       </div>
 
-      {shutConfirm !== null && (
-        <div className="mt-4 rounded-2xl bg-red/[0.07] px-4 py-3.5 ring-1 ring-red/40" role="alertdialog" aria-label={copy.withBookingsTitle}>
-          <p className="text-[13px] font-extrabold text-red-100">
-            {copy.withBookingsTitle} · {date}
-          </p>
-          <p className="mt-0.5 text-[13px] font-bold text-red-100/80 tabular-nums">
-            <span className="text-base font-black text-white">{shutConfirm.live}</span> {copy.withBookingsLine}
-          </p>
-          <ul className="mt-2 space-y-1">
-            {shutConfirm.sample.map((b, i) => (
-              <li key={`${b.playerName}-${b.slotStart}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-black/30 px-3 py-2 text-[12px] font-bold text-white/85 ring-1 ring-white/10 tabular-nums">
-                <span className="truncate">{b.playerName} · {b.slotStart}</span>
-                <span className="shrink-0 text-white/60">{b.paidLabel}</span>
-              </li>
-            ))}
-          </ul>
-          {shutConfirm.live > shutConfirm.sample.length && (
-            <p className="mt-1.5 text-[11px] font-bold text-white/45 tabular-nums">
-              +{shutConfirm.live - shutConfirm.sample.length} more — the full list opens after shutting.
-            </p>
-          )}
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              suppressHydrationWarning
-              type="button"
-              onClick={() => setShutConfirm(null)}
-              disabled={busy}
-              className="flex min-h-[52px] items-center justify-center rounded-2xl bg-white/[0.06] px-4 text-[14px] font-extrabold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.1] active:scale-[0.99]"
-            >
-              {copy.cancelLabel}
-            </button>
-            <button
-              suppressHydrationWarning
-              type="button"
-              onClick={onShutConfirm}
-              disabled={busy}
-              aria-disabled={busy}
-              className="flex min-h-[52px] items-center justify-center rounded-2xl bg-red px-4 text-[14px] font-black text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
-            >
-              {copy.withBookingsYes}
-            </button>
-          </div>
-        </div>
-      )}
+      {shutConfirm !== null && shutConfirm.kind !== 'block' && shutConfirmBox}
 
       {sportClosable && courts !== null && (
         <div className="mt-4 rounded-2xl bg-slate-500/[0.07] p-4 ring-1 ring-slate-400/25">
@@ -1118,6 +1125,7 @@ export function SlotsGrid({
                   >
                     {copy.closeBlockLabel}
                   </button>
+                  {shutConfirm !== null && shutConfirm.kind === 'block' && shutConfirmBox}
                 </div>
                   </>
                 )}
