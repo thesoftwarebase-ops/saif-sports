@@ -24,7 +24,7 @@ export default async function SuperAdminMoneyPage() {
   const { getDayMoney } = await import('@/lib/reconcile.js')
   const initial = (await getDayMoney(todayIso).catch(() => null)) as { tally: unknown; lines: unknown } | null
   return (
-    <section className="mx-auto w-full max-w-[1500px] px-4 py-6 lg:px-8">
+    <section className="w-full px-4 py-6 lg:px-8">
       <MoneyBrowser
         initialDate={todayIso}
         initialTally={(initial?.tally ?? null) as never}

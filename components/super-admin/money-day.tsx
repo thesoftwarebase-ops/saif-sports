@@ -261,7 +261,7 @@ export function MoneyDay({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left">
+            <table className="w-full min-w-[980px] border-collapse text-left">
               <thead className="sticky top-0">
                 <tr className="bg-[#0a1428] text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">
                   <th scope="col" className="px-5 py-3 font-extrabold">
