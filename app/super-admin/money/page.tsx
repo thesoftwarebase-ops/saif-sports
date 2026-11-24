@@ -1,0 +1,65 @@
+import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { getUi } from '@/data/site'
+import { MoneyBrowser } from '@/components/super-admin/money-browser'
+
+export const dynamic = 'force-dynamic'
+
+// Money: the turf's daily tally — money in, money out, expected, owed.
+// Super-admin only; the island below fetches its own JSON after mount.
+export default async function SuperAdminMoneyPage() {
+  const jar = await cookies()
+  const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
+  const session =
+    (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
+  if (!session || session.role !== 'super-admin') {
+    redirect(session ? '/dashboard' : '/super-admin/login')
+  }
+
+  const ui = await getUi()
+  const m = ui.money
+  return (
+    <section className="mx-auto max-w-5xl px-4 py-6">
+      <MoneyBrowser
+        copy={{
+          heading: m.heading,
+          body: m.body,
+          shownTitle: m.shownTitle,
+          shownInLabel: m.shownInLabel,
+          shownOutLabel: m.shownOutLabel,
+          shownExpectedLabel: m.shownExpectedLabel,
+          shownOwedLabel: m.shownOwedLabel,
+          shownRefundsOwedLabel: m.shownRefundsOwedLabel,
+          calendarLabel: m.calendarLabel,
+          prevMonthLabel: m.prevMonthLabel,
+          nextMonthLabel: m.nextMonthLabel,
+          todayLabel: m.todayLabel,
+          legendMatchedLabel: m.legendMatchedLabel,
+          legendOwedLabel: m.legendOwedLabel,
+          legendGapLabel: m.legendGapLabel,
+          inTitle: m.inTitle,
+          onlineLabel: m.onlineLabel,
+          cashLabel: m.cashLabel,
+          gpayLabel: m.gpayLabel,
+          openTabLabel: m.openTabLabel,
+          settledLabel: m.settledLabel,
+          outTitle: m.outTitle,
+          refundsLabel: m.refundsLabel,
+          expectedTitle: m.expectedTitle,
+          owedTitle: m.owedTitle,
+          refundsOwedTitle: m.refundsOwedTitle,
+          failedTitle: m.failedTitle,
+          gapTitle: m.gapTitle,
+          matchedLabel: m.matchedLabel,
+          gapLabel: m.gapLabel,
+          emptyLabel: m.emptyLabel,
+          futureLabel: m.futureLabel,
+          countLabel: m.countLabel,
+          loadingLabel: m.loadingLabel,
+          failedLabel: m.failedLabel,
+          retryLabel: m.retryLabel,
+        }}
+      />
+    </section>
+  )
+}

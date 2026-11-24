@@ -12,7 +12,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { ClipboardList, LayoutDashboard, LogOut, Menu, Settings, Trophy, X } from 'lucide-react'
+import { ClipboardList, IndianRupee, LayoutDashboard, LogOut, Menu, Settings, Trophy, X } from 'lucide-react'
 import { toast } from '@/components/ui/toaster'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { getMe } from '@/components/lib/me'
@@ -21,6 +21,7 @@ const ICONS = {
   console: LayoutDashboard,
   sports: Trophy,
   bookings: ClipboardList,
+  money: IndianRupee,
   settings: Settings,
 } as const
 
