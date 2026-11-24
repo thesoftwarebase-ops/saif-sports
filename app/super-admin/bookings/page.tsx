@@ -149,6 +149,7 @@ async function enrich(
   ])
   const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
   const courtName = new Map<string, string>()
+  const courtSport = new Map<string, string>()
   const sportName = new Map<string, string>()
   sports.forEach((s: { slug: string; name: string }, i: number) => {
     sportName.set(s.slug, s.name)
@@ -163,7 +164,6 @@ async function enrich(
   const { closureForBlock } = await import('@/lib/closures.js')
   const chargesByBooking = await Promise.all(items.map((b) => getExtraChargesByBooking(b.id)))
   const allClosures = (await getClosures()) as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null; note: string }>
-  const courtSport = new Map<string, string>()
   const chargesMap = new Map<string, number>()
   items.forEach((b, i) => {
     const open = (chargesByBooking[i] as Array<{ amountPaise: number; status: string; paymentMode: string }>).filter(
