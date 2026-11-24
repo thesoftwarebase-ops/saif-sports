@@ -60,7 +60,9 @@ export function MoneyBrowser({
   const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(!initialTally)
   const [reloadKey, setReloadKey] = useState(0)
+  const [calOpen, setCalOpen] = useState(false)
   const pristine = useRef(true)
+  const selectedDot = days[date]?.status ?? null
 
   useEffect(() => {
     let live = true
@@ -136,39 +138,69 @@ export function MoneyBrowser({
         <p className="text-[12px] font-bold text-white/40 tabular-nums">{date}</p>
       </div>
 
-      <div className="mt-5">
-        <MoneyCalendar
-          year={year}
-          monthIdx={monthIdx}
-          days={days}
-          selected={date}
-          todayIso={today}
-          onPick={setDate}
-          onMonth={pickMonth}
-          copy={{
-            prevMonthLabel: copy.prevMonthLabel,
-            nextMonthLabel: copy.nextMonthLabel,
-            todayLabel: copy.todayLabel,
-            calendarLabel: copy.calendarLabel,
-          }}
-        />
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          {(
-            [
-              { dot: 'bg-emerald-400', label: copy.legendMatchedLabel },
-              { dot: 'bg-amber-300', label: copy.legendOwedLabel },
-              { dot: 'bg-red', label: copy.legendGapLabel },
-            ] as const
-          ).map((l) => (
-            <span
-              key={l.label}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-extrabold text-white/60 ring-1 ring-white/10"
-            >
-              <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${l.dot}`} />
-              {l.label}
-            </span>
-          ))}
-        </div>
+      <div className="mt-5 overflow-hidden rounded-3xl bg-gradient-to-b from-white/[0.04] to-white/[0.01] ring-1 ring-white/10">
+        <button
+          suppressHydrationWarning
+          type="button"
+          onClick={() => setCalOpen((o) => !o)}
+          aria-expanded={calOpen}
+          className="flex min-h-[60px] w-full items-center gap-3 px-5 text-left transition-all hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red active:bg-white/[0.05]"
+        >
+          <span
+            aria-hidden
+            className={`text-xl font-black leading-none text-red-300 transition-transform duration-200 ${calOpen ? 'rotate-90' : ''}`}
+          >
+            ›
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/40">{copy.calendarLabel}</span>
+            <span className="mt-0.5 block truncate text-[16px] font-black text-white tabular-nums">{date}</span>
+          </span>
+          {selectedDot === 'matched' && <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)]" />}
+          {selectedDot === 'owed' && <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.9)]" />}
+          {selectedDot === 'gap' && <span aria-hidden className="h-2.5 w-2.5 animate-pulse rounded-full bg-red shadow-[0_0_10px_rgba(220,38,38,0.9)]" />}
+          <span className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide ring-1 transition-all ${calOpen ? 'bg-red/15 text-white ring-red/50' : 'bg-white/[0.04] text-white/60 ring-white/10'}`}>
+            {calOpen ? '–' : '+'}
+          </span>
+        </button>
+        {calOpen && (
+          <div className="border-t border-white/10 p-4">
+            <MoneyCalendar
+              year={year}
+              monthIdx={monthIdx}
+              days={days}
+              selected={date}
+              todayIso={today}
+              onPick={(iso) => {
+                setDate(iso)
+              }}
+              onMonth={pickMonth}
+              copy={{
+                prevMonthLabel: copy.prevMonthLabel,
+                nextMonthLabel: copy.nextMonthLabel,
+                todayLabel: copy.todayLabel,
+                calendarLabel: copy.calendarLabel,
+              }}
+            />
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {(
+                [
+                  { dot: 'bg-emerald-400', label: copy.legendMatchedLabel },
+                  { dot: 'bg-amber-300', label: copy.legendOwedLabel },
+                  { dot: 'bg-red', label: copy.legendGapLabel },
+                ] as const
+              ).map((l) => (
+                <span
+                  key={l.label}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-extrabold text-white/60 ring-1 ring-white/10"
+                >
+                  <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${l.dot}`} />
+                  {l.label}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="mt-5 min-w-0">
