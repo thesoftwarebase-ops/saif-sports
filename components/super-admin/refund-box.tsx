@@ -4,7 +4,9 @@
  * Refund checklist behind a shutdown: one page (5 rows) of the bookings
  * a scoped cancel stamped, each with its refund record or a Record form.
  * The super-admin ticks handovers off one by one as cash goes out —
- * no bulk, no auto-fill. Pages reload in place; recording refreshes.
+ * no bulk. Pages reload in place; recording refreshes. RefundExpander
+ * is the collapsible menu that hides the checklist behind one tap on
+ * every shut screen (venue day, whole sport, whole court, single block).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -18,6 +20,48 @@ export interface RefundBoxCopy extends RefundCopy {
   loadingLabel: string
   prevLabel: string
   nextLabel: string
+}
+
+/*
+ * One collapsible menu for the refund checklist: a full-width header tap
+ * (chevron turns as it opens) with the list tucked underneath. The parent
+ * owns open state so a fresh shut can auto-open it and the staff can
+ * collapse it back with the same tap.
+ */
+export function RefundExpander({
+  open,
+  onToggle,
+  label,
+  children,
+}: {
+  open: boolean
+  onToggle: () => void
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="mt-2 overflow-hidden rounded-2xl bg-black/30 ring-1 ring-white/10">
+      <button
+        suppressHydrationWarning
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex min-h-[48px] w-full items-center gap-2 px-3.5 text-left transition-all hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red active:bg-white/[0.05]"
+      >
+        <span
+          aria-hidden
+          className={`text-[16px] font-black leading-none text-teal-200 transition-transform duration-200 ${open ? 'rotate-90' : ''}`}
+        >
+          ›
+        </span>
+        <span className="flex-1 text-[12px] font-extrabold uppercase tracking-[0.12em] text-teal-100">{label}</span>
+        <span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide ring-1 transition-all ${open ? 'bg-teal-400/20 text-teal-100 ring-teal-300/50' : 'bg-teal-400/10 text-teal-100/70 ring-teal-300/30'}`}>
+          {open ? '–' : '+'}
+        </span>
+      </button>
+      {open && <div className="border-t border-dashed border-white/10 px-3.5 pb-3.5">{children}</div>}
+    </div>
+  )
 }
 
 interface BoxRow {

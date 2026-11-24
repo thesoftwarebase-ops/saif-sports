@@ -11,7 +11,7 @@ import type { FormEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
-import { RefundBox } from '@/components/super-admin/refund-box'
+import { RefundBox, RefundExpander } from '@/components/super-admin/refund-box'
 
 export interface ShutDaysCopy {
   heading: string
@@ -318,15 +318,6 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
               <button
                 suppressHydrationWarning
                 type="button"
-                onClick={() => setExpanded(expanded === (r.id ?? r.date) ? null : (r.id ?? r.date))}
-                aria-expanded={expanded === (r.id ?? r.date)}
-                className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40 transition-all hover:bg-teal-400/20"
-              >
-                {copy.refundsTitleLabel}
-              </button>
-              <button
-                suppressHydrationWarning
-                type="button"
                 onClick={() => setConfirmId(r.id)}
                 disabled={busy}
                 aria-label={`${copy.reopenLabel} ${r.date}`}
@@ -335,7 +326,11 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
                 {copy.reopenLabel}
               </button>
               </div>
-              {expanded === (r.id ?? r.date) && (
+              <RefundExpander
+                open={expanded === (r.id ?? r.date)}
+                onToggle={() => setExpanded(expanded === (r.id ?? r.date) ? null : (r.id ?? r.date))}
+                label={copy.refundsTitleLabel}
+              >
                 <RefundBox
                   date={r.date}
                   sport={null}
@@ -363,7 +358,7 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
                     nextLabel: copy.refundsNextLabel,
                   }}
                 />
-              )}
+              </RefundExpander>
             </li>
           ),
         )}

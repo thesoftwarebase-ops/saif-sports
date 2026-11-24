@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
-import { RefundBox } from '@/components/super-admin/refund-box'
+import { RefundBox, RefundExpander } from '@/components/super-admin/refund-box'
 
 export interface SlotsGridCopy {
   titleLabel: string
@@ -167,6 +167,7 @@ export function SlotsGrid({
   const [confirmClear, setConfirmClear] = useState<'day' | 'all' | null>(null)
   const [shutConfirm, setShutConfirm] = useState<{ kind: 'sport' | 'court' | 'block'; courtId?: string; start?: string; end?: string; live: number; note: string; sample: Array<{ playerName: string; slotStart: string; courtName: string; paidLabel: string }> } | null>(null)
   const [expandedRefund, setExpandedRefund] = useState<string | null>(null)
+  const [blockRefundsFor, setBlockRefundsFor] = useState<string | null>(null)
 
   const refundBoxCopy = {
     recordLabel: copy.refundRecordLabel,
@@ -277,6 +278,7 @@ export function SlotsGrid({
 
   const openEditor = (court: CourtSlots, s: SlotBlock) => {
     setEditing({ courtId: court.id, courtName: court.name, start: s.start, end: s.end, current: s.pricePaise, hasOverride: s.override !== null, shutNote: s.closedNote, shutId: s.closedId })
+    setBlockRefundsFor(null)
     setPrice((s.pricePaise / 100).toString())
     setPriceBad(false)
     setBlocked(false)
@@ -288,6 +290,7 @@ export function SlotsGrid({
   const closeEditor = () => {
     if (busy) return
     setEditing(null)
+    setBlockRefundsFor(null)
     setPriceBad(false)
     setBlocked(false)
     setElapsedMsg(false)
@@ -685,15 +688,6 @@ export function SlotsGrid({
                     <button
                       suppressHydrationWarning
                       type="button"
-                      onClick={() => setExpandedRefund(expandedRefund === (r.id ?? 'sport') ? null : (r.id ?? 'sport'))}
-                      aria-expanded={expandedRefund === (r.id ?? 'sport')}
-                      className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40 transition-all hover:bg-teal-400/20"
-                    >
-                      {copy.refundsTitleLabel}
-                    </button>
-                    <button
-                      suppressHydrationWarning
-                      type="button"
                       onClick={() => onReopen(r.id)}
                       disabled={busy}
                       className="flex min-h-[44px] shrink-0 items-center rounded-full px-4 text-[13px] font-bold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] disabled:opacity-60"
@@ -701,7 +695,11 @@ export function SlotsGrid({
                       {copy.reopenLabel}
                     </button>
                     </div>
-                    {expandedRefund === (r.id ?? 'sport') && (
+                    <RefundExpander
+                      open={expandedRefund === (r.id ?? 'sport')}
+                      onToggle={() => setExpandedRefund(expandedRefund === (r.id ?? 'sport') ? null : (r.id ?? 'sport'))}
+                      label={copy.refundsTitleLabel}
+                    >
                       <RefundBox
                         date={date}
                         sport={sportSlug}
@@ -710,7 +708,7 @@ export function SlotsGrid({
                         end={r.end}
                         copy={refundBoxCopy}
                       />
-                    )}
+                    </RefundExpander>
                   </li>
                 ))}
             </ul>
@@ -863,15 +861,6 @@ export function SlotsGrid({
                             <button
                               suppressHydrationWarning
                               type="button"
-                              onClick={() => setExpandedRefund(expandedRefund === (r.id ?? `${court.id}-full`) ? null : (r.id ?? `${court.id}-full`))}
-                              aria-expanded={expandedRefund === (r.id ?? `${court.id}-full`)}
-                              className="shrink-0 rounded-full bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-100 ring-1 ring-teal-300/40 transition-all hover:bg-teal-400/20"
-                            >
-                              {copy.refundsTitleLabel}
-                            </button>
-                            <button
-                              suppressHydrationWarning
-                              type="button"
                               onClick={() => onReopen(r.id)}
                               disabled={busy}
                               className="flex min-h-[44px] shrink-0 items-center rounded-full px-4 text-[13px] font-bold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] disabled:opacity-60"
@@ -879,7 +868,11 @@ export function SlotsGrid({
                               {copy.reopenLabel}
                             </button>
                             </div>
-                            {expandedRefund === (r.id ?? `${court.id}-full`) && (
+                            <RefundExpander
+                              open={expandedRefund === (r.id ?? `${court.id}-full`)}
+                              onToggle={() => setExpandedRefund(expandedRefund === (r.id ?? `${court.id}-full`) ? null : (r.id ?? `${court.id}-full`))}
+                              label={copy.refundsTitleLabel}
+                            >
                               <RefundBox
                                 date={date}
                                 sport={sportSlug}
@@ -888,7 +881,7 @@ export function SlotsGrid({
                                 end={r.end}
                                 copy={refundBoxCopy}
                               />
-                            )}
+                            </RefundExpander>
                           </li>
                         ))}
                     </ul>
@@ -1002,15 +995,22 @@ export function SlotsGrid({
                     {(() => {
                       const row = shuts.find((r) => r.id === editing.shutId)
                       if (!row) return null
+                      const key = `${editing.courtId}:${editing.start}`
                       return (
-                        <RefundBox
-                          date={date}
-                          sport={sportSlug}
-                          court={editing.courtId}
-                          start={editing.start}
-                          end={editing.end}
-                          copy={refundBoxCopy}
-                        />
+                        <RefundExpander
+                          open={blockRefundsFor === key}
+                          onToggle={() => setBlockRefundsFor(blockRefundsFor === key ? null : key)}
+                          label={copy.refundsTitleLabel}
+                        >
+                          <RefundBox
+                            date={date}
+                            sport={sportSlug}
+                            court={editing.courtId}
+                            start={editing.start}
+                            end={editing.end}
+                            copy={refundBoxCopy}
+                          />
+                        </RefundExpander>
                       )
                     })()}
                     <div className="mt-3 flex flex-wrap gap-2">
