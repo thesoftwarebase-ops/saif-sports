@@ -352,6 +352,9 @@ export const ui = {
     failedLabel: 'Could not load this day. Try again.',
     retryLabel: 'Try again',
     countLabel: 'bookings',
+    tableDetailsLabel: 'Details',
+    tableOrderLabel: 'Order',
+    tableAmountLabel: 'Amount',
   },
   hero: {
     secondaryCtaLabel: 'Discover Saif Sports',

@@ -983,6 +983,9 @@ export const uiSchema = z.object({
     failedLabel: z.string().max(200),
     retryLabel: z.string().max(50),
     countLabel: z.string().max(50),
+    tableDetailsLabel: z.string().max(50),
+    tableOrderLabel: z.string().max(50),
+    tableAmountLabel: z.string().max(50),
   }),
   hero: z.object({ secondaryCtaLabel: z.string().max(50) }),
   about: z.object({

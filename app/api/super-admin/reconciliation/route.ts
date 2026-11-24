@@ -71,9 +71,12 @@ type BookingLike = {
   sportSlug: string
   courtId: string
   slotStart: string
+  slotEnd: string
   status: string
   amountPaise: number
   paidPaise: number
+  userPhone: string
+  customerName: string
 }
 
 function tallyDay(
@@ -164,12 +167,140 @@ async function courtSportMap() {
   const sports = await getSports()
   const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
   const map = new Map<string, string>()
-  sports.forEach((s: { slug: string }, i: number) => {
-    for (const c of courtsBySport[i] as Array<{ id: string; sportId?: string }>) {
+  const sportName = new Map<string, string>()
+  const courtName = new Map<string, string>()
+  sports.forEach((s: { slug: string; name: string }, i: number) => {
+    sportName.set(s.slug, s.name)
+    for (const c of courtsBySport[i] as Array<{ id: string; name: string; sportId?: string }>) {
       map.set(c.id, c.sportId ?? s.slug)
+      courtName.set(c.id, c.name)
     }
   })
-  return map
+  return { map, sportName, courtName }
+}
+
+type Line = {
+  section: 'in' | 'out' | 'owed' | 'refundsOwed' | 'failed'
+  method: 'online' | 'cash' | 'gpay' | null
+  player: string
+  slot: string
+  orderId: string | null
+  amount: number
+  note: string
+  recordedBy: string
+  createdAt: string
+}
+
+function buildLines(
+  bookings: BookingLike[],
+  payments: Array<{ bookingId: string; amountPaise: number; status: string; method: string; orderId?: string; createdAt: string }>,
+  charges: Array<{ bookingId: string; amountPaise: number; status: string; paymentMode: string }>,
+  refunds: Array<{ bookingId: string; amountPaise: number; method: string; note: string; recordedBy: string; createdAt: string }>,
+  closures: Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null }>,
+  courtSport: Map<string, string>,
+  closureForBlock: (list: Array<{ sport: string | null; court: string | null; start: string | null; end: string | null }>, scope: { sportId: string; courtId: string; start: string }) => unknown,
+  usersByPhone: Map<string, { username?: string }>,
+  sportName: Map<string, string>,
+  courtName: Map<string, string>,
+): Line[] {
+  const byId = new Map(bookings.map((b) => [b.id, b]))
+  const orderOf = new Map<string, string>()
+  const sorted = [...payments].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
+  for (const p of sorted) {
+    if (p.orderId) orderOf.set(p.bookingId, p.orderId)
+  }
+  const slotOf = (b: BookingLike) =>
+    `${sportName.get(b.sportSlug) ?? b.sportSlug} · ${courtName.get(b.courtId) ?? ''} · ${b.slotStart}–${b.slotEnd}`
+  const whoOf = (b: BookingLike) => usersByPhone.get(b.userPhone)?.username || b.customerName
+  const lines: Line[] = []
+  for (const p of sorted) {
+    const b = byId.get(p.bookingId)
+    if (!b) continue
+    if (p.status === 'captured') {
+      lines.push({
+        section: 'in',
+        method: modeOf(p.method),
+        player: whoOf(b),
+        slot: slotOf(b),
+        orderId: p.orderId ?? null,
+        amount: p.amountPaise,
+        note: '',
+        recordedBy: '',
+        createdAt: p.createdAt,
+      })
+    } else if (p.status === 'failed') {
+      lines.push({
+        section: 'failed',
+        method: modeOf(p.method),
+        player: whoOf(b),
+        slot: slotOf(b),
+        orderId: p.orderId ?? null,
+        amount: p.amountPaise,
+        note: '',
+        recordedBy: '',
+        createdAt: p.createdAt,
+      })
+    }
+  }
+  const openCharges = new Map<string, number>()
+  for (const c of charges) {
+    if (c.status !== 'pending' || c.paymentMode !== 'pending') continue
+    const b = byId.get(c.bookingId)
+    if (!b || (b.status !== 'pending' && b.status !== 'paid')) continue
+    openCharges.set(c.bookingId, (openCharges.get(c.bookingId) ?? 0) + c.amountPaise)
+  }
+  for (const b of [...bookings].sort((a, c) => (a.slotStart < c.slotStart ? -1 : 1))) {
+    if (b.status !== 'pending' && b.status !== 'paid') continue
+    const due = Math.max(0, b.amountPaise - b.paidPaise) + (openCharges.get(b.id) ?? 0)
+    if (due <= 0) continue
+    lines.push({
+      section: 'owed',
+      method: null,
+      player: whoOf(b),
+      slot: slotOf(b),
+      orderId: orderOf.get(b.id) ?? null,
+      amount: due,
+      note: '',
+      recordedBy: '',
+      createdAt: '',
+    })
+  }
+  const refunded = new Set(refunds.map((r) => r.bookingId))
+  for (const r of [...refunds].sort((a, c) => (a.createdAt < c.createdAt ? -1 : 1))) {
+    const b = byId.get(r.bookingId)
+    if (!b) continue
+    lines.push({
+      section: 'out',
+      method: modeOf(r.method),
+      player: whoOf(b),
+      slot: slotOf(b),
+      orderId: orderOf.get(b.id) ?? null,
+      amount: r.amountPaise,
+      note: r.note ?? '',
+      recordedBy: r.recordedBy ?? '',
+      createdAt: r.createdAt,
+    })
+  }
+  for (const b of [...bookings].sort((a, c) => (a.slotStart < c.slotStart ? -1 : 1))) {
+    if ((b.status !== 'pending' && b.status !== 'paid') || b.paidPaise <= 0 || refunded.has(b.id)) continue
+    const covered = closureForBlock(
+      closures.filter((cl) => cl.date === b.date),
+      { sportId: courtSport.get(b.courtId) ?? b.sportSlug, courtId: b.courtId, start: b.slotStart },
+    )
+    if (covered === null) continue
+    lines.push({
+      section: 'refundsOwed',
+      method: null,
+      player: whoOf(b),
+      slot: slotOf(b),
+      orderId: orderOf.get(b.id) ?? null,
+      amount: b.paidPaise,
+      note: '',
+      recordedBy: '',
+      createdAt: '',
+    })
+  }
+  return lines
 }
 
 export async function GET(request: Request) {
@@ -191,7 +322,8 @@ export async function GET(request: Request) {
 
   try {
     const { closureForBlock } = await import('@/lib/closures.js')
-    const map = await courtSportMap()
+    const named = await courtSportMap()
+    const { getUsersByPhones } = await import('@/data/site')
     if (process.env.DATA_PROVIDER !== 'atlas') {
       const { bookings } = await import('@/data/mock/booking/bookings.js')
       const { payments } = await import('@/data/mock/booking/payments.js')
@@ -199,21 +331,27 @@ export async function GET(request: Request) {
       const { refunds } = await import('@/data/mock/booking/refunds.js')
       const { closures } = await import('@/data/mock/booking/closures.js')
       const B = bookings as Array<Record<string, unknown> & BookingLike>
-      const P = payments as Array<{ bookingId: string; amountPaise: number; status: string; method: string }>
+      const P = payments as Array<{ bookingId: string; amountPaise: number; status: string; method: string; orderId?: string; createdAt: string }>
       const X = extraCharges as Array<{ bookingId: string; amountPaise: number; status: string; paymentMode: string }>
-      const R = refunds as Array<{ bookingId: string; amountPaise: number; method: string }>
+      const R = refunds as Array<{ bookingId: string; amountPaise: number; method: string; note: string; recordedBy: string; createdAt: string }>
       const C = closures as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null }>
       if (date) {
-        const tally = tallyDay(
-          B.filter((b) => b.date === date),
+        const dayBooks = B.filter((b) => b.date === date)
+        const usersByPhone = (await getUsersByPhones(dayBooks.map((b) => b.userPhone as string))) as Map<string, { username?: string }>
+        const tally = tallyDay(dayBooks, P, X, R, C, named.map, closureForBlock)
+        const lines = buildLines(
+          dayBooks,
           P,
           X,
           R,
           C,
-          map,
+          named.map,
           closureForBlock,
+          usersByPhone,
+          named.sportName,
+          named.courtName,
         )
-        return NextResponse.json({ ok: true, date, tally }, { status: 200 })
+        return NextResponse.json({ ok: true, date, tally, lines }, { status: 200 })
       }
       const days: Record<string, { gap: number; refundsOwed: number; refundsOwedCount: number; status: string | null }> = {}
       const [y, m] = month.split('-').map(Number)
@@ -226,7 +364,7 @@ export async function GET(request: Request) {
           X,
           R,
           C,
-          map,
+          named.map,
           closureForBlock,
         )
         days[iso] = {
@@ -255,9 +393,12 @@ export async function GET(request: Request) {
         sportSlug: d.sportSlug as string,
         courtId: d.courtId as string,
         slotStart: d.slotStart as string,
+        slotEnd: d.slotEnd as string,
         status: d.status as string,
         amountPaise: d.amountPaise as number,
         paidPaise: d.paidPaise as number,
+        userPhone: d.userPhone as string,
+        customerName: d.customerName as string,
       }))
       const ids = books.map((b) => b.id)
       const payDocs = (await db.collection('payments').find({ bookingId: { $in: ids } }).toArray()) as Array<Record<string, unknown>>
@@ -265,16 +406,29 @@ export async function GET(request: Request) {
       const refundDocs = (await db.collection('refunds').find({ bookingId: { $in: ids } }).toArray()) as Array<Record<string, unknown>>
       const shutDocs = (await db.collection('closures').find({ date }).toArray()) as Array<Record<string, unknown>>
       const [pays, charges, rfs, shuts] = [payDocs, chargeDocs, refundDocs, shutDocs]
+      const usersByPhone = (await getUsersByPhones(books.map((b) => b.userPhone as string))) as Map<string, { username?: string }>
       const tally = tallyDay(
         books,
         pays.map((p) => ({ bookingId: p.bookingId as string, amountPaise: p.amountPaise as number, status: p.status as string, method: p.method as string })),
         charges.map((c) => ({ bookingId: c.bookingId as string, amountPaise: c.amountPaise as number, status: c.status as string, paymentMode: c.paymentMode as string })),
         rfs.map((r) => ({ bookingId: r.bookingId as string, amountPaise: r.amountPaise as number, method: r.method as string })),
         shuts.map((c) => ({ date: c.date as string, sport: (c.sport ?? null) as string | null, court: (c.court ?? null) as string | null, start: (c.start ?? null) as string | null, end: (c.end ?? null) as string | null })),
-        map,
+        named.map,
         closureForBlock,
       )
-      return NextResponse.json({ ok: true, date, tally }, { status: 200 })
+      const lines = buildLines(
+        books,
+        pays.map((p) => ({ bookingId: p.bookingId as string, amountPaise: p.amountPaise as number, status: p.status as string, method: p.method as string, orderId: p.orderId as string | undefined, createdAt: p.createdAt as string })),
+        charges.map((c) => ({ bookingId: c.bookingId as string, amountPaise: c.amountPaise as number, status: c.status as string, paymentMode: c.paymentMode as string })),
+        rfs.map((r) => ({ bookingId: r.bookingId as string, amountPaise: r.amountPaise as number, method: r.method as string, note: (r.note ?? '') as string, recordedBy: (r.recordedBy ?? '') as string, createdAt: r.createdAt as string })),
+        shuts.map((c) => ({ date: c.date as string, sport: (c.sport ?? null) as string | null, court: (c.court ?? null) as string | null, start: (c.start ?? null) as string | null, end: (c.end ?? null) as string | null })),
+        named.map,
+        closureForBlock,
+        usersByPhone,
+        named.sportName,
+        named.courtName,
+      )
+      return NextResponse.json({ ok: true, date, tally, lines }, { status: 200 })
     }
     const [y, m] = month.split('-').map(Number)
     const last = new Date(y!, m!, 0).getDate()
@@ -287,9 +441,12 @@ export async function GET(request: Request) {
       sportSlug: d.sportSlug as string,
       courtId: d.courtId as string,
       slotStart: d.slotStart as string,
+      slotEnd: d.slotEnd as string,
       status: d.status as string,
       amountPaise: d.amountPaise as number,
       paidPaise: d.paidPaise as number,
+      userPhone: d.userPhone as string,
+      customerName: d.customerName as string,
     }))
     const ids = books.map((b) => b.id)
     const payDocs = (ids.length > 0 ? await db.collection('payments').find({ bookingId: { $in: ids } }).toArray() : []) as Array<Record<string, unknown>>
@@ -310,7 +467,7 @@ export async function GET(request: Request) {
         X,
         R,
         C,
-        map,
+        named.map,
         closureForBlock,
       )
       days[iso] = {

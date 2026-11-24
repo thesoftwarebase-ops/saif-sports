@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { MoneyCalendar, type MoneyDayDot } from '@/components/super-admin/money-calendar'
-import { MoneyDay, type MoneyDayCopy, type MoneyTally } from '@/components/super-admin/money-day'
+import { MoneyDay, type MoneyDayCopy, type MoneyLine, type MoneyTally } from '@/components/super-admin/money-day'
 
 export interface MoneyBrowserCopy extends MoneyDayCopy {
   heading: string
@@ -45,6 +45,7 @@ export function MoneyBrowser({ copy }: { copy: MoneyBrowserCopy }) {
   const [monthIdx, setMonthIdx] = useState(() => Number(today.slice(5, 7)) - 1)
   const [days, setDays] = useState<Record<string, MoneyDayDot>>({})
   const [tally, setTally] = useState<MoneyTally | null>(null)
+  const [lines, setLines] = useState<MoneyLine[]>([])
   const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
@@ -82,10 +83,12 @@ export function MoneyBrowser({ copy }: { copy: MoneyBrowserCopy }) {
         if (!live) return
         if (!data?.ok || !data.tally) throw new Error('bad')
         setTally(data.tally)
+        setLines(Array.isArray(data.lines) ? data.lines : [])
       } catch {
         if (!live) return
         setFailed(true)
         setTally(null)
+        setLines([])
       } finally {
         if (live) setLoading(false)
       }
@@ -106,20 +109,6 @@ export function MoneyBrowser({ copy }: { copy: MoneyBrowserCopy }) {
       <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-red-300">{copy.heading}</p>
       <h1 className="mt-1 text-3xl font-black tracking-tight text-white">{copy.heading}</h1>
       <p className="mt-2 max-w-2xl text-[14px] font-semibold leading-relaxed text-white/60">{copy.body}</p>
-
-      <div className="mt-4 rounded-2xl bg-white/[0.02] px-4 py-3.5 ring-1 ring-white/10">
-        <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-white/50">{copy.shownTitle}</p>
-        <ul className="mt-2 space-y-1.5 text-[13px] font-semibold leading-snug text-white/65">
-          {[copy.shownInLabel, copy.shownOutLabel, copy.shownExpectedLabel, copy.shownOwedLabel, copy.shownRefundsOwedLabel].map(
-            (line) => (
-              <li key={line} className="flex gap-2.5">
-                <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-red/70" />
-                {line}
-              </li>
-            ),
-          )}
-        </ul>
-      </div>
 
       <div className="mt-4 grid items-start gap-4 md:grid-cols-5">
         <div className="md:col-span-2">
@@ -177,9 +166,23 @@ export function MoneyBrowser({ copy }: { copy: MoneyBrowserCopy }) {
               </button>
             </div>
           ) : (
-            <MoneyDay date={date} tally={tally} isFuture={date > today} copy={copy} />
+            <MoneyDay date={date} tally={tally} lines={lines} isFuture={date > today} copy={copy} />
           )}
         </div>
+      </div>
+
+      <div className="mt-4 rounded-2xl bg-white/[0.02] px-4 py-3.5 ring-1 ring-white/10">
+        <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-white/50">{copy.shownTitle}</p>
+        <ul className="mt-2 space-y-1.5 text-[13px] font-semibold leading-snug text-white/65">
+          {[copy.shownInLabel, copy.shownOutLabel, copy.shownExpectedLabel, copy.shownOwedLabel, copy.shownRefundsOwedLabel].map(
+            (line) => (
+              <li key={line} className="flex gap-2.5">
+                <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-red/70" />
+                {line}
+              </li>
+            ),
+          )}
+        </ul>
       </div>
     </div>
   )
