@@ -1117,3 +1117,21 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   JSON carries `shut`). Live: paging 5+2, tick flips+stamps+records, dup 409,
   bad-mode/over-paid/wrong-scope/no-shut/cancelled/zero-paid 422s, PATCH edit,
   both lists flag shut, room + pending + receipt show the tag; wiped to zero.
+  Fixed: staff bookings list crashed (`courtSport` used before declare) — one
+  declaration moved above the loop; verified the same pattern is correct in
+  Pending, receipt, and the rows JSON; tsc/lint/tests green.
+  Hardened: one shared `RefundExpander` collapsible now fronts the checklist
+  on all four shut spots (venue rows, sport rows, court rows, block dialog —
+  the dialog previously showed the list always-open). Fresh shuts still
+  auto-open; one tap collapses. Sport/court pages render 200 with the menu;
+  court grid picks its date client-side so its menu appears once a shut date
+  is picked (same component, copy confirmed wired).
+  Note shown: the optional handover note now renders under the refund line in
+  the staff room and under the refund entry in the player receipt (empty notes
+  render nothing). Live: tick-with-note shows in both rooms; wiped to zero.
+  Dialog-local confirm: the block "shut with live bookings" confirm used to
+  pop at the page top, far from the slot dialog — it now renders inside the
+  dialog under "Close this block" (sport/court confirms stay at top).
+  De-duped: court page showed two Refunds menus for one shut (list row + slot
+  dialog) — the list-row menu now renders only where no dialog exists (sport
+  page, venue list); the court page keeps the single dialog menu.
