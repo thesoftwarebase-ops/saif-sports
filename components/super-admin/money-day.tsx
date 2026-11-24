@@ -1,12 +1,16 @@
 'use client'
 
 /*
- * One day's money as real tables: every row carries its order id.
- * Money in (each captured payment), money out (each refund handed over
- * with its note and who recorded it), still owed (each open balance),
- * refunds still to hand over, failed payments — then the difference
- * band that names a gap or confirms the day tallies.
+ * One day's money as real tables with numbered pages (5 rows each):
+ * every row carries its player + phone, slot, status, timestamp where
+ * one exists, and a clickable order id into the staff receipt. Sections:
+ * money in, money out, still owed (balances + open extra charges, each
+ * charge its own violet-tagged row), refunds to hand over, failed
+ * payments — then the difference band.
  */
+
+import Link from 'next/link'
+import { useState } from 'react'
 
 export interface MoneyTally {
   inOnline: number
@@ -33,10 +37,13 @@ export interface MoneyLine {
   section: 'in' | 'out' | 'owed' | 'refundsOwed' | 'failed'
   method: 'online' | 'cash' | 'gpay' | null
   player: string
+  phone: string
+  status: string | null
   slot: string
   orderId: string | null
   amount: number
   note: string
+  tag: string
   recordedBy: string
   createdAt: string
 }
@@ -63,12 +70,36 @@ export interface MoneyDayCopy {
   tableDetailsLabel: string
   tableOrderLabel: string
   tableAmountLabel: string
+  statusPaidLabel: string
+  statusPendingLabel: string
+  statusCancelledLabel: string
+  statusRefundDoneLabel: string
 }
+
+const PAGE = 5
 
 function methodLabel(method: 'online' | 'cash' | 'gpay' | null, copy: MoneyDayCopy) {
   if (method === 'cash') return copy.cashLabel
   if (method === 'gpay') return copy.gpayLabel
   return copy.onlineLabel
+}
+
+function statusPill(status: string | null, copy: MoneyDayCopy) {
+  if (status === 'paid')
+    return { text: copy.statusPaidLabel, cls: 'bg-emerald-400/10 text-emerald-200 ring-emerald-400/30' }
+  if (status === 'pending') return { text: copy.statusPendingLabel, cls: 'bg-red/10 text-red-200 ring-red/30' }
+  if (status === 'refund-done') return { text: copy.statusRefundDoneLabel, cls: 'bg-teal-400/10 text-teal-100 ring-teal-300/40' }
+  if (status === 'cancelled') return { text: copy.statusCancelledLabel, cls: 'bg-white/[0.05] text-white/45 ring-white/10' }
+  return null
+}
+
+function fmtStamp(iso: string) {
+  if (!iso) return ''
+  const dt = new Date(iso)
+  if (Number.isNaN(dt.getTime())) return ''
+  return `${dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${dt
+    .toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })
+    .toUpperCase()}`
 }
 
 function Table({
@@ -84,11 +115,18 @@ function Table({
   copy: MoneyDayCopy
   tone: 'in' | 'out' | 'owed' | 'failed'
 }) {
+  const [page, setPage] = useState(1)
+  const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   if (rows.length === 0) return null
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE))
+  const safe = Math.min(page, pages)
+  const shown = rows.slice((safe - 1) * PAGE, safe * PAGE)
   return (
     <div className="mt-4 overflow-hidden rounded-2xl bg-white/[0.02] ring-1 ring-white/10">
       <div className="flex items-baseline justify-between gap-3 border-b border-white/10 px-4 py-3">
-        <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-white/55">{title}</p>
+        <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-white/55 tabular-nums">
+          {title} · {rows.length}
+        </p>
         <p className="text-[15px] font-black text-white tabular-nums">{total}</p>
       </div>
       <table className="w-full border-collapse text-left">
@@ -106,35 +144,82 @@ function Table({
           </tr>
         </thead>
         <tbody className="divide-y divide-white/[0.06]">
-          {rows.map((r, i) => (
-            <tr key={`${r.section}-${i}-${r.orderId ?? ''}-${r.amount}`}>
-              <td className="min-w-0 px-4 py-2.5 align-top">
-                <p className="text-[13px] font-extrabold text-white">
-                  {r.method ? `${methodLabel(r.method, copy)} · ` : ''}
-                  {r.player}
-                </p>
-                <p className="mt-0.5 truncate text-[11px] font-semibold text-white/45 tabular-nums">{r.slot}</p>
-                {r.note.length > 0 && (
-                  <p className="mt-0.5 break-words text-[11px] font-semibold leading-snug text-teal-100/75">{r.note}</p>
-                )}
-                {r.recordedBy.length > 0 && (
-                  <p className="mt-0.5 truncate text-[10px] font-semibold text-white/30">{r.recordedBy}</p>
-                )}
-              </td>
-              <td className="whitespace-nowrap px-2 py-2.5 align-top font-mono text-[11px] font-bold text-white/50">
-                {r.orderId ?? '—'}
-              </td>
-              <td
-                className={`whitespace-nowrap px-4 py-2.5 text-right align-top text-[14px] font-black tabular-nums ${
-                  tone === 'failed' ? 'text-red-200' : tone === 'out' ? 'text-teal-100' : 'text-white'
-                }`}
-              >
-                {`₹${(r.amount / 100).toLocaleString('en-IN')}`}
-              </td>
-            </tr>
-          ))}
+          {shown.map((r, i) => {
+            const pill = statusPill(r.status, copy)
+            const stamp = fmtStamp(r.createdAt)
+            return (
+              <tr key={`${r.section}-${(safe - 1) * PAGE + i}-${r.orderId ?? ''}-${r.amount}`} className="transition-colors hover:bg-white/[0.025]">
+                <td className="min-w-0 px-4 py-2.5 align-top">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-extrabold text-white">
+                    <span>
+                      {r.method ? `${methodLabel(r.method, copy)} · ` : ''}
+                      {r.player}
+                    </span>
+                    {pill && (
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ring-1 ${pill.cls}`}>
+                        {pill.text}
+                      </span>
+                    )}
+                    {r.tag.length > 0 && (
+                      <span className="truncate text-[11px] font-extrabold text-violet-200">+ {r.tag}</span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] font-semibold text-white/45 tabular-nums">{r.slot}</p>
+                  <p className="truncate text-[10px] font-semibold text-white/30 tabular-nums">{r.phone}</p>
+                  {r.note.length > 0 && (
+                    <p className="mt-0.5 break-words text-[11px] font-semibold leading-snug text-teal-100/75">{r.note}</p>
+                  )}
+                  {r.recordedBy.length > 0 && (
+                    <p className="mt-0.5 truncate text-[10px] font-semibold text-white/30">{r.recordedBy}</p>
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-2 py-2.5 align-top font-mono text-[11px] font-bold">
+                  {r.orderId ? (
+                    <Link
+                      href={`/super-admin/orders/${r.orderId}`}
+                      className="text-red-300 underline decoration-red-300/40 underline-offset-2 transition-all hover:text-red-200"
+                    >
+                      {r.orderId.length > 18 ? `${r.orderId.slice(0, 18)}…` : r.orderId}
+                    </Link>
+                  ) : (
+                    <span className="text-white/25">—</span>
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-4 py-2.5 text-right align-top">
+                  <p
+                    className={`text-[14px] font-black tabular-nums ${
+                      tone === 'failed' ? 'text-red-200' : tone === 'out' ? 'text-teal-100' : 'text-white'
+                    }`}
+                  >
+                    {inr(r.amount)}
+                  </p>
+                  {stamp.length > 0 && (
+                    <p className="mt-0.5 text-[10px] font-semibold text-white/30 tabular-nums">{stamp}</p>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
+      {pages > 1 && (
+        <nav className="flex items-center justify-center gap-1.5 border-t border-white/[0.07] px-4 py-2.5" aria-label={title}>
+          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+            <button
+              suppressHydrationWarning
+              key={n}
+              type="button"
+              onClick={() => setPage(n)}
+              aria-current={n === safe ? 'page' : undefined}
+              className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[12px] font-extrabold tabular-nums transition-all active:scale-[0.97] ${
+                n === safe ? 'bg-red text-white shadow-[0_6px_20px_rgba(220,38,38,0.4)]' : 'text-white/55 ring-1 ring-white/[0.08] hover:bg-white/[0.04] hover:text-white'
+              }`}
+            >
+              {n}
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   )
 }
@@ -185,13 +270,7 @@ export function MoneyDay({
         <>
           <Table title={copy.inTitle} total={inr(tally.inTotal)} rows={of('in')} copy={copy} tone="in" />
           <Table title={copy.outTitle} total={inr(tally.outTotal)} rows={of('out')} copy={copy} tone="out" />
-          <Table
-            title={copy.owedTitle}
-            total={inr(tally.owed)}
-            rows={of('owed')}
-            copy={copy}
-            tone="owed"
-          />
+          <Table title={copy.owedTitle} total={inr(tally.owed)} rows={of('owed')} copy={copy} tone="owed" />
           <Table
             title={copy.refundsOwedTitle}
             total={inr(tally.refundsOwed)}
@@ -199,13 +278,7 @@ export function MoneyDay({
             copy={copy}
             tone="out"
           />
-          <Table
-            title={copy.failedTitle}
-            total={inr(tally.failedTotal)}
-            rows={of('failed')}
-            copy={copy}
-            tone="failed"
-          />
+          <Table title={copy.failedTitle} total={inr(tally.failedTotal)} rows={of('failed')} copy={copy} tone="failed" />
           <div className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-2 text-[13px] font-bold tabular-nums ring-1 ring-white/10">
             <p className="flex items-center justify-between py-1 text-white/70">
               <span>

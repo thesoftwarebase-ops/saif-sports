@@ -350,6 +350,54 @@ export async function getPaymentsByBooking(bookingId) {
   return payments.filter((p) => p.bookingId === bookingId).map((p) => paymentSchema.parse(p))
 }
 
+// Batch doorways for the Money tally (one day's rows in a few reads).
+// Mock rows are filtered in memory; Atlas reads carry the bookingId index.
+export async function getBookingsByDate(date) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('bookings').find({ date }).toArray()
+    return docs.map((d) => bookingSchema.parse(toPlain(d)))
+  }
+  const { bookings } = await import('./mock/booking/bookings.js')
+  return bookings.filter((b) => b.date === date).map((b) => bookingSchema.parse(b))
+}
+
+export async function getPaymentsByBookings(bookingIds) {
+  const ids = [...new Set(bookingIds.filter(Boolean))]
+  if (ids.length === 0) return []
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('payments').find({ bookingId: { $in: ids } }).toArray()
+    return docs.map((d) => paymentSchema.parse(toPlain(d)))
+  }
+  const { payments } = await import('./mock/booking/payments.js')
+  return payments.filter((p) => ids.includes(p.bookingId)).map((p) => paymentSchema.parse(p))
+}
+
+export async function getExtraChargesByBookings(bookingIds) {
+  const ids = [...new Set(bookingIds.filter(Boolean))]
+  if (ids.length === 0) return []
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('extraCharges').find({ bookingId: { $in: ids } }).toArray()
+    return docs.map((d) => extraChargeSchema.parse(toPlain(d)))
+  }
+  const { extraCharges } = await import('./mock/booking/extra-charges.js')
+  return extraCharges.filter((c) => ids.includes(c.bookingId)).map((c) => extraChargeSchema.parse(c))
+}
+
+export async function getRefundsByBookings(bookingIds) {
+  const ids = [...new Set(bookingIds.filter(Boolean))]
+  if (ids.length === 0) return []
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('refunds').find({ bookingId: { $in: ids } }).toArray()
+    return docs.map((d) => refundSchema.parse(toPlain(d)))
+  }
+  const { refunds } = await import('./mock/booking/refunds.js')
+  return refunds.filter((r) => ids.includes(r.bookingId)).map((r) => refundSchema.parse(r))
+}
+
 // Whole-order receipt: every payment + booking sharing one order id.
 // Ownership is checked by the caller (all bookings must belong to the
 // player) — this doorway returns null when the order does not exist.

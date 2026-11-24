@@ -7,7 +7,7 @@
  * no reload; copy arrives from the server page.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { MoneyCalendar, type MoneyDayDot } from '@/components/super-admin/money-calendar'
 import { MoneyDay, type MoneyDayCopy, type MoneyLine, type MoneyTally } from '@/components/super-admin/money-day'
@@ -38,17 +38,28 @@ function todayLocal() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export function MoneyBrowser({ copy }: { copy: MoneyBrowserCopy }) {
+export function MoneyBrowser({
+  initialDate,
+  initialTally,
+  initialLines,
+  copy,
+}: {
+  initialDate: string
+  initialTally: MoneyTally | null
+  initialLines: MoneyLine[]
+  copy: MoneyBrowserCopy
+}) {
   const today = todayLocal()
-  const [date, setDate] = useState(today)
-  const [year, setYear] = useState(() => Number(today.slice(0, 4)))
-  const [monthIdx, setMonthIdx] = useState(() => Number(today.slice(5, 7)) - 1)
+  const [date, setDate] = useState(initialDate)
+  const [year, setYear] = useState(() => Number(initialDate.slice(0, 4)))
+  const [monthIdx, setMonthIdx] = useState(() => Number(initialDate.slice(5, 7)) - 1)
   const [days, setDays] = useState<Record<string, MoneyDayDot>>({})
-  const [tally, setTally] = useState<MoneyTally | null>(null)
-  const [lines, setLines] = useState<MoneyLine[]>([])
+  const [tally, setTally] = useState<MoneyTally | null>(initialTally)
+  const [lines, setLines] = useState<MoneyLine[]>(initialLines)
   const [failed, setFailed] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!initialTally)
   const [reloadKey, setReloadKey] = useState(0)
+  const pristine = useRef(true)
 
   useEffect(() => {
     let live = true
@@ -73,6 +84,16 @@ export function MoneyBrowser({ copy }: { copy: MoneyBrowserCopy }) {
 
   useEffect(() => {
     let live = true
+    // First paint already carries today's tally from the server —
+    // don't refetch it on mount, only on movement or retry.
+    if (pristine.current && date === initialDate && reloadKey === 0 && initialTally) {
+      pristine.current = false
+      setLoading(false)
+      return () => {
+        live = false
+      }
+    }
+    pristine.current = false
     const run = async () => {
       setLoading(true)
       setFailed(false)
@@ -97,7 +118,7 @@ export function MoneyBrowser({ copy }: { copy: MoneyBrowserCopy }) {
     return () => {
       live = false
     }
-  }, [date, reloadKey])
+  }, [date, reloadKey, initialDate, initialTally])
 
   const pickMonth = (y: number, m: number) => {
     setYear(y)
