@@ -8,8 +8,10 @@ import crypto from 'node:crypto'
  * Body: { bookingId }. Validates ownership, pending status, and a real
  * balance, refuses when a payment is already in flight (409), then mints
  * a fresh order for exactly the balance + one created payment via the
- * adapter. Settles through the SAME applyCapture()/webhook path as
- * every other payment — this route never moves money itself.
+ * adapter. Shut-covered bookings are never charged: single taps get a 422,
+ * whole orders simply leave them out. Settles through the SAME
+ * applyCapture()/webhook path as every other payment — this route never
+ * moves money itself.
  */
 
 const WINDOW_MS = 60 * 60 * 1000
@@ -66,6 +68,9 @@ export async function POST(request: Request) {
     }
     const { getDb } = await import('@/lib/db')
     const db = await getDb()
+    // Shut slots take no more money: a booking a shutdown covers can only
+    // be refunded, never topped up. Single taps are refused outright; whole
+    // orders pay on with the covered bookings left out.
     // One booking or a whole order: collect every pending booking the
     // caller owns, then settle them together under one fresh order.
     let targets: Array<{ _id: unknown }> = []
@@ -92,6 +97,36 @@ export async function POST(request: Request) {
         return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
       }
     }
+    const { getClosures, getSports, getCourts } = await import('@/data/site')
+    const { closureForBlock } = await import('@/lib/closures.js')
+    const [allClosures, allSports] = await Promise.all([getClosures(), getSports()])
+    const courtsBySport = await Promise.all(allSports.map((s: { slug: string }) => getCourts(s.slug)))
+    const courtSport = new Map<string, string>()
+    allSports.forEach((s: { slug: string }, i: number) => {
+      for (const c of courtsBySport[i] as Array<{ id: string; sportId?: string }>) {
+        courtSport.set(c.id, c.sportId ?? s.slug)
+      }
+    })
+    const shutSet = new Set(
+      (targets as Array<{ _id: unknown; date: string; sportSlug: string; courtId: string; slotStart: string; status: string }>).filter(
+        (t) =>
+          t.status !== 'refund-done' &&
+          closureForBlock(
+            (allClosures as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null; note: string }>).filter(
+              (c) => c.date === t.date,
+            ),
+            { sportId: courtSport.get(t.courtId) ?? t.sportSlug, courtId: t.courtId, start: t.slotStart },
+          ) !== null,
+      ).map((t) => String(t._id)),
+    )
+    if (bookingId && shutSet.size > 0) {
+      return NextResponse.json({ ok: false, code: 'shut' }, { status: 422 })
+    }
+    const open = (targets as Array<{ _id: unknown }>).filter((t) => !shutSet.has(String(t._id)))
+    if (open.length === 0) {
+      return NextResponse.json({ ok: false, code: 'shut' }, { status: 422 })
+    }
+    targets = open as Array<{ _id: unknown }>
     const lines: Array<{ bookingId: string; balance: number; charges: Array<{ id: string; amountPaise: number }> }> = []
     for (const t of targets as Array<{ _id: unknown; amountPaise: number; paidPaise?: number }>) {
       const bid = String(t._id)
@@ -166,7 +201,7 @@ export async function POST(request: Request) {
       actor: session.user.phone,
       action: 'payment.balance',
       target: order.id,
-      meta: { bookings: bookingIds, due, voidedOpen: voided.modifiedCount },
+      meta: { bookings: bookingIds, due, voidedOpen: voided.modifiedCount, shutSkipped: [...shutSet] },
     })
     return NextResponse.json(
       {

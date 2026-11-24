@@ -349,7 +349,7 @@ export default async function PendingPage({
                       ) : (
                         body
                       )}
-                      {dueNow > 0 && (
+                      {dueNow > 0 && shutFor(b) === null && (
                         <PendingPayButton
                           bookingId={b.id}
                           amountPaise={dueNow}

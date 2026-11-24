@@ -96,6 +96,17 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   const o = ui.order
+  const closures = (await getClosures()) as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null; note: string }>
+  const shutByBooking = new Map<string, boolean>(
+    (receipt.bookings as Array<{ id: string; sportSlug: string; courtId: string; date: string; slotStart: string; status: string }>).map((b) => [
+      b.id,
+      b.status !== 'refund-done' &&
+        closureForBlock(
+          closures.filter((c) => c.date === b.date),
+          { sportId: courtSport.get(b.courtId) ?? b.sportSlug, courtId: b.courtId, start: b.slotStart },
+        ) !== null,
+    ]),
+  )
   const total = receipt.bookings.reduce(
     (n: number, b: { amountPaise: number }) => n + b.amountPaise,
     0,
@@ -109,6 +120,19 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
     .filter((c) => c.status === 'pending')
     .reduce((n, c) => n + c.amountPaise, 0)
   const dueNow = balance + chargesDue
+  // Shut bookings take no more money — the order button below only ever
+  // collects the open ones. When every paise due sits on shut bookings
+  // there is no button at all, just the tag.
+  const shutIds = new Set(
+    (receipt.bookings as Array<{ id: string }>).filter((b) => shutByBooking.get(b.id) === true).map((b) => b.id),
+  )
+  const payableDue =
+    (receipt.bookings as Array<{ id: string; amountPaise: number; paidPaise: number }>)
+      .filter((b) => !shutIds.has(b.id))
+      .reduce((n, b) => n + (b.amountPaise - b.paidPaise), 0) +
+    chargeLines
+      .filter((c) => c.status === 'pending' && !shutIds.has(c.bookingId))
+      .reduce((n, c) => n + c.amountPaise, 0)
   const states = receipt.bookings.map((b: { status: string }) => b.status)
   const status = states.every((s: string) => s === 'paid')
     ? 'paid'
@@ -120,17 +144,6 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
   const cancelNote = (receipt.bookings as Array<{ cancelReason?: string }>)
     .map((b) => b.cancelReason)
     .find((r) => typeof r === 'string' && r.length > 0) ?? null
-  const closures = (await getClosures()) as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null; note: string }>
-  const shutByBooking = new Map<string, boolean>(
-    (receipt.bookings as Array<{ id: string; sportSlug: string; courtId: string; date: string; slotStart: string; status: string }>).map((b) => [
-      b.id,
-      b.status !== 'refund-done' &&
-        closureForBlock(
-          closures.filter((c) => c.date === b.date),
-          { sportId: courtSport.get(b.courtId) ?? b.sportSlug, courtId: b.courtId, start: b.slotStart },
-        ) !== null,
-    ]),
-  )
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
@@ -280,7 +293,7 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
             </>
           )}
 
-          {dueNow > 0 && status !== 'cancelled' && status !== 'refund-done' && (
+          {payableDue > 0 && status !== 'cancelled' && status !== 'refund-done' && (
             <div className="mt-4">
               {paid === 0 && (
                 <p role="alert" className="mb-2.5 rounded-2xl bg-amber-400/10 px-4 py-2.5 text-[13px] font-bold text-amber-200 ring-1 ring-amber-400/40 tabular-nums">
@@ -289,7 +302,7 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
               )}
               <PendingPayButton
                 orderId={orderId}
-                amountPaise={dueNow}
+                amountPaise={payableDue}
                 dev={process.env.NODE_ENV !== 'production'}
                 copy={{
                   payNowLabel: ui.dashboard.payNowLabel,
@@ -301,6 +314,12 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
                 }}
               />
             </div>
+          )}
+          {payableDue <= 0 && dueNow > 0 && status !== 'refund-done' && (
+            <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-amber-200 ring-1 ring-amber-400/40">
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+              {o.shutLabel}
+            </p>
           )}
         </div>
 
