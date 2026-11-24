@@ -1,10 +1,11 @@
 'use client'
 
 /*
- * Money island: the explainer (what this page is + what each section
- * shows), the month calendar with status dots, the legend, and the
- * picked day's tally. Month moves and day picks repaint in place with
- * no reload; copy arrives from the server page.
+ * Money island: full-width console for the day's tally. Calendar rail on
+ * the left (sticky on desktop), the verdict band + topic table on the
+ * right, legend under the calendar, and the "what this page is" note at
+ * the very end. Month moves and day picks repaint in place; the first
+ * paint arrives from the server.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -127,12 +128,16 @@ export function MoneyBrowser({
 
   return (
     <div>
-      <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-red-300">{copy.heading}</p>
-      <h1 className="mt-1 text-3xl font-black tracking-tight text-white">{copy.heading}</h1>
-      <p className="mt-2 max-w-2xl text-[14px] font-semibold leading-relaxed text-white/60">{copy.body}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-red-300">{copy.heading}</p>
+          <h1 className="mt-1 text-3xl font-black tracking-tight text-white sm:text-4xl">{copy.heading}</h1>
+        </div>
+        <p className="text-[12px] font-bold text-white/40 tabular-nums">{date}</p>
+      </div>
 
-      <div className="mt-4 grid items-start gap-4 md:grid-cols-5">
-        <div className="md:col-span-2">
+      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="xl:sticky xl:top-24">
           <MoneyCalendar
             year={year}
             monthIdx={monthIdx}
@@ -167,21 +172,34 @@ export function MoneyBrowser({
           </div>
         </div>
 
-        <div className="md:col-span-3">
+        <div className="min-w-0">
           {loading ? (
-            <p className="rounded-2xl bg-white/[0.02] px-4 py-10 text-center text-sm font-bold text-white/50 ring-1 ring-white/10">
-              {copy.loadingLabel}
-            </p>
+            <div className="overflow-hidden rounded-3xl bg-white/[0.02] ring-1 ring-white/10" aria-label={copy.loadingLabel}>
+              <div className="animate-pulse px-5 py-4">
+                <div className="h-7 w-2/3 rounded-lg bg-white/[0.07]" />
+                <div className="mt-2 h-4 w-1/3 rounded-lg bg-white/[0.05]" />
+              </div>
+              <div className="grid gap-2 px-5 pb-2 sm:grid-cols-4">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="h-16 animate-pulse rounded-2xl bg-white/[0.04]" />
+                ))}
+              </div>
+              <div className="space-y-2 px-5 py-4">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <div key={i} className="h-12 animate-pulse rounded-xl bg-white/[0.03]" />
+                ))}
+              </div>
+            </div>
           ) : failed || !tally ? (
-            <div className="rounded-2xl bg-red/[0.07] px-4 py-8 text-center ring-1 ring-red/40">
-              <p role="alert" className="text-sm font-bold text-red-200">
+            <div className="rounded-3xl bg-red/[0.07] px-4 py-10 text-center ring-1 ring-red/40">
+              <p role="alert" className="text-[15px] font-bold text-red-200">
                 {copy.failedLabel}
               </p>
               <button
                 suppressHydrationWarning
                 type="button"
                 onClick={() => setReloadKey((k) => k + 1)}
-                className="mt-3 inline-flex min-h-[44px] items-center rounded-full bg-red px-6 text-[14px] font-extrabold text-white transition-all hover:brightness-110 active:scale-[0.99]"
+                className="mt-4 inline-flex min-h-[52px] items-center rounded-2xl bg-red px-8 text-[15px] font-extrabold text-white transition-all hover:brightness-110 active:scale-[0.99]"
               >
                 {copy.retryLabel}
               </button>
@@ -192,12 +210,15 @@ export function MoneyBrowser({
         </div>
       </div>
 
-      <div className="mt-4 rounded-2xl bg-white/[0.02] px-4 py-3.5 ring-1 ring-white/10">
-        <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-white/50">{copy.shownTitle}</p>
-        <ul className="mt-2 space-y-1.5 text-[13px] font-semibold leading-snug text-white/65">
+      <div className="mt-6 overflow-hidden rounded-3xl bg-white/[0.02] ring-1 ring-white/10">
+        <div className="border-b border-white/10 px-5 py-4">
+          <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-white/50">{copy.shownTitle}</p>
+          <p className="mt-2 max-w-3xl text-[14px] font-semibold leading-relaxed text-white/60">{copy.body}</p>
+        </div>
+        <ul className="grid gap-px bg-white/[0.06] sm:grid-cols-2 lg:grid-cols-5">
           {[copy.shownInLabel, copy.shownOutLabel, copy.shownExpectedLabel, copy.shownOwedLabel, copy.shownRefundsOwedLabel].map(
             (line) => (
-              <li key={line} className="flex gap-2.5">
+              <li key={line} className="flex gap-2.5 bg-[#0a1428] px-5 py-3.5 text-[13px] font-semibold leading-snug text-white/65">
                 <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-red/70" />
                 {line}
               </li>

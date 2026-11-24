@@ -6,8 +6,8 @@ import { MoneyBrowser } from '@/components/super-admin/money-browser'
 export const dynamic = 'force-dynamic'
 
 // Money: the turf's daily tally — money in, money out, expected, owed.
-// Super-admin only; the island below revalidates after mount, but the
-// first paint is server-rendered from the same tally.
+// Super-admin only, full-width console table. The island below revalidates
+// after mount, but the first paint is server-rendered from the same tally.
 export default async function SuperAdminMoneyPage() {
   const jar = await cookies()
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
@@ -24,7 +24,7 @@ export default async function SuperAdminMoneyPage() {
   const { getDayMoney } = await import('@/lib/reconcile.js')
   const initial = (await getDayMoney(todayIso).catch(() => null)) as { tally: unknown; lines: unknown } | null
   return (
-    <section className="mx-auto max-w-5xl px-4 py-6">
+    <section className="mx-auto w-full max-w-[1500px] px-4 py-6 lg:px-8">
       <MoneyBrowser
         initialDate={todayIso}
         initialTally={(initial?.tally ?? null) as never}
@@ -65,6 +65,7 @@ export default async function SuperAdminMoneyPage() {
           countLabel: m.countLabel,
           tableDetailsLabel: m.tableDetailsLabel,
           tableOrderLabel: m.tableOrderLabel,
+          tableTimeLabel: m.tableTimeLabel,
           tableAmountLabel: m.tableAmountLabel,
           statusPaidLabel: m.statusPaidLabel,
           statusPendingLabel: m.statusPendingLabel,

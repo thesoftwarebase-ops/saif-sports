@@ -358,6 +358,7 @@ export const ui = {
     countLabel: 'bookings',
     tableDetailsLabel: 'Details',
     tableOrderLabel: 'Order',
+    tableTimeLabel: 'Time',
     tableAmountLabel: 'Amount',
   },
   hero: {
