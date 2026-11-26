@@ -28,6 +28,8 @@ export interface MoneyTally {
   outCount: number
   expected: number
   owed: number
+  owedShut: number
+  owedShutCount: number
   refundsOwed: number
   refundsOwedCount: number
   failedCount: number
@@ -37,7 +39,7 @@ export interface MoneyTally {
 }
 
 export interface MoneyLine {
-  section: 'in' | 'out' | 'owed' | 'refundsOwed' | 'failed'
+  section: 'in' | 'out' | 'owed' | 'refundsOwed' | 'failed' | 'extras'
   method: 'online' | 'cash' | 'gpay' | null
   orig: 'online' | 'cash' | 'gpay' | null
   player: string
@@ -78,6 +80,10 @@ export interface MoneyDayCopy {
   tableTimeLabel: string
   tableAmountLabel: string
   allLabel: string
+  extrasTitle: string
+  owedShutLabel: string
+  gapOverLabel: string
+  gapUnderLabel: string
   noRowsLabel: string
   statusPaidLabel: string
   statusPendingLabel: string
@@ -86,7 +92,7 @@ export interface MoneyDayCopy {
 }
 
 const PAGE = 5
-const SECTIONS = ['in', 'out', 'owed', 'refundsOwed', 'failed'] as const
+const SECTIONS = ['in', 'out', 'owed', 'refundsOwed', 'failed', 'extras'] as const
 type Section = (typeof SECTIONS)[number]
 
 function methodMeta(method: 'online' | 'cash' | 'gpay' | null, copy: MoneyDayCopy) {
@@ -111,6 +117,7 @@ function sectionDot(section: Section) {
   if (section === 'out') return 'bg-teal-300 shadow-[0_0_8px_rgba(94,234,212,0.8)]'
   if (section === 'owed') return 'bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.8)]'
   if (section === 'refundsOwed') return 'bg-violet-300 shadow-[0_0_8px_rgba(196,181,253,0.8)]'
+  if (section === 'extras') return 'bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.8)]'
   return 'bg-red shadow-[0_0_8px_rgba(220,38,38,0.9)]'
 }
 
@@ -119,14 +126,16 @@ function sectionTitle(section: Section, copy: MoneyDayCopy) {
   if (section === 'out') return copy.outTitle
   if (section === 'owed') return copy.owedTitle
   if (section === 'refundsOwed') return copy.refundsOwedTitle
+  if (section === 'extras') return copy.extrasTitle
   return copy.failedTitle
 }
 
-function sectionTotal(section: Section, tally: MoneyTally) {
+function sectionTotal(section: Section, tally: MoneyTally, extrasTotal: number) {
   if (section === 'in') return tally.inTotal
   if (section === 'out') return tally.outTotal
   if (section === 'owed') return tally.owed
   if (section === 'refundsOwed') return tally.refundsOwed
+  if (section === 'extras') return extrasTotal
   return tally.failedTotal
 }
 
@@ -205,15 +214,16 @@ export function MoneyDay({
   const matched = tally.gap === 0
   const empty = tally.bookings === 0 && tally.inTotal === 0 && tally.outTotal === 0
   const rowsFor = (s: Section) => lines.filter((l) => l.section === s)
+  const extrasTotal = rowsFor('extras').reduce((n, l) => n + l.amount, 0)
   const counts = Object.fromEntries(SECTIONS.map((s) => [s, rowsFor(s).length])) as Record<Section, number>
   const firstOpen = (SECTIONS.find((s) => counts[s] > 0) ?? 'in') as Section
   const [section, setSection] = useState<Section>(firstOpen)
-  const [pages, setPages] = useState<Record<Section, number>>({ in: 1, out: 1, owed: 1, refundsOwed: 1, failed: 1 })
+  const [pages, setPages] = useState<Record<Section, number>>({ in: 1, out: 1, owed: 1, refundsOwed: 1, failed: 1, extras: 1 })
   // If the day changed under an open tab with no rows, fall back to the
   // first tab that does.
   const active: Section = counts[section] > 0 ? section : firstOpen
   const [modeFilter, setModeFilter] = useState<'all' | 'online' | 'cash' | 'gpay'>('all')
-  const filterable = active === 'in' || active === 'out' || active === 'failed'
+  const filterable = active === 'in' || active === 'out' || active === 'failed' || active === 'extras'
   const allRows = rowsFor(active)
   const modeCounts = filterable
     ? {
@@ -254,6 +264,11 @@ export function MoneyDay({
             <p className={`mt-1 max-w-xl text-base font-extrabold leading-snug sm:text-lg ${matched ? 'text-emerald-100' : 'text-red-100'}`}>
               {matched ? copy.matchedLabel : copy.gapLabel}
             </p>
+            {!matched && (
+              <p className="mt-1 max-w-xl text-[12px] font-semibold leading-snug text-white/55">
+                {tally.gap > 0 ? copy.gapOverLabel : copy.gapUnderLabel}
+              </p>
+            )}
           </div>
           <div className="shrink-0 text-right">
             <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/40">{copy.gapTitle}</p>
@@ -302,7 +317,7 @@ export function MoneyDay({
                     <span className={on ? 'text-white' : 'text-white/50'}>{sectionTitle(s, copy)}</span>
                   </span>
                   <span className="mt-0.5 text-[15px] font-black text-white tabular-nums">
-                    {inr(sectionTotal(s, tally))} <span className="text-[11px] font-bold text-white/40">· {counts[s]}</span>
+                    {inr(sectionTotal(s, tally, extrasTotal))} <span className="text-[11px] font-bold text-white/40">· {counts[s]}</span>
                   </span>
                 </button>
               )
@@ -507,6 +522,11 @@ export function MoneyDay({
                 </button>
               ))}
             </nav>
+          )}
+          {active === "owed" && tally.owedShut > 0 && (
+            <p className="border-t border-dashed border-amber-400/30 bg-amber-400/[0.06] px-5 py-2.5 text-[12px] font-bold text-amber-200/90 tabular-nums">
+              {copy.owedShutLabel} · {inr(tally.owedShut)}
+            </p>
           )}
 
           <div className="grid gap-px border-t border-white/10 bg-white/[0.06] sm:grid-cols-2">
