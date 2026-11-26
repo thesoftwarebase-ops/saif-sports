@@ -189,7 +189,7 @@ export async function POST(request: Request) {
           currency: 'INR',
           status: 'captured',
           method,
-          createdAt: new Date(),
+          createdAt: new Date().toISOString(),
         })
         madePayIds.push(pid)
         await db.collection('bookings').insertOne({

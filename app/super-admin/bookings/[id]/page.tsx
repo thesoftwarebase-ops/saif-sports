@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { ExtraChargeForm } from '@/components/super-admin/extra-charge-form'
 import { CancelBookingButton } from '@/components/super-admin/cancel-booking-button'
+import { RecordPaymentForm } from '@/components/super-admin/record-payment-form'
 import { RestoreBookingButton } from '@/components/super-admin/restore-booking-button'
 import {
   getBooking,
@@ -198,6 +199,28 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
               </div>
             )}
           </div>
+          {balance > 0 && (booking.status === 'pending' || booking.status === 'paid') && !shut && (
+            <div className="mt-3">
+              <RecordPaymentForm
+                bookingId={booking.id}
+                balancePaise={balance}
+                copy={{
+                  openLabel: s.recordOpenLabel,
+                  amountLabel: s.recordAmountLabel,
+                  amountHint: s.recordAmountHint,
+                  currentLabel: s.recordCurrentLabel,
+                  modeLabel: s.recordModeLabel,
+                  cashLabel: s.refundCashLabel,
+                  gpayLabel: s.refundGPayLabel,
+                  confirmLabel: s.recordConfirmLabel,
+                  cancelLabel: s.recordCancelLabel,
+                  doneTitle: s.recordDoneTitle,
+                  errLabel: s.recordFailedLabel,
+                  errAmountLabel: s.recordErrAmountLabel,
+                }}
+              />
+            </div>
+          )}
           {booking.paidPaise > 0 && (booking.status === 'pending' || booking.status === 'paid') && (
             <CancelBookingButton
               bookingId={booking.id}
