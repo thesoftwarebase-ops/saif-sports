@@ -358,7 +358,7 @@ export const ui = {
     legendOwedLabel: 'Refunds to hand over',
     legendGapLabel: 'Does not tally',
     inTitle: 'Money in',
-    onlineLabel: 'Online',
+    onlineLabel: 'Through app',
     cashLabel: 'Cash',
     gpayLabel: 'GPay',
     openTabLabel: 'On bookings still being paid',

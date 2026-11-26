@@ -93,6 +93,14 @@ function methodMeta(method: 'online' | 'cash' | 'gpay' | null, copy: MoneyDayCop
   return { text: '', dot: '', glow: '' }
 }
 
+function sectionDot(section: Section) {
+  if (section === 'in') return 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+  if (section === 'out') return 'bg-teal-300 shadow-[0_0_8px_rgba(94,234,212,0.8)]'
+  if (section === 'owed') return 'bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.8)]'
+  if (section === 'refundsOwed') return 'bg-violet-300 shadow-[0_0_8px_rgba(196,181,253,0.8)]'
+  return 'bg-red shadow-[0_0_8px_rgba(220,38,38,0.9)]'
+}
+
 function sectionTitle(section: Section, copy: MoneyDayCopy) {
   if (section === 'in') return copy.inTitle
   if (section === 'out') return copy.outTitle
@@ -220,8 +228,14 @@ export function MoneyDay({
             : 'bg-gradient-to-b from-red/[0.12] to-red/[0.03] ring-red/40 shadow-[0_18px_60px_rgba(220,38,38,0.18)]'
         }`}
       >
+        <span
+          aria-hidden
+          className={`halo-breathe pointer-events-none absolute -top-24 left-1/2 h-64 w-[36rem] -translate-x-1/2 rounded-full blur-3xl ${
+            matched ? 'bg-emerald-400/15' : 'bg-red/20'
+          }`}
+        />
         <span aria-hidden className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-1 pt-4">
+        <div className="relative flex flex-wrap items-center justify-between gap-3 px-5 pb-1 pt-4">
           <div className="min-w-0">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-white/45 tabular-nums">{date}</p>
             <p className={`mt-1 max-w-xl text-base font-extrabold leading-snug sm:text-lg ${matched ? 'text-emerald-100' : 'text-red-100'}`}>
@@ -230,7 +244,11 @@ export function MoneyDay({
           </div>
           <div className="shrink-0 text-right">
             <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/40">{copy.gapTitle}</p>
-            <p className={`text-3xl font-black tracking-tight tabular-nums sm:text-5xl ${matched ? 'text-emerald-100' : 'text-white'}`}>
+            <p
+              className={`bg-gradient-to-b bg-clip-text text-3xl font-black tracking-tight text-transparent tabular-nums sm:text-5xl ${
+                matched ? 'from-emerald-100 via-emerald-200 to-emerald-400' : 'from-white via-white to-red-200'
+              }`}
+            >
               {inr(tally.gap)}
             </p>
           </div>
@@ -266,8 +284,9 @@ export function MoneyDay({
                       : 'bg-white/[0.02] ring-1 ring-white/10 hover:bg-white/[0.06]'
                   }`}
                 >
-                  <span className={`text-[10px] font-extrabold uppercase tracking-[0.14em] ${on ? 'text-white' : 'text-white/50'}`}>
-                    {sectionTitle(s, copy)}
+                  <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em]">
+                    <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${sectionDot(s)}`} />
+                    <span className={on ? 'text-white' : 'text-white/50'}>{sectionTitle(s, copy)}</span>
                   </span>
                   <span className="mt-0.5 text-[15px] font-black text-white tabular-nums">
                     {inr(sectionTotal(s, tally))} <span className="text-[11px] font-bold text-white/40">· {counts[s]}</span>
@@ -335,7 +354,7 @@ export function MoneyDay({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody key={date + '-' + active + '-' + modeFilter + '-' + page} className="divide-y divide-white/[0.06]">
                 {shown.length === 0 && (
                   <tr>
                     <td colSpan={4} className="px-5 py-8 text-center text-[13px] font-bold text-white/40">
@@ -356,7 +375,8 @@ export function MoneyDay({
                   return (
                     <tr
                       key={`${r.section}-${(page - 1) * PAGE + i}-${r.orderId ?? ''}-${r.amount}`}
-                      className="transition-colors hover:bg-white/[0.035]"
+                      className="row-rise transition-colors hover:bg-white/[0.035]"
+                      style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
                     >
                       <td className="min-w-0 px-5 py-3.5 align-top">
                         <div className="flex items-start gap-3">
