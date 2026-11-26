@@ -9,7 +9,7 @@
  * special price of the court.
  */
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
 import { RefundBox, RefundExpander } from '@/components/super-admin/refund-box'
@@ -215,6 +215,13 @@ export function SlotsGrid({
     setManualFailed(false)
   }
 
+  const advanceDay = useCallback(() => {
+    const [y, m, d] = date.split('-').map(Number)
+    const t = new Date(y!, m! - 1, d!)
+    t.setDate(t.getDate() + 1)
+    setDate(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`)
+  }, [date])
+
   const togglePick = (court: CourtSlots, s: SlotBlock) => {
     if (s.closed || s.taken || s.held || isElapsed(s)) return
     setPicks((prev) => {
@@ -312,7 +319,21 @@ export function SlotsGrid({
     const [h, m] = t.split(':').map(Number)
     return h! * 60 + m!
   }
-  const isElapsed = (s: SlotBlock) => date < todayStr || (date === todayStr && toMin(s.start) < nowMin)
+  const isElapsed = useCallback(
+    (s: SlotBlock) => date < todayStr || (date === todayStr && toMin(s.start) < nowMin),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- todayStr/nowMin are render-time clocks, date is the real input
+    [date],
+  )
+
+  // Counter mode needs something to sell: if every slot of the picked
+  // day already started, step to the next day instead of showing a dead
+  // grid. Viewing (mode off) never jumps.
+  useEffect(() => {
+    if (!manualOn || !courts || date !== todayLocal()) return
+    const all = courts.flatMap((c) => c.slots)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time date step when the day is fully elapsed, same mount-sync class as the drawer close
+    if (all.length > 0 && all.every((s) => isElapsed(s))) advanceDay()
+  }, [manualOn, courts, date, advanceDay, isElapsed])
 
   useEffect(() => {
     let live = true
@@ -1134,6 +1155,8 @@ export function SlotsGrid({
                   </>
                 )
                 if (manualOn) {
+                  const pickIndex = picks.findIndex((p) => p.courtId === court.id && p.start === s.start)
+                  const pickedNow = pickIndex >= 0
                   return free ? (
                     <li key={s.start}>
                       <button
@@ -1142,8 +1165,16 @@ export function SlotsGrid({
                         onClick={() => togglePick(court, s)}
                         aria-label={`${court.name} ${s.start}`}
                         aria-pressed={picked}
-                        className={`min-h-[60px] w-full rounded-xl px-3 py-2 text-left ring-1 transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${ring}`}
+                        className={`relative min-h-[68px] w-full rounded-2xl px-3 py-2 text-left ring-1 transition-all hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${ring}`}
                       >
+                        {picked && (
+                          <span
+                            aria-hidden
+                            className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-red text-[13px] font-black text-white shadow-[0_6px_18px_rgba(220,38,38,0.6)] ring-2 ring-[#0a1428]"
+                          >
+                            {pickIndex + 1}
+                          </span>
+                        )}
                         {inner}
                       </button>
                     </li>
@@ -1326,37 +1357,70 @@ export function SlotsGrid({
           </div>
         ))}
       {manualOn && (
-        <div className="sticky bottom-4 z-30 mt-4 overflow-hidden rounded-3xl bg-[#0a1428]/95 shadow-[0_20px_60px_rgba(0,0,0,0.6)] ring-1 ring-red/40 backdrop-blur-xl">
-          <div className="border-b border-white/10 px-4 py-3">
-            <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-white/55 tabular-nums">
-              {copy.manualLabel} · {picks.length}
-            </p>
-            {picks.length === 0 ? (
-              <p className="mt-1 text-[13px] font-semibold text-white/45">{copy.manualEmptyLabel}</p>
-            ) : (
-              <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto">
-                {picks.map((p) => (
-                  <li key={`${p.courtId}-${p.start}`} className="flex items-center justify-between gap-2 rounded-xl bg-black/30 px-3 py-1.5 text-[12px] font-bold text-white/85 ring-1 ring-white/10 tabular-nums">
-                    <span className="truncate">{p.courtName} · {p.start}–{p.end}</span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <span className="text-white">{inr(p.price)}</span>
-                      <button
-                        suppressHydrationWarning
-                        type="button"
-                        onClick={() => setPicks((prev) => prev.filter((x) => !(x.courtId === p.courtId && x.start === p.start)))}
-                        aria-label={`${copy.manualRemoveLabel} ${p.courtName} ${p.start}`}
-                        className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded-full text-white/50 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+        <div className="sticky bottom-4 z-30 mt-4 overflow-hidden rounded-3xl bg-[#0a1428]/95 shadow-[0_24px_70px_rgba(0,0,0,0.65)] ring-1 ring-red/40 backdrop-blur-xl">
+          <div className="border-b border-white/10 bg-gradient-to-r from-red/[0.12] via-transparent to-transparent px-4 py-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-white/60 tabular-nums">
+                {copy.manualLabel} · {picks.length}
+              </p>
+              {picks.length > 0 && (
+                <p className="text-xl font-black tracking-tight text-white tabular-nums">{inr(picks.reduce((n, p) => n + p.price, 0))}</p>
+              )}
+            </div>
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-red to-[#ff6b4a] transition-all duration-300"
+                style={{ width: `${Math.min(100, (picks.length / 10) * 100)}%` }}
+              />
+            </div>
+            {picks.length === 0 && <p className="mt-1.5 text-[13px] font-semibold text-white/45">{copy.manualEmptyLabel}</p>}
           </div>
           {picks.length > 0 && (
-            <div className="px-4 py-3.5">
+            <div className="max-h-44 space-y-2.5 overflow-y-auto px-4 py-3">
+              {[...new Map(picks.map((p) => [p.courtId, p.courtName])).entries()].map(([courtId, courtName]) => {
+                const rows = picks.filter((p) => p.courtId === courtId)
+                return (
+                  <div key={courtId} className="overflow-hidden rounded-2xl bg-white/[0.02] ring-1 ring-white/10">
+                    <div className="flex items-center justify-between gap-2 border-b border-dashed border-white/10 px-3 py-2">
+                      <p className="truncate text-[12px] font-extrabold text-white">{courtName}</p>
+                      <p className="shrink-0 text-[12px] font-black text-white/70 tabular-nums">
+                        {inr(rows.reduce((n, p) => n + p.price, 0))}
+                      </p>
+                    </div>
+                    <ul className="divide-y divide-white/[0.06]">
+                      {rows.map((p) => {
+                        const n = picks.findIndex((x) => x.courtId === p.courtId && x.start === p.start)
+                        return (
+                          <li key={`${p.courtId}-${p.start}`} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px] font-bold text-white/85 tabular-nums">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-red/20 text-[10px] font-black text-red-200 ring-1 ring-red/50">
+                                {n + 1}
+                              </span>
+                              <span className="truncate">{p.start}–{p.end}</span>
+                            </span>
+                            <span className="flex shrink-0 items-center gap-2">
+                              <span className="text-white">{inr(p.price)}</span>
+                              <button
+                                suppressHydrationWarning
+                                type="button"
+                                onClick={() => setPicks((prev) => prev.filter((x) => !(x.courtId === p.courtId && x.start === p.start)))}
+                                aria-label={`${copy.manualRemoveLabel} ${p.courtName} ${p.start}`}
+                                className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-full text-white/50 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {picks.length > 0 && (
+            <div className="border-t border-white/10 px-4 py-3.5">
               <p className="flex items-center justify-between text-[15px] font-extrabold text-white tabular-nums">
                 <span>{copy.manualTotalLabel}</span>
                 <span>{inr(picks.reduce((n, p) => n + p.price, 0))}</span>
