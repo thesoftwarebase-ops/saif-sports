@@ -1164,3 +1164,21 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   referee re-reads availability and the slot must be held. Live on :3000:
   1×201, 24×409 taken, 25/25 checks, slot held, 27 temp users + 1 hold
   wiped to zero.
+- **Money console / daily reconciliation (Phase 5 bullet, owner: godlike,
+  full-screen, super detailed):** new staff `Money` tab (`/super-admin/
+  money`, super-admin only) with `GET /api/super-admin/reconciliation`
+  (?date tally + per-line rows, ?month status dots). One day tallies to:
+  money in split online/cash/GPay (plus on-open vs settled), money out
+  (refunds handed over, with note + who), expected (paid sums), still
+  owed (balances + each open extra charge as its own violet-tagged row),
+  refunds still to hand over on shut bookings, failed payments, and the
+  gap band (recorded minus expected). Every table row carries player +
+  phone, slot, booking status pill, timestamp where one exists, and a
+  clickable order id into the new staff order receipt (`/super-admin/
+  orders/[orderId]` — hero, money summary, payments timeline with notes,
+  bookings linking to their rooms, no pay button). Month calendar with
+  green/amber/red dots, collapsible, legend; 5-per-page numbered tables;
+  explainer note last; server-rendered first paint via `lib/reconcile.js`
+  (shared with the route). Live: 8 in-rows incl. methods, charge +
+  recorder rows, gap 0, page 2 renders, order links + pills + stamps,
+  staff order 200 with bookings + notes; wiped to zero.
