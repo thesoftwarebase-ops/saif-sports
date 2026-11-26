@@ -87,6 +87,22 @@ export interface SlotsGridCopy {
   refundsPrevLabel: string
   refundsNextLabel: string
   refundsPaidRowLabel: string
+  manualLabel: string
+  manualHint: string
+  manualNameLabel: string
+  manualNameErr: string
+  manualPhoneLabel: string
+  manualPhoneErr: string
+  manualTotalLabel: string
+  manualConfirmLabel: string
+  manualDoneTitle: string
+  manualFailedLabel: string
+  manualTakenLabel: string
+  manualEmptyLabel: string
+  manualFreeLabel: string
+  manualBookedLabel: string
+  manualHeldLabel: string
+  manualRemoveLabel: string
 }
 
 interface SlotBlock {
@@ -98,6 +114,8 @@ interface SlotBlock {
   closed: boolean
   closedNote: string | null
   closedId: string | null
+  taken: boolean
+  held: boolean
 }
 
 interface CourtSlots {
@@ -144,12 +162,17 @@ export function SlotsGrid({
   courtId,
   editable,
   sportClosable,
+  manualBooking,
   copy,
 }: {
   sportSlug: string
   courtId?: string
   editable?: boolean
   sportClosable?: boolean
+  // Counter booking (sport page only): tap free slots across courts in one
+  // go and record the cash/GPay payment. Off everywhere else — the editor,
+  // shut, and refund flows below never see this flag.
+  manualBooking?: boolean
   copy: SlotsGridCopy
 }) {
   const [date, setDate] = useState(todayLocal)
@@ -168,6 +191,85 @@ export function SlotsGrid({
   const [shutConfirm, setShutConfirm] = useState<{ kind: 'sport' | 'court' | 'block'; courtId?: string; start?: string; end?: string; live: number; note: string; sample: Array<{ playerName: string; slotStart: string; courtName: string; paidLabel: string }> } | null>(null)
   const [expandedRefund, setExpandedRefund] = useState<string | null>(null)
   const [blockRefundsFor, setBlockRefundsFor] = useState<string | null>(null)
+
+  // Counter booking (sport page only): pick free slots across courts in
+  // one go and record the cash/GPay payment. Shut, taken, held, and
+  // elapsed slots are never pickable — the grid states them, this mode
+  // only reads them.
+  interface ManualPick { courtId: string; courtName: string; start: string; end: string; price: number }
+  const [manualOn, setManualOn] = useState(false)
+  const [picks, setPicks] = useState<ManualPick[]>([])
+  const [custName, setCustName] = useState('')
+  const [custPhone, setCustPhone] = useState('')
+  const [payMode, setPayMode] = useState<'cash' | 'gpay'>('cash')
+  const [nameBad, setNameBad] = useState(false)
+  const [phoneBad, setPhoneBad] = useState(false)
+  const [manualFailed, setManualFailed] = useState(false)
+
+  const toggleManual = () => {
+    if (busy) return
+    setManualOn((v) => !v)
+    setPicks([])
+    setNameBad(false)
+    setPhoneBad(false)
+    setManualFailed(false)
+  }
+
+  const togglePick = (court: CourtSlots, s: SlotBlock) => {
+    if (s.closed || s.taken || s.held || isElapsed(s)) return
+    setPicks((prev) => {
+      const at = prev.findIndex((p) => p.courtId === court.id && p.start === s.start)
+      if (at >= 0) return prev.filter((_, i) => i !== at)
+      if (prev.length >= 10) return prev
+      return [...prev, { courtId: court.id, courtName: court.name, start: s.start, end: s.end, price: s.pricePaise }]
+    })
+  }
+
+  const onManualConfirm = async () => {
+    if (busy) return
+    const name = custName.trim()
+    const digits = custPhone.replace(/\D/g, '')
+    const nameOk = name.length >= 1 && name.length <= 100
+    const phoneOk = /^[6-9]\d{9}$/.test(digits)
+    setNameBad(!nameOk)
+    setPhoneBad(!phoneOk)
+    setManualFailed(false)
+    if (!nameOk || !phoneOk || picks.length === 0) return
+    setBusy(true)
+    try {
+      const res = await authedFetch('/api/super-admin/bookings/manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: name,
+          phone: digits,
+          sport: sportSlug,
+          date,
+          method: payMode,
+          slots: picks.map((p) => ({ courtId: p.courtId, slotStart: p.start })),
+        }),
+        session: true,
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        if (data?.code === 'taken') {
+          toast.show({ title: copy.manualTakenLabel, body: '', tone: 'error' })
+          setPicks([])
+        } else {
+          setManualFailed(true)
+        }
+        refresh()
+        return
+      }
+      toast.show({ title: copy.manualDoneTitle, body: '', tone: 'success' })
+      setPicks([])
+      setCustName('')
+      setCustPhone('')
+      refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const refundBoxCopy = {
     recordLabel: copy.refundRecordLabel,
@@ -662,6 +764,51 @@ export function SlotsGrid({
     <section aria-label={copy.titleLabel} className="mt-6 rounded-3xl bg-white/[0.02] p-5 ring-1 ring-white/10">
       <h2 className="text-lg font-extrabold text-white">{copy.titleLabel}</h2>
       <p className="mt-1 text-[13px] leading-relaxed text-white/55">{copy.bodyLabel}</p>
+      {manualBooking && (
+        <div className="mt-3 rounded-2xl bg-white/[0.02] p-3.5 ring-1 ring-white/10">
+          <button
+            suppressHydrationWarning
+            type="button"
+            onClick={toggleManual}
+            disabled={busy}
+            aria-expanded={manualOn}
+            className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] disabled:opacity-60 ${
+              manualOn ? 'bg-red/15 ring-1 ring-red/50' : 'bg-white/[0.03] ring-1 ring-white/10 hover:bg-white/[0.06]'
+            }`}
+          >
+            <span>
+              <span className={`block text-[14px] font-extrabold ${manualOn ? 'text-white' : 'text-white/85'}`}>{copy.manualLabel}</span>
+              <span className="mt-0.5 block text-[12px] font-semibold leading-snug text-white/50">{copy.manualHint}</span>
+            </span>
+            <span
+              aria-hidden
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-all ${manualOn ? 'bg-red' : 'bg-white/10'}`}
+            >
+              <span
+                className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${manualOn ? 'left-6' : 'left-1'}`}
+              />
+            </span>
+          </button>
+          {manualOn && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {[
+                { dot: 'bg-emerald-400', label: copy.manualFreeLabel },
+                { dot: 'bg-amber-300', label: copy.manualBookedLabel },
+                { dot: 'bg-sky-300', label: copy.manualHeldLabel },
+                { dot: 'bg-slate-400', label: copy.closedLabel },
+              ].map((l) => (
+                <span
+                  key={l.label}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.03] px-2.5 py-1 text-[11px] font-extrabold text-white/60 ring-1 ring-white/10"
+                >
+                  <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${l.dot}`} />
+                  {l.label}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <div className="mt-4 max-w-xs">
         <label className={label} htmlFor="slots-date">
           {copy.dateLabel}
@@ -940,15 +1087,20 @@ export function SlotsGrid({
             <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {court.slots.map((s) => {
                 const special = s.override !== null
-                const gone = editable === true && isElapsed(s)
+                const elapsed = isElapsed(s)
+                const gone = editable === true && elapsed
                 const shut = s.closed
+                const free = !shut && !s.taken && !s.held && !elapsed
+                const picked = manualOn && picks.some((p) => p.courtId === court.id && p.start === s.start)
                 const ring = shut
                   ? 'bg-slate-500/10 ring-slate-400/30'
-                  : special
-                    ? 'bg-violet-400/10 ring-violet-300/40'
-                    : s.peak
-                      ? 'bg-amber-400/10 ring-amber-300/30'
-                      : 'bg-white/[0.03] ring-white/10'
+                  : picked
+                    ? 'bg-red/15 ring-red/60'
+                    : special
+                      ? 'bg-violet-400/10 ring-violet-300/40'
+                      : s.peak
+                        ? 'bg-amber-400/10 ring-amber-300/30'
+                        : 'bg-white/[0.03] ring-white/10'
                 const inner = (
                   <>
                     <p className="text-[13px] font-extrabold text-white">
@@ -974,8 +1126,37 @@ export function SlotsGrid({
                         )}
                       </p>
                     )}
+                    {manualOn && !free && !shut && (
+                      <p className="mt-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white/45">
+                        {s.taken ? copy.manualBookedLabel : s.held ? copy.manualHeldLabel : copy.elapsedLabel}
+                      </p>
+                    )}
                   </>
                 )
+                if (manualOn) {
+                  return free ? (
+                    <li key={s.start}>
+                      <button
+                        suppressHydrationWarning
+                        type="button"
+                        onClick={() => togglePick(court, s)}
+                        aria-label={`${court.name} ${s.start}`}
+                        aria-pressed={picked}
+                        className={`min-h-[60px] w-full rounded-xl px-3 py-2 text-left ring-1 transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${ring}`}
+                      >
+                        {inner}
+                      </button>
+                    </li>
+                  ) : (
+                    <li
+                      key={s.start}
+                      title={!elapsed && !s.closed ? undefined : copy.elapsedLabel}
+                      className={`rounded-xl px-3 py-2 ring-1 ${ring} opacity-70`}
+                    >
+                      {inner}
+                    </li>
+                  )
+                }
                 return editable && !gone ? (
                   <li key={s.start}>
                     <button
@@ -1144,6 +1325,117 @@ export function SlotsGrid({
             )}
           </div>
         ))}
+      {manualOn && (
+        <div className="sticky bottom-4 z-30 mt-4 overflow-hidden rounded-3xl bg-[#0a1428]/95 shadow-[0_20px_60px_rgba(0,0,0,0.6)] ring-1 ring-red/40 backdrop-blur-xl">
+          <div className="border-b border-white/10 px-4 py-3">
+            <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-white/55 tabular-nums">
+              {copy.manualLabel} · {picks.length}
+            </p>
+            {picks.length === 0 ? (
+              <p className="mt-1 text-[13px] font-semibold text-white/45">{copy.manualEmptyLabel}</p>
+            ) : (
+              <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto">
+                {picks.map((p) => (
+                  <li key={`${p.courtId}-${p.start}`} className="flex items-center justify-between gap-2 rounded-xl bg-black/30 px-3 py-1.5 text-[12px] font-bold text-white/85 ring-1 ring-white/10 tabular-nums">
+                    <span className="truncate">{p.courtName} · {p.start}–{p.end}</span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="text-white">{inr(p.price)}</span>
+                      <button
+                        suppressHydrationWarning
+                        type="button"
+                        onClick={() => setPicks((prev) => prev.filter((x) => !(x.courtId === p.courtId && x.start === p.start)))}
+                        aria-label={`${copy.manualRemoveLabel} ${p.courtName} ${p.start}`}
+                        className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded-full text-white/50 ring-1 ring-white/10 transition-all hover:bg-white/[0.06] hover:text-white"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {picks.length > 0 && (
+            <div className="px-4 py-3.5">
+              <p className="flex items-center justify-between text-[15px] font-extrabold text-white tabular-nums">
+                <span>{copy.manualTotalLabel}</span>
+                <span>{inr(picks.reduce((n, p) => n + p.price, 0))}</span>
+              </p>
+              <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                <div>
+                  <label className={label} htmlFor="manual-name">
+                    {copy.manualNameLabel}
+                  </label>
+                  <input
+                    suppressHydrationWarning
+                    id="manual-name"
+                    value={custName}
+                    onChange={(e) => { setCustName(e.target.value); setNameBad(false) }}
+                    aria-invalid={nameBad}
+                    maxLength={100}
+                    autoComplete="off"
+                    className="mt-1 min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white ring-1 ring-white/10 transition-all focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-red aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red"
+                  />
+                  {nameBad && <p role="alert" className="mt-1 text-[12px] font-bold text-red-200">{copy.manualNameErr}</p>}
+                </div>
+                <div>
+                  <label className={label} htmlFor="manual-phone">
+                    {copy.manualPhoneLabel}
+                  </label>
+                  <input
+                    suppressHydrationWarning
+                    id="manual-phone"
+                    value={custPhone}
+                    onChange={(e) => { setCustPhone(e.target.value); setPhoneBad(false) }}
+                    aria-invalid={phoneBad}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className="mt-1 min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white tabular-nums ring-1 ring-white/10 transition-all focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-red aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red"
+                  />
+                  {phoneBad && <p role="alert" className="mt-1 text-[12px] font-bold text-red-200">{copy.manualPhoneErr}</p>}
+                </div>
+              </div>
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={copy.refundModeLabel}>
+                {(
+                  [
+                    { id: 'cash', label: copy.refundCashLabel },
+                    { id: 'gpay', label: copy.refundGPayLabel },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    suppressHydrationWarning
+                    type="button"
+                    role="radio"
+                    aria-checked={payMode === m.id}
+                    onClick={() => setPayMode(m.id)}
+                    className={`flex min-h-[52px] items-center justify-center rounded-xl px-2 text-center text-[12px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.98] ${
+                      payMode === m.id ? 'bg-red/15 text-white ring-1 ring-red/60' : 'bg-white/[0.03] text-white/55 ring-1 ring-white/10 hover:text-white'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              {manualFailed && (
+                <p role="alert" className="mt-2.5 rounded-xl bg-red/10 px-3 py-2 text-[12px] font-bold text-red-200 ring-1 ring-red/40">
+                  {copy.manualFailedLabel}
+                </p>
+              )}
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={onManualConfirm}
+                disabled={busy}
+                aria-disabled={busy}
+                className="mt-2.5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-red px-5 text-[15px] font-black text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+              >
+                {copy.manualConfirmLabel} <span className="tabular-nums">· {inr(picks.reduce((n, p) => n + p.price, 0))}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   )
 }

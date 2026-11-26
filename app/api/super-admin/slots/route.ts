@@ -52,6 +52,32 @@ export async function GET(request: Request) {
           c.date === date && c.sport === null && c.court === null && c.start === null,
       ) ?? null
     const disabled = disabledRow !== null
+    // Live states for the counter picker: who holds what (mid-payment)
+    // and what is already booked. Read-only — the shut/pricing rows below
+    // are untouched.
+    const wantedIds = wanted.map((c: { id: string }) => c.id)
+    let liveHolds: Array<{ courtId: string; slotStart: string }> = []
+    let liveTaken: Array<{ courtId: string; slotStart: string }> = []
+    if (process.env.DATA_PROVIDER === 'atlas') {
+      const { getDb } = await import('@/lib/db')
+      const db = await getDb()
+      const now = new Date()
+      liveHolds = (await db
+        .collection('slotHolds')
+        .find({ courtId: { $in: wantedIds }, date, expiresAt: { $gt: now } })
+        .project({ courtId: 1, slotStart: 1 })
+        .toArray()) as Array<{ courtId: string; slotStart: string }>
+      liveTaken = (await db
+        .collection('bookings')
+        .find({ courtId: { $in: wantedIds }, date, status: { $in: ['pending', 'paid'] } })
+        .project({ courtId: 1, slotStart: 1 })
+        .toArray()) as Array<{ courtId: string; slotStart: string }>
+    } else {
+      const { bookings } = await import('@/data/mock/booking/bookings.js')
+      liveTaken = (bookings as Array<{ courtId: string; date: string; slotStart: string; status: string }>)
+        .filter((b) => wantedIds.includes(b.courtId) && b.date === date && (b.status === 'pending' || b.status === 'paid'))
+        .map((b) => ({ courtId: b.courtId, slotStart: b.slotStart }))
+    }
     const out = []
     for (const court of wanted) {
       const length = resolveSlotLengthMinutes({
@@ -83,6 +109,8 @@ export async function GET(request: Request) {
           closed: shut !== null,
           closedNote: shut ? (shut as { note: string }).note : null,
           closedId: shut ? (shut as { id: string }).id ?? null : null,
+          taken: liveTaken.some((t) => t.courtId === court.id && t.slotStart === b.start),
+          held: liveHolds.some((h) => h.courtId === court.id && h.slotStart === b.start),
         })
       }
       out.push({ id: court.id, name: court.name, slotLengthMinutes: length, slots })

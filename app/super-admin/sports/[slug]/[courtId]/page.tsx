@@ -149,6 +149,22 @@ export default async function SuperAdminCourtPage({ params }: { params: Promise<
           refundsPrevLabel: staff.refundsPrevLabel,
           refundsNextLabel: staff.refundsNextLabel,
           refundsPaidRowLabel: staff.refundsPaidRowLabel,
+          manualLabel: staff.manualLabel,
+          manualHint: staff.manualHint,
+          manualNameLabel: staff.manualNameLabel,
+          manualNameErr: staff.manualNameErr,
+          manualPhoneLabel: staff.manualPhoneLabel,
+          manualPhoneErr: staff.manualPhoneErr,
+          manualTotalLabel: staff.manualTotalLabel,
+          manualConfirmLabel: staff.manualConfirmLabel,
+          manualDoneTitle: staff.manualDoneTitle,
+          manualFailedLabel: staff.manualFailedLabel,
+          manualTakenLabel: staff.manualTakenLabel,
+          manualEmptyLabel: staff.manualEmptyLabel,
+          manualFreeLabel: staff.manualFreeLabel,
+          manualBookedLabel: staff.manualBookedLabel,
+          manualHeldLabel: staff.manualHeldLabel,
+          manualRemoveLabel: staff.manualRemoveLabel,
         }}
       />
     </section>
