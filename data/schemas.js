@@ -1017,6 +1017,8 @@ export const uiSchema = z.object({
     tableOrderLabel: z.string().max(50),
     tableTimeLabel: z.string().max(50),
     tableAmountLabel: z.string().max(50),
+    allLabel: z.string().max(50),
+    noRowsLabel: z.string().max(200),
   }),
   hero: z.object({ secondaryCtaLabel: z.string().max(50) }),
   about: z.object({

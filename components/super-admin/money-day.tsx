@@ -4,11 +4,12 @@
  * The day's money, full width: a glowing verdict band with the four key
  * figures (in / out / expected / difference), topic tabs carrying their
  * own totals and counts (Money in | Money out | Still owed | Refunds to
- * hand over | Failed), and one five-column table — details, order, time,
- * amount — with numbered pages. Every row names its player, phone, slot,
- * status, timestamp where one exists, and a clickable order chip into
- * the staff receipt. Nothing here moves money; it only proves the day
- * adds up.
+ * hand over | Failed), and one wide five-column table — details, order,
+ * time, amount — with numbered pages. Every row is an identity card:
+ * avatar tile, player, status pill, method, slot, phone, timestamp, note
+ * and recorder where they exist, and a clickable order chip into the
+ * staff receipt. Nothing here moves money; it only proves the day adds
+ * up.
  */
 
 import Link from 'next/link'
@@ -73,6 +74,8 @@ export interface MoneyDayCopy {
   tableOrderLabel: string
   tableTimeLabel: string
   tableAmountLabel: string
+  allLabel: string
+  noRowsLabel: string
   statusPaidLabel: string
   statusPendingLabel: string
   statusCancelledLabel: string
@@ -188,13 +191,25 @@ export function MoneyDay({
   // If the day changed under an open tab with no rows, fall back to the
   // first tab that does.
   const active: Section = counts[section] > 0 ? section : firstOpen
-  const rows = rowsFor(active)
+  const [modeFilter, setModeFilter] = useState<'all' | 'online' | 'cash' | 'gpay'>('all')
+  const filterable = active === 'in' || active === 'out' || active === 'failed'
+  const allRows = rowsFor(active)
+  const modeCounts = filterable
+    ? {
+        all: allRows.length,
+        online: allRows.filter((r) => r.method === 'online').length,
+        cash: allRows.filter((r) => r.method === 'cash').length,
+        gpay: allRows.filter((r) => r.method === 'gpay').length,
+      }
+    : null
+  const rows = filterable && modeFilter !== 'all' ? allRows.filter((r) => r.method === modeFilter) : allRows
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE))
   const page = Math.min(pages[active] ?? 1, pageCount)
   const shown = rows.slice((page - 1) * PAGE, page * PAGE)
   const pick = (s: Section) => {
     setSection(s)
     setPages((p) => ({ ...p, [s]: 1 }))
+    setModeFilter('all')
   }
   return (
     <div>
@@ -262,6 +277,46 @@ export function MoneyDay({
             })}
           </div>
 
+          {filterable && modeCounts && (
+            <div className="flex flex-wrap gap-1.5 border-b border-white/10 bg-white/[0.015] px-4 py-2.5" role="group" aria-label={copy.tableDetailsLabel}>
+              {(
+                [
+                  { id: 'all', label: copy.allLabel },
+                  { id: 'online', label: copy.onlineLabel },
+                  { id: 'cash', label: copy.cashLabel },
+                  { id: 'gpay', label: copy.gpayLabel },
+                ] as const
+              ).map((m) => {
+                const on = modeFilter === m.id
+                return (
+                  <button
+                    suppressHydrationWarning
+                    key={m.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setModeFilter(m.id)
+                      setPages((p) => ({ ...p, [active]: 1 }))
+                    }}
+                    className={`flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[12px] font-extrabold transition-all active:scale-[0.97] ${
+                      on ? 'bg-white text-[#0a1428] shadow-[0_4px_16px_rgba(255,255,255,0.15)]' : 'text-white/55 ring-1 ring-white/10 hover:bg-white/[0.05] hover:text-white'
+                    }`}
+                  >
+                    {m.id !== 'all' && (
+                      <span
+                        aria-hidden
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          m.id === 'online' ? 'bg-emerald-400' : m.id === 'cash' ? 'bg-amber-300' : 'bg-violet-300'
+                        } ${on ? '' : 'opacity-70'}`}
+                      />
+                    )}
+                    {m.label} <span className={`tabular-nums ${on ? 'text-[#0a1428]/60' : 'text-white/35'}`}>· {modeCounts[m.id]}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] border-collapse text-left">
               <thead className="sticky top-0 z-10">
@@ -281,61 +336,96 @@ export function MoneyDay({
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
+                {shown.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-5 py-8 text-center text-[13px] font-bold text-white/40">
+                      {copy.noRowsLabel}
+                    </td>
+                  </tr>
+                )}
                 {shown.map((r, i) => {
                   const pill = statusPill(r.status, copy)
                   const meta = methodMeta(r.method, copy)
                   const stamp = fmtStamp(r.createdAt)
+                  const initials = r.player
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w.charAt(0).toUpperCase())
+                    .join('')
                   return (
                     <tr
                       key={`${r.section}-${(page - 1) * PAGE + i}-${r.orderId ?? ''}-${r.amount}`}
                       className="transition-colors hover:bg-white/[0.035]"
                     >
-                      <td className="min-w-0 px-5 py-3 align-top">
-                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {meta.text.length > 0 && (
-                            <span className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-white">
-                              <span aria-hidden className={`h-2 w-2 rounded-full ${meta.dot} ${meta.glow}`} />
-                              {meta.text}
-                            </span>
-                          )}
-                          <span className="text-[13px] font-extrabold text-white">{r.player}</span>
-                          {pill && (
-                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ring-1 ${pill.cls}`}>
-                              {pill.text}
-                            </span>
-                          )}
-                          {r.tag.length > 0 && (
-                            <span className="rounded-full bg-violet-400/10 px-2 py-0.5 text-[11px] font-extrabold text-violet-200 ring-1 ring-violet-400/40">
-                              + {r.tag}
-                            </span>
-                          )}
-                        </p>
-                        <p className="mt-1 truncate text-[11px] font-semibold text-white/45 tabular-nums">{r.slot}</p>
-                        <p className="truncate font-mono text-[10px] font-semibold text-white/30 tabular-nums">{r.phone}</p>
-                        {r.note.length > 0 && (
-                          <p className="mt-1 break-words text-[12px] font-semibold leading-snug text-teal-100/80">
-                            “{r.note}”
-                          </p>
-                        )}
-                        {r.recordedBy.length > 0 && (
-                          <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-[0.1em] text-white/30">
-                            {r.recordedBy}
-                          </p>
-                        )}
+                      <td className="min-w-0 px-5 py-3.5 align-top">
+                        <div className="flex items-start gap-3">
+                          <span
+                            aria-hidden
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-[13px] font-black ${
+                              r.method === 'cash'
+                                ? 'bg-amber-400/10 text-amber-200 ring-1 ring-amber-400/40'
+                                : r.method === 'gpay'
+                                  ? 'bg-violet-400/10 text-violet-200 ring-1 ring-violet-400/40'
+                                  : r.method === 'online'
+                                    ? 'bg-emerald-400/10 text-emerald-200 ring-1 ring-emerald-400/40'
+                                    : 'bg-white/[0.05] text-white/60 ring-1 ring-white/10'
+                            }`}
+                          >
+                            {initials || '·'}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="text-[15px] font-extrabold tracking-tight text-white">{r.player}</span>
+                              {pill && (
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ring-1 ${pill.cls}`}>
+                                  {pill.text}
+                                </span>
+                              )}
+                              {r.tag.length > 0 && (
+                                <span className="rounded-full bg-violet-400/10 px-2 py-0.5 text-[11px] font-extrabold text-violet-200 ring-1 ring-violet-400/40">
+                                  + {r.tag}
+                                </span>
+                              )}
+                            </p>
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[12px] font-semibold text-white/50 tabular-nums">
+                              {meta.text.length > 0 && (
+                                <span className="inline-flex items-center gap-1.5 font-extrabold text-white/75">
+                                  <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${meta.dot} ${meta.glow}`} />
+                                  {meta.text}
+                                </span>
+                              )}
+                              <span className="truncate">{r.slot}</span>
+                            </p>
+                            <p className="mt-0.5 font-mono text-[11px] font-semibold tracking-wide text-white/30 tabular-nums">
+                              {r.phone}
+                            </p>
+                            {r.note.length > 0 && (
+                              <p className="mt-1.5 break-words border-l-2 border-teal-300/50 pl-2.5 text-[12px] font-semibold italic leading-snug text-teal-100/85">
+                                “{r.note}”
+                              </p>
+                            )}
+                            {r.recordedBy.length > 0 && (
+                              <p className="mt-1 truncate text-[10px] font-bold uppercase tracking-[0.14em] text-white/35">
+                                {r.recordedBy}
+                              </p>
+                            )}
+                          </div>
+                        </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 align-top font-mono text-[12px] font-bold">
+                      <td className="whitespace-nowrap px-3 py-3.5 align-top font-mono text-[12px] font-bold">
                         {r.orderId ? (
                           <Link
                             href={`/super-admin/orders/${r.orderId}`}
-                            className="rounded-lg bg-white/[0.04] px-2 py-1 text-red-300 ring-1 ring-white/10 transition-all hover:bg-white/[0.08] hover:text-red-200"
+                            className="inline-block rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-red-300 shadow-[0_2px_12px_rgba(0,0,0,0.3)] transition-all hover:border-red-400/40 hover:bg-white/[0.07] hover:text-red-200"
                           >
-                            {r.orderId.length > 22 ? `${r.orderId.slice(0, 22)}…` : r.orderId}
+                            {r.orderId.length > 24 ? `${r.orderId.slice(0, 24)}…` : r.orderId}
                           </Link>
                         ) : (
                           <span className="text-white/25">—</span>
                         )}
                       </td>
-                      <td className="hidden whitespace-nowrap px-3 py-3 align-top tabular-nums lg:table-cell">
+                      <td className="hidden whitespace-nowrap px-3 py-3.5 align-top tabular-nums lg:table-cell">
                         {stamp.day.length > 0 ? (
                           <>
                             <p className="text-[12px] font-extrabold text-white/70">{stamp.day}</p>
@@ -345,9 +435,9 @@ export function MoneyDay({
                           <span className="text-white/25">—</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-5 py-3 text-right align-top">
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right align-top">
                         <p
-                          className={`text-[15px] font-black tabular-nums ${
+                          className={`text-[16px] font-black tabular-nums ${
                             active === 'failed' ? 'text-red-200' : active === 'out' || active === 'refundsOwed' ? 'text-teal-100' : 'text-white'
                           }`}
                         >

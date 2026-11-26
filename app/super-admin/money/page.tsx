@@ -67,6 +67,8 @@ export default async function SuperAdminMoneyPage() {
           tableOrderLabel: m.tableOrderLabel,
           tableTimeLabel: m.tableTimeLabel,
           tableAmountLabel: m.tableAmountLabel,
+          allLabel: m.allLabel,
+          noRowsLabel: m.noRowsLabel,
           statusPaidLabel: m.statusPaidLabel,
           statusPendingLabel: m.statusPendingLabel,
           statusCancelledLabel: m.statusCancelledLabel,

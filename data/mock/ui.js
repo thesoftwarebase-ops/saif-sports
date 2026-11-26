@@ -386,6 +386,8 @@ export const ui = {
     tableOrderLabel: 'Order',
     tableTimeLabel: 'Time',
     tableAmountLabel: 'Amount',
+    allLabel: 'All',
+    noRowsLabel: 'Nothing here for this filter.',
   },
   hero: {
     secondaryCtaLabel: 'Discover Saif Sports',
