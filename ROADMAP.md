@@ -1172,6 +1172,13 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   staggered rise-in, a breathing verdict halo and gradient numerals; the
   calendar folds away behind a "Pick a day" bar so the table owns the
   screen. Live: filters render with real counts; wiped to zero.
+- **Refund rows name both sides (owner: "just GPay" is too blunt — the
+  advance was app-paid):** Money out-lines, the staff booking room, and
+  the player receipt now read "Through app → GPay" whenever the hand it
+  left by differs from the pocket it came from (same method both ends
+  stays one word). The origin is the booking's first captured payment;
+  needs no new copy. Live: mixed methods ticked, API carries the origin,
+  all three surfaces show the arrow; wiped to zero.
 - **Counter booking (Phase 6 walk-in, pulled forward on owner order):**
   `POST /api/super-admin/bookings/manual` — walk-in name + phone
   (attaches to the player on phone match, counter booking otherwise),
