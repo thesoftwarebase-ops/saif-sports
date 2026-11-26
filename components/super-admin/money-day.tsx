@@ -39,6 +39,7 @@ export interface MoneyTally {
 export interface MoneyLine {
   section: 'in' | 'out' | 'owed' | 'refundsOwed' | 'failed'
   method: 'online' | 'cash' | 'gpay' | null
+  orig: 'online' | 'cash' | 'gpay' | null
   player: string
   phone: string
   status: string | null
@@ -91,6 +92,16 @@ function methodMeta(method: 'online' | 'cash' | 'gpay' | null, copy: MoneyDayCop
   if (method === 'gpay') return { text: copy.gpayLabel, dot: 'bg-violet-300', glow: 'shadow-[0_0_8px_rgba(196,181,253,0.8)]' }
   if (method === 'online') return { text: copy.onlineLabel, dot: 'bg-emerald-400', glow: 'shadow-[0_0_8px_rgba(52,211,153,0.8)]' }
   return { text: '', dot: '', glow: '' }
+}
+
+// Refunds name both sides of the money: where it was paid from first,
+// then the hand it left by. Same method both ends stays a single word.
+function methodText(r: MoneyLine, copy: MoneyDayCopy) {
+  const m = methodMeta(r.method, copy)
+  if (r.section === 'out' && r.orig && r.orig !== r.method) {
+    return `${methodMeta(r.orig, copy).text} → ${m.text}`
+  }
+  return m.text
 }
 
 function sectionDot(section: Section) {
@@ -412,7 +423,7 @@ export function MoneyDay({
                               {meta.text.length > 0 && (
                                 <span className="inline-flex items-center gap-1.5 font-extrabold text-white/75">
                                   <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${meta.dot} ${meta.glow}`} />
-                                  {meta.text}
+                                  {methodText(r, copy)}
                                 </span>
                               )}
                               <span className="truncate">{r.slot}</span>

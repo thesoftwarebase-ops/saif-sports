@@ -69,15 +69,26 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
   )
   const { getRefundsByBooking } = await import('@/data/site')
   const refundsByBooking = await Promise.all(receipt.bookings.map((b: { id: string }) => getRefundsByBooking(b.id)))
-  const refundLines = refundsByBooking.flatMap((list) =>
-    (list as Array<{ id: string; amountPaise: number; method: string; note: string; createdAt: string; recordedBy: string }>).map((r) => ({
-      id: r.id,
-      amountPaise: r.amountPaise,
-      status: 'refunded',
-      method: r.method === 'gpay' ? 'GPay' : 'Cash',
-      note: r.note ?? '',
-      createdAt: r.createdAt,
-    })),
+  const firstCapturedByBooking = new Map()
+  paysByBooking.forEach((pays, i) => {
+    const bid = (receipt.bookings[i] as { id: string }).id
+    const first = (pays as Array<{ status: string; method: string; createdAt: string }>).filter((x) => x.status === 'captured').sort((x, y) => (x.createdAt < y.createdAt ? -1 : 1))[0]
+    if (first) firstCapturedByBooking.set(bid, first.method)
+  })
+  const refundLines = refundsByBooking.flatMap((list, i) =>
+    (list as Array<{ id: string; bookingId: string; amountPaise: number; method: string; note: string; createdAt: string; recordedBy: string }>).map((r) => {
+      const om = firstCapturedByBooking.get(r.bookingId) as string | undefined
+      const orig = om === 'cash' ? 'Cash' : om === 'gpay' ? 'GPay' : om ? ui.money.onlineLabel : null
+      const here = r.method === 'gpay' ? 'GPay' : 'Cash'
+      return {
+        id: r.id,
+        amountPaise: r.amountPaise,
+        status: 'refunded',
+        method: orig && orig !== here ? `${orig} \u2192 ${here}` : here,
+        note: r.note ?? '',
+        createdAt: r.createdAt,
+      }
+    }),
   )
   const chargeLines = chargesByBooking.flatMap((list, i) =>
     (list as Array<{ id: string; label: string; amountPaise: number; status: string }>).map((c) => ({

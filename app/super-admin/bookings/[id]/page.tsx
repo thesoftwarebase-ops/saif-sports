@@ -82,6 +82,19 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   const s = ui.staff
+  // Refund rows name both sides of the money: the hand it left by, and
+  // the pocket it came from (first captured payment on this booking).
+  const moneyWord = (m: string | null | undefined) =>
+    m === 'cash' ? s.refundCashLabel : m === 'gpay' ? s.refundGPayLabel : m ? ui.money.onlineLabel : ''
+  const origCaptured = (payments as Array<{ status: string; method: string; createdAt: string }>)
+    .filter((x) => x.status === 'captured')
+    .sort((x, y) => (x.createdAt < y.createdAt ? -1 : 1))[0]
+  const refundMethodText = (() => {
+    const rm = (refunds[0] as { method: string } | undefined)?.method ?? null
+    const om = origCaptured ? origCaptured.method : null
+    if (om && rm && om !== rm) return `${moneyWord(om)} \u2192 ${moneyWord(rm)}`
+    return moneyWord(rm)
+  })()
   const balance = booking.amountPaise - booking.paidPaise
   const openCharges = (
     charges as Array<{ id: string; label: string; amountPaise: number; status: string; paymentMode: string }>
@@ -188,7 +201,7 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
                 <p className="flex items-center justify-between gap-2">
                   <span>{s.refundsTitleLabel}</span>
                   <span className="text-base font-black tabular-nums">
-                    {inr((refunds[0] as { amountPaise: number }).amountPaise)} · {(refunds[0] as { method: string }).method === 'gpay' ? s.refundGPayLabel : s.refundCashLabel}
+                    {inr((refunds[0] as { amountPaise: number }).amountPaise)} · {refundMethodText}
                   </span>
                 </p>
                 {typeof (refunds[0] as { note?: string }).note === 'string' && ((refunds[0] as { note?: string }).note as string).length > 0 && (
