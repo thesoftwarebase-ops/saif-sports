@@ -343,7 +343,7 @@ export const ui = {
   },
   money: {
     heading: 'Money',
-    body: 'This page adds up one full day. Money in is every payment that landed that day. Money out is every refund handed back that day. Expected is what should have come in: the paid part of every booking, plus every extra charge that got settled. The day tallies when every rupee players paid is matched by a payment record.',
+    body: 'This page adds up one full day. Money in is every payment that landed that day. Refunds are every refund handed back that day. Expected is what should have come in: the paid part of every booking, plus every extra charge that got settled. The day tallies when every rupee players paid is matched by a payment record.',
     shownTitle: 'What you see here',
     shownInLabel: 'Every payment that came in, split by online, cash, and GPay.',
     shownOutLabel: 'Every refund handed out, with the note and who handed it.',
@@ -363,7 +363,7 @@ export const ui = {
     gpayLabel: 'GPay',
     openTabLabel: 'On bookings still being paid',
     settledLabel: 'On fully paid bookings',
-    outTitle: 'Money out',
+    outTitle: 'Refunds',
     refundsLabel: 'Refunds handed over',
     expectedTitle: 'Should be paid',
     owedTitle: 'Still owed by players',

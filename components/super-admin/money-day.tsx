@@ -50,6 +50,8 @@ export interface MoneyLine {
   tag: string
   recordedBy: string
   createdAt: string
+  refundAmount: number
+  refundMethod: 'online' | 'cash' | 'gpay' | null
 }
 
 export interface MoneyDayCopy {
@@ -431,6 +433,13 @@ export function MoneyDay({
                             <p className="mt-0.5 font-mono text-[11px] font-semibold tracking-wide text-white/30 tabular-nums">
                               {r.phone}
                             </p>
+                            {r.section === 'in' && r.refundAmount > 0 && (
+                              <p className="mt-1.5 inline-flex flex-wrap items-center gap-x-1.5 rounded-lg bg-teal-400/[0.08] px-2 py-1 text-[11px] font-extrabold text-teal-100 ring-1 ring-teal-300/30 tabular-nums">
+                                <span>{copy.statusRefundDoneLabel}</span>
+                                <span>{inr(r.refundAmount)}</span>
+                                {r.refundMethod && <span>· {methodMeta(r.refundMethod, copy).text}</span>}
+                              </p>
+                            )}
                             {r.note.length > 0 && (
                               <p className="mt-1.5 break-words border-l-2 border-teal-300/50 pl-2.5 text-[12px] font-semibold italic leading-snug text-teal-100/85">
                                 “{r.note}”
