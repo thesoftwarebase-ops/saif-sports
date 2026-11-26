@@ -1164,6 +1164,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   referee re-reads availability and the slot must be held. Live on :3000:
   1×201, 24×409 taken, 25/25 checks, slot held, 27 temp users + 1 hold
   wiped to zero.
+  Money wording + mode filters (owner: "Online" confuses with GPay,
+  table must be godlike): app-paid money is now labelled "Through app"
+  instead of "Online"; the Money table gained All / Through app / Cash /
+  GPay sub-filter chips with live counts on the Money-in, Money-out and
+  Failed tabs; rows got avatar tiles, quoted notes with a teal rail,
+  staggered rise-in, a breathing verdict halo and gradient numerals; the
+  calendar folds away behind a "Pick a day" bar so the table owns the
+  screen. Live: filters render with real counts; wiped to zero.
 - **Counter booking (Phase 6 walk-in, pulled forward on owner order):**
   `POST /api/super-admin/bookings/manual` — walk-in name + phone
   (attaches to the player on phone match, counter booking otherwise),
