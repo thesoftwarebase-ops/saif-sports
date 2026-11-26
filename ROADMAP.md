@@ -1164,6 +1164,36 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   referee re-reads availability and the slot must be held. Live on :3000:
   1×201, 24×409 taken, 25/25 checks, slot held, 27 temp users + 1 hold
   wiped to zero.
+- **Counter booking (Phase 6 walk-in, pulled forward on owner order):**
+  `POST /api/super-admin/bookings/manual` — walk-in name + phone
+  (attaches to the player on phone match, counter booking otherwise),
+  slots across one or several courts in one call, cash/GPay recorded as
+  captured payment rows, booking born paid in full. Same quote + one
+  -winner guard as player bookings (taken/shut/elapsed refuse with the
+  same codes; dup key voids the whole batch with a 409, no orphans);
+  admin + super-admin, CSRF, rate-limited, audit-logged. Sport page
+  gains the counter picker (free slots only — booked/held/shut/elapsed
+  shown but untappable, pick numbers, court-grouped checkout with
+  subtotals, name + 10-digit phone validation, cash/GPay toggle); court
+  page deliberately untouched; the picker auto-steps to tomorrow when
+  today is fully elapsed (viewing never jumps). Live: multi pick 201
+  born paid with captured cash row, dup 409 with no double row, bad
+  phone/method/sport refused, shut 422, toggles only on sport page;
+  wiped to zero.
+- **Record-payment (owner: cash/GPay at the counter must land):**
+  `POST /api/super-admin/bookings/record-payment` — one captured
+  cash/GPay row + paid bump in one write (payment first, booking
+  guarded; failure voids the payment), 1..balance bounds, shut bookings
+  refused with 422 `shut` like the player wall. Booking room shows the
+  form only while a balance is owed on a live, unshut booking. Money
+  tally picks the rows up with zero changes (same two writes it reads).
+  Live: full cash → paid, partial GPay stays pending, over/bad 422,
+  shut 422 + hidden form, tally inCash/inGPay + gap 0; wiped to zero.
+  Fixed en route: both new writers stored `createdAt` as a Date object,
+  which fails the zod string check on every read — receipts, rooms,
+  and the tally 500d anywhere those rows appeared (bisect isolated it
+  to the new payment rows). All writers now use ISO strings; one
+  orphaned row from the earlier prove cleaned.
 - **Money console / daily reconciliation (Phase 5 bullet, owner: godlike,
   full-screen, super detailed):** new staff `Money` tab (`/super-admin/
   money`, super-admin only) with `GET /api/super-admin/reconciliation`
