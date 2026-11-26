@@ -1179,6 +1179,12 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   stays one word). The origin is the booking's first captured payment;
   needs no new copy. Live: mixed methods ticked, API carries the origin,
   all three surfaces show the arrow; wiped to zero.
+- **Refunded bookings link back + plain "Refunds" (owner: in-rows hide
+  the refund, "Money out" is vague):** Money-in rows now carry a teal
+  "Refund done · ₹X · method" chip naming the handover, and the section
+  is renamed Money out → Refunds everywhere (tab, hero, copy). Live:
+  full loop proved (pay → tick → in-row links the refund, out-row names
+  both sides, gap 0); wiped to zero.
 - **Counter booking (Phase 6 walk-in, pulled forward on owner order):**
   `POST /api/super-admin/bookings/manual` — walk-in name + phone
   (attaches to the player on phone match, counter booking otherwise),
