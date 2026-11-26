@@ -1185,6 +1185,18 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   is renamed Money out → Refunds everywhere (tab, hero, copy). Live:
   full loop proved (pay → tick → in-row links the refund, out-row names
   both sides, gap 0); wiped to zero.
+- **Money: uncollectible shut split, Extras tab, gap guidance (owner:
+  "does not tally" must say where to look; shut balances can't be
+  collected; show extra charges properly):** the tally splits owed money
+  sitting on shut bookings (`owedShut` + count) with an amber callout —
+  uncollectible while shut, it waits out the auto-cancel sweep; the
+  verdict band names the likely culprit when the gap isn't zero
+  (over-recorded → look for a duplicate or manual payment; under →
+  look for a missing payment row); and a dedicated **Extras** tab lists
+  every extra charge — open ones with violet tags, settled ones with
+  their settling order. Live: mixed methods, owed/owedShut exact,
+  gap guidance both directions, settled charge in expected; wiped to
+  zero.
 - **Counter booking (Phase 6 walk-in, pulled forward on owner order):**
   `POST /api/super-admin/bookings/manual` — walk-in name + phone
   (attaches to the player on phone match, counter booking otherwise),
