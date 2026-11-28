@@ -1,0 +1,192 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: (name) => (name === 'saif_access' ? { value: 'sess' } : undefined),
+  }),
+}))
+
+vi.mock('@/lib/auth.js', () => ({
+  sessionUser: async () => ({ user: { email: 'owner@saif', username: 'owner', id: 'u1' }, role: 'super-admin' }),
+}))
+
+import { GET as listBookings } from '@/app/api/super-admin/bookings/route'
+import { GET as listOrders } from '@/app/api/super-admin/orders/route'
+import { getBookingsByDate, getBookingsByIds, getOrdersByDate, saveCounterRows, saveOrder } from '@/data/site'
+
+const DATE = '2099-08-15'
+
+async function seedSale(orderId, prefix = 'cg') {
+  const mk = (id, court, start) => ({
+    id,
+    userPhone: '+919000000007',
+    customerName: 'Console Group',
+    sportSlug: 'cricket-football',
+    date: DATE,
+    courtId: court,
+    slotStart: start,
+    slotEnd: '08:00',
+    status: 'paid',
+    amountPaise: 50000,
+    advancePaise: 10000,
+    paidPaise: 50000,
+    paymentMode: 'full',
+    orderId,
+    createdAt: '2026-11-27T10:00:00.000Z',
+  })
+  const bookingDocs = [
+    mk(`${prefix}-b1`, `${prefix}-court-1`, '07:00'),
+    mk(`${prefix}-b2`, `${prefix}-court-1`, '08:00'),
+    mk(`${prefix}-b3`, `${prefix}-court-2`, '07:00'),
+  ]
+  const paymentDocs = bookingDocs.map((b, i) => ({
+    id: `${prefix}-p${i + 1}`,
+    bookingId: b.id,
+    orderId,
+    razorpayPaymentId: `pay_${prefix.toUpperCase()}${i + 1}`,
+    amountPaise: 50000,
+    currency: 'INR',
+    status: 'captured',
+    method: 'cash',
+    createdAt: '2026-11-27T10:00:00.000Z',
+  }))
+  // Seeded through the doorway, so the store the route reads is the same
+  // one the test wrote to.
+  await saveCounterRows(bookingDocs, paymentDocs)
+  await saveOrder({
+    id: orderId,
+    source: 'counter',
+    userPhone: '+919000000007',
+    customerName: 'Console Group',
+    sportSlug: 'cricket-football',
+    date: DATE,
+    mode: 'full',
+    method: 'cash',
+    amountPaise: 150000,
+    paidPaise: 150000,
+    status: 'created',
+    lines: [],
+    createdAt: '2026-11-27T10:00:00.000Z',
+  })
+}
+
+async function seedClosed(orderId, prefix, status) {
+  const booking = {
+    id: `${prefix}-b1`,
+    userPhone: '+919000000008',
+    customerName: 'Closed Sale',
+    sportSlug: 'cricket-football',
+    date: DATE,
+    courtId: `${prefix}-court-1`,
+    slotStart: '09:00',
+    slotEnd: '10:00',
+    status,
+    amountPaise: 50000,
+    advancePaise: 50000,
+    paidPaise: 50000,
+    paymentMode: 'full',
+    orderId,
+    createdAt: '2026-11-27T11:00:00.000Z',
+  }
+  await saveCounterRows(
+    [booking],
+    [
+      {
+        id: `${prefix}-p1`,
+        bookingId: booking.id,
+        orderId,
+        razorpayPaymentId: `pay_${prefix.toUpperCase()}`,
+        amountPaise: 50000,
+        currency: 'INR',
+        status: 'captured',
+        method: 'cash',
+        createdAt: '2026-11-27T11:00:00.000Z',
+      },
+    ],
+  )
+  await saveOrder({
+    id: orderId,
+    source: 'counter',
+    userPhone: '+919000000008',
+    customerName: 'Closed Sale',
+    sportSlug: 'cricket-football',
+    date: DATE,
+    mode: 'full',
+    method: 'cash',
+    amountPaise: 50000,
+    paidPaise: 50000,
+    status: 'created',
+    lines: [],
+    createdAt: '2026-11-27T11:00:00.000Z',
+  })
+}
+
+async function clearStore() {
+  const orderDocs = await getOrdersByDate(DATE)
+  for (const o of orderDocs) await saveOrder({ ...o, id: `__gone__${o.id}` })
+}
+
+describe('staff booking and order lists', () => {
+  beforeEach(async () => {
+    await clearStore()
+  })
+
+  it('lists a three-slot sale as ONE order for staff', async () => {
+    await seedSale('cg-order-1', 'cg')
+    const res = await listOrders(new Request(`http://test/api/super-admin/orders?date=${DATE}&tab=active&page=1`))
+    expect(res.status).toBe(200)
+    const data = await res.json()
+    const mine = data.items.filter((o) => o.id === 'cg-order-1')
+    expect(mine).toHaveLength(1)
+    expect(mine[0].slots).toBe(3)
+    expect(mine[0].status).toBe('paid')
+    expect(mine[0].total).toBe(150000)
+  })
+
+  it('keeps the raw per-slot list for per-slot tools', async () => {
+    await seedSale('cg2-order-1', 'cg2')
+    const res = await listBookings(new Request(`http://test/api/super-admin/bookings?date=${DATE}&tab=completed&page=1`))
+    expect(res.status).toBe(200)
+    const data = await res.json()
+    // The raw list is one row per slot — that is the per-slot tool.
+    const mine = data.items.filter((b) => b.id.startsWith('cg2-'))
+    expect(mine).toHaveLength(3)
+    expect(mine.map((b) => b.id)).toContain('cg2-b1')
+    expect((await getBookingsByIds(['cg2-b1'])).length).toBe(1)
+  })
+
+  it('gives every status its own category, count and filter', async () => {
+    await seedSale('cat-paid-1', 'catp')
+    await seedClosed('cat-cancel-1', 'catc', 'cancelled')
+    await seedClosed('cat-refund-1', 'catr', 'refund-done')
+
+    const allRes = await listOrders(new Request(`http://test/api/super-admin/orders?date=${DATE}&status=all&page=1`))
+    expect(allRes.status).toBe(200)
+    const all = await allRes.json()
+    expect(all.counts.paid).toBeGreaterThanOrEqual(1)
+    expect(all.counts.cancelled).toBeGreaterThanOrEqual(1)
+    expect(all.counts.refundDone).toBeGreaterThanOrEqual(1)
+    expect(all.counts.active).toBe(all.counts.paid + all.counts.pending)
+    expect(all.counts.all).toBe(all.counts.active + all.counts.cancelled + all.counts.refundDone)
+
+    const cancelled = await (
+      await listOrders(new Request(`http://test/api/super-admin/orders?date=${DATE}&status=cancelled&page=1`))
+    ).json()
+    const cancelledIds = cancelled.items.map((o) => o.id)
+    expect(cancelledIds).toContain('cat-cancel-1')
+    expect(cancelledIds).not.toContain('cat-paid-1')
+    expect(cancelledIds).not.toContain('cat-refund-1')
+
+    const refunded = await (
+      await listOrders(new Request(`http://test/api/super-admin/orders?date=${DATE}&status=refund-done&page=1`))
+    ).json()
+    expect(refunded.items.map((o) => o.id)).toContain('cat-refund-1')
+    expect(refunded.items.map((o) => o.id)).not.toContain('cat-cancel-1')
+
+    const active = await (
+      await listOrders(new Request(`http://test/api/super-admin/orders?date=${DATE}&status=active&page=1`))
+    ).json()
+    expect(active.items.map((o) => o.id)).toContain('cat-paid-1')
+    expect(active.items.map((o) => o.id)).not.toContain('cat-cancel-1')
+  })
+})

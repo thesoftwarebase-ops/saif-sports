@@ -40,6 +40,7 @@ import { bookings } from './mock/booking/bookings.js'
 import { payments } from './mock/booking/payments.js'
 import { extraCharges } from './mock/booking/extra-charges.js'
 import { refunds } from './mock/booking/refunds.js'
+import { orders } from './mock/booking/orders.js'
 import { enquiries } from './mock/people/enquiries.js'
 import { disabledDays } from './mock/booking/disabled-days.js'
 import { closures } from './mock/booking/closures.js'
@@ -242,6 +243,18 @@ export async function getRecentBookings(limit = 100) {
 // Staff pages: cursor-paged bookings by status group. Cursor is the
 // last seen `_id` (app ids embed creation time, newest first).
 // Returns the page plus the next cursor, or null at the end.
+/** @param {string[]} ids */
+export async function getBookingsByIds(ids) {
+  const wanted = [...new Set(ids.filter(Boolean))]
+  if (wanted.length === 0) return []
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('bookings').find({ _id: { $in: wanted } }).toArray()
+    return docs.map((d) => bookingSchema.parse(toPlain(d)))
+  }
+  return bookings.filter((b) => wanted.includes(b.id)).map((b) => bookingSchema.parse(b))
+}
+
 /** @param {{ statuses: string[], page?: number, limit?: number, date?: string | null, phone?: string | null, splitCharges?: boolean }} args */
 export async function getBookingsPage({ statuses, page = 1, limit = 20, date = null, phone = null, splitCharges = false }) {
   // Numbered pages need offsets, not cursors: jumping to page N must
@@ -401,6 +414,293 @@ export async function getRefundsByBookings(bookingIds) {
 // Whole-order receipt: every payment + booking sharing one order id.
 // Ownership is checked by the caller (all bookings must belong to the
 // player) — this doorway returns null when the order does not exist.
+// ── Orders ──────────────────────────────────────
+
+/*
+ * Orders are real rows, not a payment side-effect. One row = one sale
+ * (app checkout or counter booking) with every slot inside it. The
+ * bookings of an order are found through the payments that carry the
+ * order id, so the two can never drift apart.
+ */
+
+export async function saveOrder(order) {
+  if (provider() === 'atlas') {
+    const { getDb } = await import('../lib/db')
+    const db = await getDb()
+    await db.collection('orders').replaceOne({ _id: order.id }, { ...order, _id: order.id }, { upsert: true })
+    return order
+  }
+  const at = orders.findIndex((o) => o.id === order.id)
+  if (at >= 0) orders[at] = order
+  else orders.push(order)
+  return order
+}
+
+// Every payment of the given orders, in one batched read.
+export async function getPaymentsByOrderIds(orderIds) {
+  const wanted = [...new Set(orderIds.filter(Boolean))]
+  if (wanted.length === 0) return []
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('payments').find({ orderId: { $in: wanted } }).toArray()
+    return docs.map((d) => ({ bookingId: d.bookingId, orderId: d.orderId }))
+  }
+  return payments.filter((p) => wanted.includes(p.orderId)).map((p) => ({ bookingId: p.bookingId, orderId: p.orderId }))
+}
+
+// One captured payment row (counter money). The doorway owns the store.
+export async function savePaymentRow(payment) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    await db.collection('payments').insertOne({
+      _id: payment.id,
+      bookingId: payment.bookingId,
+      orderId: payment.orderId,
+      razorpayPaymentId: payment.razorpayPaymentId,
+      amountPaise: payment.amountPaise,
+      currency: 'INR',
+      status: 'captured',
+      method: payment.method,
+      createdAt: payment.createdAt,
+    })
+    return payment
+  }
+  payments.push(payment)
+  return payment
+}
+
+// Add money to one booking. Returns the new paid amount and status.
+export async function bumpBookingPaid(bookingId, amountPaise) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('bookings').findOne({ _id: bookingId })
+    if (!doc) return null
+    const booking = doc
+    const paid = booking.paidPaise + amountPaise
+    const status = paid >= booking.amountPaise ? 'paid' : 'pending'
+    const upd = await db
+      .collection('bookings')
+      .updateOne({ _id: bookingId, status: { $in: ['pending', 'paid'] } }, { $set: { paidPaise: paid, status } })
+    if (upd.modifiedCount !== 1) return null
+    return { paidPaise: paid, status }
+  }
+  const row = bookings.find((x) => x.id === bookingId)
+  if (!row) return null
+  row.paidPaise += amountPaise
+  if (row.paidPaise >= row.amountPaise) row.status = 'paid'
+  return { paidPaise: row.paidPaise, status: row.status }
+}
+
+// Counter sale rows (a booking + its payment). The doorway owns the
+// store, so callers never import the mock files themselves — one writer,
+// one truth, whichever provider is running.
+export async function saveCounterRows(bookingDocs, paymentDocs) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    for (const p of paymentDocs) {
+      await db.collection('payments').insertOne({
+        _id: p.id,
+        bookingId: p.bookingId,
+        orderId: p.orderId,
+        razorpayPaymentId: p.razorpayPaymentId,
+        amountPaise: p.amountPaise,
+        currency: 'INR',
+        status: p.status,
+        method: p.method,
+        createdAt: p.createdAt,
+      })
+    }
+    for (const b of bookingDocs) {
+      await db.collection('bookings').insertOne({
+        _id: b.id,
+        userPhone: b.userPhone,
+        customerName: b.customerName,
+        sportSlug: b.sportSlug,
+        date: b.date,
+        courtId: b.courtId,
+        slotStart: b.slotStart,
+        slotEnd: b.slotEnd,
+        status: b.status,
+        amountPaise: b.amountPaise,
+        advancePaise: b.advancePaise,
+        paidPaise: b.paidPaise,
+        paymentMode: b.paymentMode,
+        orderId: b.orderId,
+        createdAt: b.createdAt,
+      })
+    }
+    return
+  }
+  for (const p of paymentDocs) payments.push(p)
+  for (const b of bookingDocs) bookings.push(b)
+}
+
+export async function getOrderById(orderId) {
+  if (provider() === 'atlas') {
+    const { getDb } = await import('../lib/db')
+    const db = await getDb()
+    const doc = await db.collection('orders').findOne({ _id: orderId })
+    if (!doc) return null
+    const { _id, ...rest } = doc
+    return { ...rest, id: String(_id) }
+  }
+  return orders.find((o) => o.id === orderId) ?? null
+}
+
+export async function getOrdersByIds(ids) {
+  const wanted = [...new Set(ids.filter(Boolean))]
+  if (wanted.length === 0) return []
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('orders').find({ _id: { $in: wanted } }).toArray()
+    return docs.map((d) => {
+      const { _id, ...rest } = d
+      return { ...rest, id: String(_id) }
+    })
+  }
+  return orders.filter((o) => wanted.includes(o.id))
+}
+
+// Cancel bookings by id (one order, one slot, or many). The doorway
+// owns the store, so the change is visible to every reader. Returns the
+// rows that were actually changed.
+export async function setBookingsCancelled(ids, reason) {
+  const wanted = [...new Set(ids.filter(Boolean))]
+  if (wanted.length === 0) return []
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    await db
+      .collection('bookings')
+      .updateMany(
+        { _id: { $in: wanted } },
+        reason ? { $set: { status: 'cancelled', cancelReason: reason } } : { $set: { status: 'cancelled' } },
+      )
+    const docs = await db.collection('bookings').find({ _id: { $in: wanted } }).toArray()
+    return docs.map((d) => bookingSchema.parse(toPlain(d)))
+  }
+  const changed = []
+  for (const row of bookings) {
+    if (!wanted.includes(row.id)) continue
+    row.status = 'cancelled'
+    if (reason) row.cancelReason = reason
+    changed.push(bookingSchema.parse(row))
+  }
+  return changed
+}
+
+// Restore bookings by id. Rows carry the status they must return to
+// (paid when the money covers the slot, pending otherwise); the cancel
+// reason is cleared. The doorway owns the store.
+export async function setBookingsRestored(rows) {
+  if (rows.length === 0) return []
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    for (const r of rows) {
+      await db.collection('bookings').updateOne({ _id: r.id }, { $set: { status: r.status }, $unset: { cancelReason: '' } })
+    }
+    return getBookingsByIds(rows.map((r) => r.id))
+  }
+  for (const r of rows) {
+    const row = bookings.find((b) => b.id === r.id)
+    if (!row) continue
+    row.status = r.status
+    delete row.cancelReason
+  }
+  return getBookingsByIds(rows.map((r) => r.id))
+}
+
+// Every booking of one order (the rows carry the order id).
+export async function getBookingsByOrderId(orderId) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db.collection('bookings').find({ orderId }).toArray()
+    return docs.map((d) => bookingSchema.parse(toPlain(d)))
+  }
+  return bookings.filter((b) => b.orderId === orderId).map((b) => bookingSchema.parse(b))
+}
+
+// Counter search: a name, or any run of digits from the phone. Staff
+// rarely have the full number — the last four are enough. Atlas matches
+// with a regex (fine at venue scale); the mock filters in memory.
+export async function searchBookings(q, { page = 1, limit = 1000 } = {}) {
+  const term = String(q ?? '').trim()
+  if (term.length === 0) return { items: [], total: 0, page: 1 }
+  const digits = term.replace(/\D/g, '')
+  const onlyDigits = digits.length >= 1 && /^[\d\s+()-]+$/.test(term)
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const esc = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    let query
+    if (onlyDigits) {
+      query = { userPhone: { $regex: digits, $options: 'i' } }
+    } else {
+      const matchingUsers = await db
+        .collection('users')
+        .find({ username: { $regex: esc, $options: 'i' } })
+        .project({ phone: 1 })
+        .toArray()
+      const phones = matchingUsers.map((u) => u.phone).filter(Boolean)
+      query = { $or: [{ customerName: { $regex: esc, $options: 'i' } }, { userPhone: { $in: phones } }] }
+    }
+    const total = await db.collection('bookings').countDocuments(query)
+    const docs = await db
+      .collection('bookings')
+      .find(query)
+      .sort({ _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .toArray()
+    return { items: docs.map((d) => bookingSchema.parse(toPlain(d))), total, page }
+  }
+  const { users } = await import('./mock/people/users.js')
+  const needle = term.toLowerCase()
+  const phones = users
+    .filter((u) => (u.username ?? '').toLowerCase().includes(needle))
+    .map((u) => u.phone)
+    .filter(Boolean)
+  const rows = bookings
+    .filter((b) => {
+      if (onlyDigits) return (b.userPhone ?? '').replace(/\D/g, '').includes(digits)
+      return (b.customerName ?? '').toLowerCase().includes(needle) || phones.includes(b.userPhone)
+    })
+    .sort((a, b) => (a.id < b.id ? 1 : -1))
+  return {
+    items: rows.slice((page - 1) * limit, page * limit).map((b) => bookingSchema.parse(b)),
+    total: rows.length,
+    page,
+  }
+}
+
+// Every booking of one day, newest first.
+export async function getOrdersByDate(date) {
+  if (provider() === 'atlas') {
+    const { getDb } = await import('../lib/db')
+    const db = await getDb()
+    const docs = await db.collection('orders').find({ date }).sort({ createdAt: -1 }).toArray()
+    return docs.map((d) => {
+      const { _id, ...rest } = d
+      return { ...rest, id: String(_id) }
+    })
+  }
+  return orders.filter((o) => o.date === date).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+}
+
+// Orders of one phone (staff search).
+export async function getOrdersByPhone(phone) {
+  if (provider() === 'atlas') {
+    const { getDb } = await import('../lib/db')
+    const db = await getDb()
+    const docs = await db.collection('orders').find({ userPhone: phone }).sort({ createdAt: -1 }).toArray()
+    return docs.map((d) => {
+      const { _id, ...rest } = d
+      return { ...rest, id: String(_id) }
+    })
+  }
+  return orders.filter((o) => o.userPhone === phone).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+}
+
+// Whole-order receipt: the order row plus every booking and payment
+// that belongs to it.
 export async function getOrderReceipt(orderId) {
   if (provider() === 'atlas') {
     const db = await getDb()

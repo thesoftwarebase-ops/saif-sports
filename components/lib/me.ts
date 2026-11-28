@@ -55,9 +55,10 @@ function fetchOnce(): Promise<{ status: number; data: unknown }> {
 if (typeof window !== 'undefined' && !listening) {
   listening = true
   // Profile saves repaint chrome through storage + state; drop the
-  // memory copy too so the next read refetches instead of serving stale.
+  // memory copies too so the next read refetches instead of serving stale.
   window.addEventListener('saif-me-changed', () => {
     mem = null
+    probeMem = null
   })
 }
 
@@ -95,13 +96,22 @@ export async function getMe(force = false): Promise<Me | null> {
 /*
  * Guard-grade probe: 'alive' only on an authoritative yes, 'dead' only
  * on an authoritative no (4xx with ok:false), 'unknown' for everything
- * transient — the guard never logs out on 'unknown'.
+ * transient — the guard never logs out on 'unknown'. Fresh 'alive'
+ * answers are shared for 30s (focus flutters and tab re-taps reuse
+ * them); anything else is always re-verified live so a dead session
+ * still bounces promptly.
  */
+let probeMem: { at: number; state: 'alive' | 'dead' | 'unknown' } | null = null
+
 export async function probeSession(): Promise<'alive' | 'dead' | 'unknown'> {
+  if (probeMem && probeMem.state === 'alive' && Date.now() - probeMem.at < TTL_MS) return 'alive'
   try {
     const { status, data } = await fetchOnce()
     if (status === 0) return 'unknown'
-    if (status >= 200 && status < 300 && (data as { ok?: boolean } | null)?.ok) return 'alive'
+    if (status >= 200 && status < 300 && (data as { ok?: boolean } | null)?.ok) {
+      probeMem = { at: Date.now(), state: 'alive' }
+      return 'alive'
+    }
     if (status >= 500) return 'unknown'
     return 'dead'
   } catch {

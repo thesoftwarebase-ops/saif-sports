@@ -21,6 +21,29 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ---
 
+## Current status — 2026-11-29
+
+- **Working tree:** uncommitted; nothing pushed (owner call).
+- **Verified:** `tsc --noEmit` clean, `eslint` clean, **99/99 tests across 18 files**.
+- **Done since the previous log:** smart counter search (name or phone fragment, any date);
+  order-status categories (All / Active / Paid / Pending / Cancelled / Refund done with live
+  counts); premium one-order cards on the staff Bookings page; truthful **"Not charged"**
+  labels for pending charges on closed slots/orders; per-slot Booking cell on Money;
+  split-payment labels in CSV/PDF; whole-order restore; exactly-10-digit counter phone;
+  10,000-booking safety cap with a visible truncation notice.
+- **Still open (small):** hole 10 — a legacy sale with no payment/order row must open its
+  slot room instead of `/orders/<booking-id>` (zero affected rows today); hole 11 —
+  calendar dots should follow orders, not slots.
+- **Next features:** extra charges inside the counter booking form (one combined sale);
+  bulk payment option B; Phase 6 reschedule + weekly calendar.
+- **Blocked:** Razorpay test keys for the Phase 5 exit E2E; the migration (indexes + the
+  24-hour `manualIdem` TTL) has **not** been run — owner must say "run migrate".
+- **Live data (29 Nov 2026):** 58 bookings, 74 payments, **0 `orders` rows**, and 50
+  payment `orderId`s with no order row. The staff list/search is booking-driven on purpose,
+  so every old sale still appears; an order row only adds method/source when it exists.
+
+---
+
 ## Phase 0 — Project scaffolding & foundation
 
 ### 0.1 Repository & tooling
@@ -243,6 +266,11 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 ---
 
 ## Build log
+
+> The 2026-11-11 header below covers the first build run; later entries were
+> appended under it as the build moved through Phases 4–7 (last live work
+> 2026-11-28). The **2026-11-29** section at the end is the current pass and
+> supersedes any earlier claim it contradicts.
 
 ### 2026-11-11 — Home page complete + site chrome overhauled (owner-directed, section-by-section)
 
@@ -1006,6 +1034,9 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   dates with tabs + pages intact, clear chip exits, shareable URL.
   Live: 10-digit hunt finds the booking with its name, nobody gives
   zero rows, junk 422s, counts feed the dots; wiped.
+  **Superseded 2026-11-29:** staff can search one-or-more digits, a name,
+  or the full number across every date; the list reads bookings, not the
+  empty orders table. See the 2026-11-29 build-log entry.
 - **Staff calendar picker + sleek pass (owner: year/month jump,
   less heavy):** tappable month title opens a year pager + 12-month
   grid (server links, no JS); calendar and cards lightened — hairline
@@ -1222,6 +1253,110 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   tally picks the rows up with zero changes (same two writes it reads).
   Live: full cash → paid, partial GPay stays pending, over/bad 422,
   shut 422 + hidden form, tally inCash/inGPay + gap 0; wiped to zero.
+- **Orders are a real entity (owner: "one order of 4 slots must stay one
+  order", every screen; a sale is a sale):**
+  - `lib/orders.js` — order record shape (id, `source: app|counter`,
+    customer, phone, sport, date, mode, method, totals, status, `lines`
+    = every slot of the sale) + `orderStatus` (derived from the
+    bookings, never from a stored flag) + `orderTotals` (live bookings
+    only: a cancelled or refunded slot owes nothing, and its open
+    charges die with it). `lib/order-list.js` — the staff list, built
+    from **bookings + payments** (not from the order rows) so every sale
+    ever made shows up exactly once even before orders were stored; the
+    order row only adds customer, hand, and counter/app source.
+  - `data/site.js` doorways: `saveOrder`, `getOrderById`,
+    `getOrdersByIds`, `getOrdersByDate`, `getOrdersByPhone`,
+    `getBookingsByIds`, `getPaymentsByOrderIds`, `saveCounterRows`,
+    `savePaymentRow`, `bumpBookingPaid`. **One writer:** the manual
+    route no longer touches the mock files itself — it writes through
+    the doorway (the old alias-vs-relative import split had the route
+    writing into one store while the data layer read another).
+  - `bookingSchema` keeps `orderId` (it was being stripped on read, so
+    a booking row could not say which order it belonged to).
+  - App checkout and counter sale now write the SAME order record, and
+    the booking rows carry the order id (player bookings born in
+    capture already did).
+- **One order, one entry, on every screen (owner: "destroy the idea of
+  showing 4 slots as 4 different orders"):**
+  - Staff bookings console lists **orders**, not slots: one card per
+    sale (player + their picture, phone, sport, slot count, order id,
+    Total, Paid, Extra charges, Final due, status) → tap opens the
+    order. The raw per-slot list stays available for the per-slot tools.
+  - Money console `Money in` shows **one row per order** (figures
+    summed, Total − Paid = Due still holds on the row); the other tabs
+    stay per-item on purpose (owed, failed, and extras are per-payment
+    facts). CSV and PDF keep every per-payment row for the auditor.
+  - `GET /api/super-admin/orders` — the staff order list: a date, or a
+    counter search by name / any run of phone digits (one or more; no
+    date needed), with status categories `all | active | paid | pending |
+    cancelled | refund-done` and a count for every category. Pages are cut
+    out of ORDERS, so an order never straddles a page; `?tab=active|completed`
+    is still honoured for older links.
+- **Order pages (owner: "the order page is for viewing, the booking
+  form is a different page"):**
+  - `/super-admin/orders/[orderId]` — **details only**: order id,
+    customer, date, sport, source (Counter/App), hand, totals
+    (Total/Paid/Balance/Charges/Due), payments grouped by hand (a
+    four-slot counter sale reads as ONE payment of ₹2,400, not four),
+    read-only slot table, and one button → the booking form.
+  - `/super-admin/orders/[orderId]/form` — **the booking form of the
+    whole sale**, one of each action (no repeats): ONE extra-charges
+    section for the order, ONE cancel-order action (with reason), ONE
+    record-payment action for the order balance, and the slots listed
+    read-only (per-slot work stays in the single-booking room).
+  - `POST /api/super-admin/bookings/order/record-payment` — one payment
+    for a whole order, paid down across the slots in slot order (each
+    slot takes at most its own balance, one captured row per slot
+    touched so the ledger stays per booking); shut slots refuse like
+    the single-booking route.
+  - `POST /api/super-admin/bookings/cancel-order` — cancels every live
+    paid booking of the order under the single-cancel rules (paid stays,
+    balance dies); already-closed and unpaid bookings are skipped and
+    named, never failed; one audit row per cancelled booking.
+  - Extra charges can be raised for a WHOLE order (`orderId` on the
+    charge row): the API resolves the order's bookings, hangs the
+    charge on the order's first booking, and the single-booking room
+    hides order-level charges so nothing shows twice.
+- **Counter sale hardening (owner: "4 slots became 4 orders"):**
+  one POST = one order (one order id, N bookings, N payments, one
+  receipt); a synchronous double-tap guard in the UI plus a per-cart
+  idempotency key (a replay answers the stored order instead of
+  minting a new one); an in-flight slot lock so a double-tap can never
+  write twice (the loser gets 409 taken); the order row is written
+  only after the sale succeeds, so a refused sale leaves no order
+  behind; the slot limit was removed (owner: no limit) — bulk sales
+  are one order of any size; the counter flow ends on the order
+  receipt with a "View receipt" button.
+- **Money CSV + PDF (owner: "download the entire report for a day, a
+  month, a year"; CSV raw data, PDF styled):**
+  `GET /api/super-admin/reconciliation/csv` and `.../pdf` — day, month,
+  or year scopes, super-admin only, rate-limited, no-store, attachment
+  download. The CSV is raw data only (no advice): scope totals, one row
+  per day, gap rows, and every order row with every column, one steady
+  28-column grid, BOM + CRLF + `sep=,` so Excel opens it correctly. The
+  PDF is a styled A4-portrait report (cover with the headline figures,
+  day totals, gap rows, every order as a card) written with a
+  dependency-free PDF writer — no font files ship, text wraps instead
+  of being cut. Both keep every per-payment row so the auditor sees
+  the raw detail. A counter payment split across slots is named as
+  **one payment, split across N slots** in the CSV and grouped into one
+  PDF payment line; the PDF carries a "What each column means" legend
+  before the day totals, and the export test rebuilds hand tallies to
+  prove both files match.
+- **Known limits (honest):** the staff order list reads up to **10,000**
+  bookings (10 pages of 1,000) and shows a visible truncation notice when
+  the cap is reached — a larger day needs a narrower date/search. Counter
+  search is a case-insensitive "contains" match (phone digits or name),
+  which scans; fine at venue scale, but tens of thousands of bookings would
+  want an Atlas Search index. An order-level charge is stored against the
+  order's first booking (counted once, shown once; the Extras tab attributes
+  it to that slot). `orders.status` is informational only — the live status
+  is always derived from the bookings. Whole-order restore exists: it
+  re-checks every cancelled slot through `quoteBooking`, restores the free
+  ones, and names the slots it had to skip. The live database still has
+  **0 `orders` rows** for its 58 pre-order bookings; the staff list and
+  search read bookings + payments, so none of those sales disappear, and
+  the order row only adds method/source when present.
   Fixed en route: both new writers stored `createdAt` as a Date object,
   which fails the zod string check on every read — receipts, rooms,
   and the tally 500d anywhere those rows appeared (bisect isolated it
@@ -1245,3 +1380,87 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   (shared with the route). Live: 8 in-rows incl. methods, charge +
   recorder rows, gap 0, page 2 renders, order links + pills + stamps,
   staff order 200 with bookings + notes; wiped to zero.
+
+### 2026-11-29 — Smart counter search, status categories, truthful closed charges (owner-directed)
+
+- **Smart counter search (owner: two digits glitched; one is enough):** the
+  staff list now reads **bookings**, not the empty `orders` table, so every
+  sale ever made answers — including the 58 live bookings whose 50 payment
+  `orderId`s have no order row. New `searchBookings` doorway matches a
+  **name** (customer name or account username) or **any run of digits** in
+  the phone, case-insensitive "contains"; the full number, `+91`, spaces and
+  dashes still work. `GET /api/super-admin/orders` takes `?q=` (older
+  `?phone=` still accepted), trims/caps the term at 60 chars, and needs no
+  date. One rule everywhere: **any non-empty term searches** — one digit or
+  one letter is enough; short fragments no longer 422. Search spans every
+  date, groups into one card per order, and is shareable in `?q=`.
+  UI: letters are kept (no digit stripping, no numeric-only keyboard),
+  placeholder is "Name or last digits of the phone", a new search clears the
+  old rows first, a failed load says "Could not load bookings. Check the
+  connection and try again.", and Clear returns to today/today's month. Live
+  copy updated in `settings.ui`; new keys fall back to mock. Proof: `7890`
+  and `Veera` both return the 4-slot Veerasaamy sale on 28 Nov (₹2,700, paid
+  ₹2,700); before the fix, search returned zero for every phone because it
+  read the empty orders collection.
+- **Status categories (owner: add refund done, cancelled):** the old
+  Active/Completed switch became six count chips — **All, Active, Paid,
+  Pending, Cancelled, Refund done**. Counts are **orders**, not slots, for
+  the current day/search; filtering runs server-side so it covers the whole
+  dataset, and every chip keeps an honest count while the list is narrowed.
+  Default stays Active (paid + pending); All shows everything; the choice is
+  in `?status=`, survives paging/date/search, and older `?tab=` links still
+  map. An empty category reads "No orders in this category." Tests seed a
+  paid, a cancelled, and a refund-done sale and prove each chip returns only
+  its own orders and that the counts add up.
+- **Bookings cards, godlike pass (UI only):** one premium card per order —
+  date tile with weekday, a 52/60px avatar (larger than the date tile) with a
+  status-coloured corner dot, status pill, sport/slots/method/order-id meta,
+  slot chips (first six +N), violet extra-charge and teal refund panels,
+  Total/Paid/Final due with a paid/owed bar, a brand "Open order" button,
+  and the existing cancel control where allowed. Mobile moves the status
+  pill into the meta line so the avatar/name breathe; closed orders get a
+  neutral bar; cards lift on hover. Same fields, links, totals, and cancel
+  rule — no booking/order data changed.
+- **Closed charges tell the truth (owner: refunded order showed Pending):**
+  a pending charge on a **closed slot or closed order** is now labelled
+  **"Not charged"** (grey), and a fully closed order adds **"Order closed —
+  not collected."** It is still excluded from Final due (money-first rule).
+  Applied to the bookings card, order details, order form, and slot room; the
+  slot room also stops showing the unpaid balance or charge as due on a
+  cancelled/refunded slot. Charge records are untouched — display only, so
+  CSV/PDF and reconciliation keep their raw pending row. Voiding such a
+  charge in the ledger would be a separate accounting change, not done here.
+- **Money table + exports:** the Money-in Booking cell renders a grouped
+  order as sport + count and one clean per-slot line (`Court 1 ·
+  09:00–10:00`), never a pipe-joined sentence. A counter payment split across
+  slots is named **"one payment, split across N slots"** in CSV and grouped
+  into one PDF payment line; the PDF keeps its A4 cards, legend, and
+  no-truncation layout. The export test rebuilds hand tallies and proves the
+  files match.
+- **Holes closed in this run:** #1 order charge vanishing; #2 cancel now
+  persists and frees unpaid slots; #3 whole-order restore re-checks each
+  cancelled slot via `quoteBooking`, restores the free ones and names the
+  skipped; #4 10,000-booking cap (10 × 1,000) with a visible truncation
+  notice; #5 "Whole order" labels in Money Extras/CSV/PDF; #6 cart
+  fingerprint on replay (same key + same cart returns the order; different
+  cart 409s and the client retakes with a fresh key); #8 one PDF card per
+  order with its slot table; #9 split-payment labels; #12 smart search; #13
+  counter phone exactly 10 digits (client + server). #7 added the Atlas
+  indexes + 24h `manualIdem` TTL to `scripts/migrate.cjs` — **not run yet**.
+- **Still open (small):** #10 a legacy sale with no payment/order row must
+  open its slot room instead of `/orders/<booking-id>` (zero affected rows
+  today); #11 the month calendar dots still follow raw bookings/slots instead
+  of order/sale counts.
+- **Verification:** `tsc --noEmit` + `eslint` clean; **99/99 tests across 18
+  files**; live read-only search proof; the dev server compiled the new
+  Tailwind classes. The search is intentionally broad on one digit (nearly
+  every phone matches) and paged; 2–3 digits narrow it. The regex scan is
+  fine at 58 bookings; an Atlas Search index is the tens-of-thousands answer.
+- **Next actions (owner picks):**
+  1. Commit the working tree (no push until owner says).
+  2. Extra charges inside the counter booking form (one combined sale).
+  3. Bulk payment option B (settle several pending orders in one hand).
+  4. Close hole 10, then hole 11.
+  5. Razorpay test keys → Phase 5 exit E2E; live-key swap stays pre-launch.
+  6. Say "run migrate" to apply the indexes + `manualIdem` TTL.
+  7. Phase 6 reschedule + weekly calendar.

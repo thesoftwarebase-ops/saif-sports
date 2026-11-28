@@ -175,6 +175,7 @@ export default async function SuperAdminSportPage({ params }: { params: Promise<
             staleLabel: staff.courtsStaleLabel,
             saveFailedLabel: staff.courtsSaveFailedLabel,
             openLabel: staff.courtsOpenLabel,
+            slotTipBody: staff.slotTipBody,
             hasBookingsLabel: staff.sportsHasBookingsLabel,
           }}
         />
@@ -264,6 +265,9 @@ export default async function SuperAdminSportPage({ params }: { params: Promise<
             manualTotalLabel: staff.manualTotalLabel,
             manualConfirmLabel: staff.manualConfirmLabel,
             manualDoneTitle: staff.manualDoneTitle,
+            manualReceiptLabel: staff.manualReceiptLabel,
+            manualNewSaleLabel: staff.manualNewSaleLabel,
+            manualSlotsLabel: staff.manualSlotsLabel,
             manualFailedLabel: staff.manualFailedLabel,
             manualTakenLabel: staff.manualTakenLabel,
             manualEmptyLabel: staff.manualEmptyLabel,

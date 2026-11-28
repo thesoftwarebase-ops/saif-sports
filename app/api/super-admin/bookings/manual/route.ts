@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import crypto from 'node:crypto'
+import { buildManualDocs, createSlotLocks, findClash, isDup, slotKey } from '@/lib/manual-batch.js'
 
 /*
  * POST /api/super-admin/bookings/manual — staff counter booking.
@@ -9,10 +10,15 @@ import crypto from 'node:crypto'
  * courts, validated through the SAME quoteBooking as player bookings
  * (taken / shut / elapsed / off-grid all refuse with the same codes),
  * then written straight to paid with a captured cash/GPay payment row
- * per booking. No gateway, no holds — the `booked_slot_unique` partial
- * index is the one-winner guard: a duplicate key mid-batch voids the
- * whole batch (payments flipped to failed, rows removed) and answers
- * 409 taken, so a staff tap can never double-book a player tap.
+ * per booking. No gateway, no holds. One cart confirm mints exactly one
+ * order: the client sends an idempotency `key` per cart (replayed
+ * submits answer the stored order instead of minting a new one), and an
+ * in-flight slot lock serializes overlapping confirms so a double-tap
+ * can never write two orders — the loser answers 409 taken. The
+ * `booked_slot_unique` partial index stays the cross-process one-winner
+ * guard on Atlas: a duplicate key mid-batch voids the whole batch
+ * (payments flipped to failed, rows removed) and answers 409 taken, so a
+ * staff tap can never double-book a player tap.
  * Full payment only; unpaid walk-ins need the payment-link flow (later
  * Phase 6). Admin + super-admin (same gate as the booking room).
  */
@@ -47,12 +53,16 @@ function coded(err: unknown) {
   return null
 }
 
-function isDup(err: unknown) {
-  const e = err as { code?: number; message?: string }
-  return e?.code === 11000 || /duplicate key/i.test(e?.message ?? '')
+function validKey(v: unknown) {
+  return typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : null
 }
 
-const MAX_SLOTS = 10
+// Mock store has no unique index and quote→write is never atomic, so
+// overlapping confirms serialize on this in-process claim set (Atlas
+// leans on it too, ahead of the unique index). Keyed by cart key for
+// idempotent replays: one key, at most one order.
+const locks = createSlotLocks()
+const mockIdem = new Map<string, { orderId: string; bookingIds: string[]; total: number; fingerprint?: string }>()
 
 export async function POST(request: Request) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
@@ -75,18 +85,26 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: false, code: 'bad-body' }, { status: 400 })
   }
-  const b = body as { customerName?: unknown; phone?: unknown; sport?: unknown; date?: unknown; method?: unknown; note?: unknown; slots?: unknown }
+  const b = body as { customerName?: unknown; phone?: unknown; sport?: unknown; date?: unknown; method?: unknown; note?: unknown; slots?: unknown; key?: unknown }
   const name = typeof b.customerName === 'string' ? b.customerName.trim() : ''
   const method = b.method === 'cash' || b.method === 'gpay' ? b.method : null
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 200) : ''
+  const key = validKey(b.key)
   if (!name || name.length > 100 || !method) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
-  if (!Array.isArray(b.slots) || b.slots.length === 0 || b.slots.length > MAX_SLOTS) {
+  if (!Array.isArray(b.slots) || b.slots.length === 0) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
   const { normalizePhone } = await import('@/lib/phone.js')
-  const phone = normalizePhone(typeof b.phone === 'string' ? b.phone : '')
+  // Counter sales take a bare 10-digit Indian mobile — nothing else.
+  // The UI already restricts typing; this is the server's own guard, so
+  // a crafted request cannot slip a 9- or 13-digit number through.
+  const rawDigits = (typeof b.phone === 'string' ? b.phone : '').replace(/\D/g, '')
+  if (!/^[6-9]\d{9}$/.test(rawDigits)) {
+    return NextResponse.json({ ok: false, code: 'invalid', field: 'phone' }, { status: 422 })
+  }
+  const phone = normalizePhone(rawDigits)
   if (!phone) return NextResponse.json({ ok: false, code: 'invalid', field: 'phone' }, { status: 422 })
 
   const { quoteBooking } = await import('@/lib/quote.js')
@@ -105,87 +123,152 @@ export async function POST(request: Request) {
   }
 
   const { advanceFor } = await import('@/lib/pricing.js')
+  const { newOrderId, saveOrderRecord } = await import('@/lib/orders.js')
+  const { cartFingerprint } = await import('@/lib/manual-batch.js')
   const stamp = Date.now().toString(36)
-  const orderId = `manual-${stamp}-${crypto.randomBytes(3).toString('hex')}`
   const nowIso = new Date().toISOString()
   const by = session.user.email ?? session.user.username ?? session.user.id
+  const date = b.date as string
 
-  try {
-    if (process.env.DATA_PROVIDER !== 'atlas') {
-      const { bookings } = await import('@/data/mock/booking/bookings.js')
-      const { payments } = await import('@/data/mock/booking/payments.js')
-      const rows = bookings as Array<{ id: string; sportSlug: string; courtId: string; date: string; slotStart: string; status: string }>
-      const payRows = payments as Array<Record<string, unknown>>
-      const made: string[] = []
-      const madePays: number[] = []
-      try {
-        quote.lines.forEach((l: { courtId: string; slotStart: string; slotEnd: string; pricePaise: number; advancePercent: number }, i: number) => {
-          const clash = rows.some(
-            (x) =>
-              x.courtId === l.courtId &&
-              x.date === (b.date as string) &&
-              x.slotStart === l.slotStart &&
-              (x.status === 'pending' || x.status === 'paid'),
-          )
-          if (clash) throw Object.assign(new Error('taken'), { code: 11000 })
-          const bid = `bk-manual-${stamp}-${i}`
-          payRows.push({
-            id: `pay-manual-${stamp}-${i}`,
-            bookingId: bid,
-            orderId,
-            razorpayPaymentId: `pay_MANUAL${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-            amountPaise: l.pricePaise,
-            currency: 'INR',
-            status: 'captured',
-            method,
-            createdAt: nowIso,
-          })
-          madePays.push(payRows.length - 1)
-          rows.push({
-            id: bid,
-            userPhone: phone,
-            customerName: name,
-            sportSlug: b.sport as string,
-            date: b.date as string,
-            courtId: l.courtId,
-            slotStart: l.slotStart,
-            slotEnd: l.slotEnd,
-            status: 'paid',
-            amountPaise: l.pricePaise,
-            advancePaise: advanceFor(l.pricePaise, l.advancePercent),
-            paidPaise: l.pricePaise,
-            paymentMode: 'full',
-            createdAt: nowIso,
-          } as never)
-          made.push(bid)
-        })
-      } catch (err) {
-        for (const at of madePays) (payRows[at] as { status: string }).status = 'failed'
-        for (const id of made) {
-          const at = rows.findIndex((x) => x.id === id)
-          if (at >= 0) rows.splice(at, 1)
-        }
-        if (isDup(err)) return NextResponse.json({ ok: false, code: 'taken' }, { status: 409 })
-        throw err
+  // A counter sale is an ORDER, exactly like an app checkout: one row
+  // with every slot inside it. The id is minted here so the bookings
+  // can carry it, but the row is only saved once the sale succeeds — a
+  // refused sale must never leave an order behind.
+  const orderId = newOrderId('counter')
+  const orderRow = {
+    id: orderId,
+    source: 'counter',
+    userPhone: phone,
+    customerName: name,
+    sportSlug: b.sport as string,
+    date,
+    mode: 'full',
+    method,
+    amountPaise: quote.totalPaise,
+    paidPaise: quote.totalPaise,
+    status: 'created',
+    lines: quote.lines.map((l: { courtId: string; slotStart: string; slotEnd: string; pricePaise: number; advancePercent: number }) => ({
+      courtId: l.courtId,
+      slotStart: l.slotStart,
+      slotEnd: l.slotEnd,
+      pricePaise: l.pricePaise,
+      advancePaise: advanceFor(l.pricePaise, l.advancePercent),
+    })),
+    createdAt: nowIso,
+  }
+  const slotKeys = quote.lines.map((l: { courtId: string; slotStart: string }) => slotKey(date, l.courtId, l.slotStart))
+  // The cart this request actually describes. A replay must match it.
+  const fingerprint = cartFingerprint({
+    sport: b.sport as string,
+    date,
+    phone,
+    name,
+    method,
+    slots: quote.lines.map((l: { courtId: string; slotStart: string }) => ({ courtId: l.courtId, slotStart: l.slotStart })),
+  })
+
+  // Idempotent replay: the same cart key AND the same cart answer the
+  // stored order. The same key with a different cart is refused — never
+  // answered with a sale that does not match what is on screen.
+  const replayMock = () => {
+    if (!key) return null
+    const r = mockIdem.get(key)
+    if (!r) return null
+    if (r.fingerprint && r.fingerprint !== fingerprint) {
+      return NextResponse.json({ ok: false, code: 'key-mismatch' }, { status: 409 })
+    }
+    return NextResponse.json({ ok: true, orderId: r.orderId, bookingIds: r.bookingIds, total: r.total, deduped: true }, { status: 200 })
+  }
+  if (process.env.DATA_PROVIDER !== 'atlas') {
+    const done = replayMock()
+    if (done) return done
+    if (!locks.claim(slotKeys)) {
+      return replayMock() ?? NextResponse.json({ ok: false, code: 'taken' }, { status: 409 })
+    }
+    try {
+      const { getBookingsByDate, saveCounterRows } = await import('@/data/site')
+      // Re-check under the lock: a confirm that slipped past quote's
+      // read must not write over a booking that landed meanwhile.
+      const existing = await getBookingsByDate(date)
+      if (findClash(existing, date, quote.lines)) {
+        return NextResponse.json({ ok: false, code: 'taken' }, { status: 409 })
       }
+      const { bookings: docs, payments: pays } = buildManualDocs({
+        orderId,
+        stamp,
+        nowIso,
+        phone,
+        name,
+        sport: b.sport as string,
+        date,
+        method,
+        lines: quote.lines,
+        advanceFor,
+      })
+      pays.forEach((p: Record<string, unknown>) => {
+        p.razorpayPaymentId = `pay_MANUAL${crypto.randomBytes(8).toString('hex').toUpperCase()}`
+      })
+      await saveCounterRows(docs, pays)
+      const made = docs.map((d: { id: string }) => d.id)
+      await saveOrderRecord(orderRow)
+      if (key) mockIdem.set(key, { orderId, bookingIds: made, total: quote.totalPaise, fingerprint })
       const { logAudit } = await import('@/lib/audit.js')
       await logAudit({ actor: by, action: 'bookings.manual', target: orderId, meta: { bookings: made, total: quote.totalPaise, method, customer: name, phone, note } })
       return NextResponse.json({ ok: true, orderId, bookingIds: made, total: quote.totalPaise }, { status: 201 })
+    } finally {
+      locks.release(slotKeys)
     }
+  }
+  try {
     const { getDb } = await import('@/lib/db')
     const db = await getDb()
+    type IdemRow = { orderId: string; bookingIds: string[]; total: number; fingerprint?: string }
+    // A stored key answers only the SAME cart; a different cart under
+    // the same key is refused, never answered with the old sale.
+    const replayAtlas = (prior: IdemRow | null) => {
+      if (!prior) return null
+      if (prior.fingerprint && prior.fingerprint !== fingerprint) {
+        return NextResponse.json({ ok: false, code: 'key-mismatch' }, { status: 409 })
+      }
+      return NextResponse.json({ ok: true, orderId: prior.orderId, bookingIds: prior.bookingIds, total: prior.total, deduped: true }, { status: 200 })
+    }
+    if (key) {
+      const prior = (await db.collection('manualIdem').findOne({ _id: key }).catch(() => null)) as IdemRow | null
+      const answered = replayAtlas(prior)
+      if (answered) return answered
+    }
+    if (!locks.claim(slotKeys)) {
+      if (key) {
+        const prior = (await db.collection('manualIdem').findOne({ _id: key }).catch(() => null)) as IdemRow | null
+        const answered = replayAtlas(prior)
+        if (answered) return answered
+      }
+      return NextResponse.json({ ok: false, code: 'taken' }, { status: 409 })
+    }
     const made: string[] = []
     const madePayIds: unknown[] = []
     try {
-      for (const [i, l] of (quote.lines as Array<{ courtId: string; slotStart: string; slotEnd: string; pricePaise: number; advancePercent: number }>).entries()) {
-        const bid = `bk-manual-${stamp}-${i}`
-        const pid = `pay-manual-${stamp}-${i}`
+      const { bookings: docs, payments: pays } = buildManualDocs({
+        orderId,
+        stamp,
+        nowIso,
+        phone,
+        name,
+        sport: b.sport as string,
+        date,
+        method,
+        lines: quote.lines,
+        advanceFor,
+      })
+      for (const [i, d] of docs.entries()) {
+        const p = pays[i]!
+        const pid = p.id
         await db.collection('payments').insertOne({
           _id: pid,
-          bookingId: bid,
+          bookingId: d.id,
           orderId,
           razorpayPaymentId: `pay_MANUAL${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-          amountPaise: l.pricePaise,
+          amountPaise: p.amountPaise,
           currency: 'INR',
           status: 'captured',
           method,
@@ -193,22 +276,30 @@ export async function POST(request: Request) {
         })
         madePayIds.push(pid)
         await db.collection('bookings').insertOne({
-          _id: bid,
-          userPhone: phone,
-          customerName: name,
-          sportSlug: b.sport,
-          date: b.date,
-          courtId: l.courtId,
-          slotStart: l.slotStart,
-          slotEnd: l.slotEnd,
+          _id: d.id,
+          userPhone: d.userPhone,
+          customerName: d.customerName,
+          sportSlug: d.sportSlug,
+          date: d.date,
+          courtId: d.courtId,
+          slotStart: d.slotStart,
+          slotEnd: d.slotEnd,
           status: 'paid',
-          amountPaise: l.pricePaise,
-          advancePaise: advanceFor(l.pricePaise, l.advancePercent),
-          paidPaise: l.pricePaise,
+          amountPaise: d.amountPaise,
+          advancePaise: d.advancePaise,
+          paidPaise: d.paidPaise,
           paymentMode: 'full',
+          orderId,
           createdAt: nowIso,
         })
-        made.push(bid)
+        made.push(d.id)
+      }
+      await saveOrderRecord(orderRow)
+      if (key) {
+        await db
+          .collection('manualIdem')
+          .insertOne({ _id: key, orderId, bookingIds: made, total: quote.totalPaise, fingerprint, createdAt: new Date() })
+          .catch(() => null)
       }
     } catch (err) {
       if (madePayIds.length > 0) {
@@ -219,6 +310,8 @@ export async function POST(request: Request) {
       }
       if (isDup(err)) return NextResponse.json({ ok: false, code: 'taken' }, { status: 409 })
       return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
+    } finally {
+      locks.release(slotKeys)
     }
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({ actor: by, action: 'bookings.manual', target: orderId, meta: { bookings: made, total: quote.totalPaise, method, customer: name, phone, note } })

@@ -19,7 +19,7 @@ async function staffSession() {
   return session
 }
 
-const LIVE = ['pending', 'paid', 'cancelled']
+const LIVE = ['pending', 'paid']
 
 type Scope = { sport: string | null; court: string | null; start: string | null; end: string | null }
 

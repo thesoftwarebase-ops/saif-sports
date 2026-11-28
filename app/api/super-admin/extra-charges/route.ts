@@ -89,9 +89,9 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: false, code: 'bad-body' }, { status: 400 })
   }
-  const b = body as { bookingId?: unknown; label?: unknown; amountPaise?: unknown; paymentMode?: unknown }
+  const b = body as { bookingId?: unknown; orderId?: unknown; label?: unknown; amountPaise?: unknown; paymentMode?: unknown }
   const label = typeof b.label === 'string' ? b.label.trim() : ''
-  if (typeof b.bookingId !== 'string' || !b.bookingId || label.length === 0 || label.length > 200) {
+  if (label.length === 0 || label.length > 200) {
     return invalid('label')
   }
   if (!Number.isInteger(b.amountPaise) || (b.amountPaise as number) <= 0 || (b.amountPaise as number) > 1000000000) {
@@ -101,16 +101,35 @@ export async function POST(request: Request) {
     return invalid('paymentMode')
   }
 
+  // An extra charge can be raised for ONE slot (bookingId) or for the
+  // WHOLE order (orderId). An order charge hangs on the order's first
+  // booking so the ledger stays single-source, and carries the order id
+  // so the order form owns it (no per-slot duplicates).
+  let bookingId = typeof b.bookingId === 'string' ? b.bookingId : ''
+  let orderId = typeof b.orderId === 'string' ? b.orderId : ''
+  if (!bookingId && orderId) {
+    const { getOrderReceipt } = await import('@/data/site')
+    const receipt = await getOrderReceipt(orderId)
+    if (!receipt || receipt.bookings.length === 0) {
+      return NextResponse.json({ ok: false, code: 'no-order' }, { status: 404 })
+    }
+    bookingId = (receipt.bookings[0] as { id: string }).id
+  }
+  if (!bookingId) {
+    return invalid('bookingId')
+  }
+
   try {
     const { getDb } = await import('@/lib/db')
     const db = await getDb()
-    const booking = await db.collection('bookings').findOne({ _id: b.bookingId })
+    const booking = await db.collection('bookings').findOne({ _id: bookingId })
     if (!booking) return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
     const stamp = Date.now().toString(36)
     const id = `xc-${stamp}-${crypto.randomBytes(3).toString('hex')}`
     const record = {
       _id: id,
-      bookingId: b.bookingId,
+      bookingId,
+      ...(orderId ? { orderId } : {}),
       label,
       amountPaise: b.amountPaise,
       recordedBy: session.user.email ?? session.user.username ?? session.user.id,
@@ -122,13 +141,13 @@ export async function POST(request: Request) {
       await db.collection('extraCharges').insertOne(record as never)
       if (record.status === 'pending') {
         // Active-tab membership for paid bookings with open charges.
-        await db.collection('bookings').updateOne({ _id: b.bookingId }, { $set: { hasPendingCharges: true } }).catch(() => null)
+        await db.collection('bookings').updateOne({ _id: bookingId }, { $set: { hasPendingCharges: true } }).catch(() => null)
       } else {
         // Settled on arrival (cash/GPay): the brief demands it in the
         // payment record too, noting it is an extra charge — so both
         // the charge row AND a captured payment row are written.
         await recordManualPayment(db, {
-          bookingId: b.bookingId as string,
+          bookingId,
           chargeId: id,
           amountPaise: b.amountPaise as number,
           method: b.paymentMode as string,
@@ -140,7 +159,7 @@ export async function POST(request: Request) {
       extraCharges.push(extraChargeSchema.parse({ ...record, id }))
       if (record.status === 'pending') {
         const { bookings } = await import('@/data/mock/booking/bookings.js')
-        const bk = bookings.find((x) => x.id === b.bookingId) as unknown as Record<string, unknown> | undefined
+        const bk = bookings.find((x) => x.id === bookingId) as unknown as Record<string, unknown> | undefined
         if (bk) bk.hasPendingCharges = true
       } else {
         const { payments } = await import('@/data/mock/booking/payments.js')
@@ -148,7 +167,7 @@ export async function POST(request: Request) {
         const tag = record.paymentMode === 'cash' ? 'cash' : 'manual'
         mockPays.push({
           id: `pay-${Date.now().toString(36)}`,
-          bookingId: b.bookingId,
+          bookingId,
           chargeId: id,
           razorpayPaymentId: `${tag}_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
           amountPaise: b.amountPaise,
@@ -164,7 +183,7 @@ export async function POST(request: Request) {
       actor: session.user.email ?? session.user.id,
       action: 'charge.create',
       target: id,
-      meta: { bookingId: b.bookingId, label, amountPaise: b.amountPaise, paymentMode: b.paymentMode },
+      meta: { bookingId, orderId: orderId || null, label, amountPaise: b.amountPaise, paymentMode: b.paymentMode },
     })
     return NextResponse.json({ ok: true, id }, { status: 201 })
   } catch {

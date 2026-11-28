@@ -1,10 +1,14 @@
 'use client'
 
+import { useState } from 'react'
+
 /*
  * Money calendar: one month grid for picking the tally day. Each date
  * with business wears a status dot — emerald tallied, amber refunds
  * still to hand over, red does-not-tally. Mon-first, weekend tint,
- * today ring, 44px targets throughout.
+ * today ring, 44px targets throughout. The title opens a year/month
+ * jump view: arrows step the year there, twelve months jump straight
+ * to any month — no new requests, the browser's dots cache covers it.
  */
 
 export interface MoneyDayDot {
@@ -48,13 +52,25 @@ export function MoneyCalendar({
   todayIso: string
   onPick: (iso: string) => void
   onMonth: (year: number, monthIdx: number) => void
-  copy: { prevMonthLabel: string; nextMonthLabel: string; todayLabel: string; calendarLabel: string }
+  copy: { prevMonthLabel: string; nextMonthLabel: string; prevYearLabel: string; nextYearLabel: string; todayLabel: string; calendarLabel: string }
 }) {
+  const [view, setView] = useState<'days' | 'months'>('days')
   const title = new Date(year, monthIdx, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
   const cells = monthDays(year, monthIdx)
+  const monthShort = (i: number) => new Date(2000, i, 1).toLocaleDateString('en-GB', { month: 'short' })
+  const monthLong = (i: number) => new Date(2000, i, 1).toLocaleDateString('en-GB', { month: 'long' })
+  const selectedMonth = selected.slice(0, 7)
   const go = (delta: number) => {
+    if (view === 'months') {
+      onMonth(year + delta, monthIdx)
+      return
+    }
     const t = new Date(year, monthIdx + delta, 1)
     onMonth(t.getFullYear(), t.getMonth())
+  }
+  const goLabel = (delta: number) => {
+    if (view === 'months') return delta < 0 ? copy.prevYearLabel : copy.nextYearLabel
+    return delta < 0 ? copy.prevMonthLabel : copy.nextMonthLabel
   }
   return (
     <div className="overflow-hidden rounded-3xl bg-white/[0.02] ring-1 ring-white/10">
@@ -63,22 +79,76 @@ export function MoneyCalendar({
           suppressHydrationWarning
           type="button"
           onClick={() => go(-1)}
-          aria-label={copy.prevMonthLabel}
+          aria-label={goLabel(-1)}
           className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/65 ring-1 ring-white/10 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.97]"
         >
           <span aria-hidden className="text-lg font-black leading-none">‹</span>
         </button>
-        <p className="text-[15px] font-extrabold text-white tabular-nums">{title}</p>
+        <button
+          suppressHydrationWarning
+          type="button"
+          onClick={() => setView((v) => (v === 'days' ? 'months' : 'days'))}
+          aria-expanded={view === 'months'}
+          aria-label={view === 'months' ? String(year) : title}
+          className="flex min-h-[44px] items-center gap-2 rounded-2xl px-4 text-[15px] font-extrabold text-white tabular-nums transition-all hover:bg-white/[0.05] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+        >
+          {view === 'months' ? year : title}
+          <span aria-hidden className={`text-[11px] font-black text-white/40 transition-transform duration-200 ${view === 'months' ? 'rotate-180' : ''}`}>
+            ▾
+          </span>
+        </button>
         <button
           suppressHydrationWarning
           type="button"
           onClick={() => go(1)}
-          aria-label={copy.nextMonthLabel}
+          aria-label={goLabel(1)}
           className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/65 ring-1 ring-white/10 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.97]"
         >
           <span aria-hidden className="text-lg font-black leading-none">›</span>
         </button>
       </div>
+      {view === 'months' ? (
+        <div className="p-3">
+          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={copy.calendarLabel}>
+            {Array.from({ length: 12 }, (_, i) => i).map((i) => {
+              const on = selectedMonth === `${year}-${String(i + 1).padStart(2, '0')}`
+              return (
+                <button
+                  suppressHydrationWarning
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    onMonth(year, i)
+                    setView('days')
+                  }}
+                  aria-label={`${monthLong(i)} ${year}`}
+                  aria-current={on ? 'date' : undefined}
+                  className={`flex min-h-[52px] items-center justify-center rounded-2xl text-[14px] font-extrabold tabular-nums transition-all active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+                    on
+                      ? 'bg-gradient-to-b from-red to-[#a31212] text-white shadow-[0_8px_24px_rgba(220,38,38,0.45)]'
+                      : 'bg-white/[0.03] text-white/70 ring-1 ring-white/10 hover:bg-white/[0.06] hover:text-white'
+                  }`}
+                >
+                  {monthShort(i)}
+                </button>
+              )
+            })}
+          </div>
+          <button
+            suppressHydrationWarning
+            type="button"
+            onClick={() => {
+              const t = new Date()
+              onMonth(t.getFullYear(), t.getMonth())
+              onPick(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`)
+              setView('days')
+            }}
+            className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-2xl text-[12px] font-extrabold text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+          >
+            {copy.todayLabel}
+          </button>
+        </div>
+      ) : (
       <div className="p-3">
         <div className="grid grid-cols-7 gap-1" role="grid" aria-label={copy.calendarLabel}>
           {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w, i) => (
@@ -136,6 +206,7 @@ export function MoneyCalendar({
           {copy.todayLabel}
         </button>
       </div>
+      )}
     </div>
   )
 }

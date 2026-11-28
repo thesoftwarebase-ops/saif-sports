@@ -1,15 +1,14 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getBookingMonthCounts, getBookingsPage, getUi } from '@/data/site'
+import { getBookingMonthCounts, getSports, getUi } from '@/data/site'
 import { BookingsBrowser } from '@/components/super-admin/bookings-browser'
 
 export const dynamic = 'force-dynamic'
 
 const PAGE_SIZE = 5
-const TABS = {
-  active: ['pending'],
-  completed: ['paid', 'cancelled', 'refund-done'],
-} as const
+const STATUS_FILTERS = ['all', 'active', 'paid', 'pending', 'cancelled', 'refund-done'] as const
+type StatusFilter = (typeof STATUS_FILTERS)[number]
+const ZERO_COUNTS = { all: 0, active: 0, paid: 0, pending: 0, cancelled: 0, refundDone: 0, completed: 0 }
 
 function isoDay(y: number, m: number, d: number) {
   return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
@@ -20,7 +19,7 @@ function isoDay(y: number, m: number, d: number) {
 export default async function SuperAdminBookingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; page?: string; date?: string; month?: string; phone?: string }>
+  searchParams: Promise<{ page?: string; date?: string; month?: string; q?: string; phone?: string; status?: string }>
 }) {
   const jar = await cookies()
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
@@ -31,18 +30,21 @@ export default async function SuperAdminBookingsPage({
   }
 
   const sp = await searchParams
-  const tab = sp.tab === 'completed' ? 'completed' : 'active'
+  const rawStatus = typeof sp.status === 'string' ? sp.status : ''
+  const status: StatusFilter = (STATUS_FILTERS as readonly string[]).includes(rawStatus)
+    ? (rawStatus as StatusFilter)
+    : 'active'
   // Opening default is today — the red disc always starts on the
   // current date instead of wherever the last pick left it.
   const now0 = new Date()
   const todayIso0 = `${now0.getFullYear()}-${String(now0.getMonth() + 1).padStart(2, '0')}-${String(now0.getDate()).padStart(2, '0')}`
   const date =
     typeof sp.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : todayIso0
-  const query = typeof sp.phone === 'string' ? sp.phone.replace(/\D/g, '').slice(0, 15) : ''
-  const hunt = query ? query : null
-  // Same normalization as the JSON route: staff type 10 digits.
-  const digits = query.replace(/\D/g, '')
-  let huntPhone: string | null = null
+  const rawQuery = typeof sp.q === 'string' ? sp.q : typeof sp.phone === 'string' ? sp.phone : ''
+  const query = rawQuery.trim().replace(/\s+/g, ' ').slice(0, 60)
+  // A counter search is a name or the last digits of the phone — one
+  // digit or one letter is enough; the doorway matches it.
+  const hunt = query.length >= 1 ? query : null
   const [my, mm] = typeof sp.month === 'string' && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month.split('-').map(Number) : []
   const base = date ? date.split('-').map(Number) : null
   const now = new Date()
@@ -56,23 +58,25 @@ export default async function SuperAdminBookingsPage({
   const dots: Record<string, { active: number; completed: number }> = {}
   for (const [d, c] of monthCounts) dots[d] = c as { active: number; completed: number }
   const rawPage = typeof sp.page === 'string' ? parseInt(sp.page, 10) : 1
-  if (/^[6-9]\d{9}$/.test(digits)) huntPhone = `+91${digits}`
-  else if (/^91[6-9]\d{9}$/.test(digits)) huntPhone = `+${digits}`
-  else if (/^0[6-9]\d{9}$/.test(digits)) huntPhone = `+91${digits.slice(1)}`
-  const first = date || huntPhone
-    ? await getBookingsPage({ statuses: [...TABS[tab]], date, phone: huntPhone, page: rawPage, limit: PAGE_SIZE, splitCharges: true })
-    : { items: [], total: 0, page: 1 }
-  // Enrich first-paint rows exactly like the JSON route (same shape).
-  const enriched = date || huntPhone ? await enrich(first.items) : []
-  const [activeTotal, completedTotal] = date || huntPhone
-    ? await Promise.all([
-        getBookingsPage({ statuses: [...TABS.active], date, phone: huntPhone, limit: 1, splitCharges: true }).then((r) => r.total),
-        getBookingsPage({ statuses: [...TABS.completed], date, phone: huntPhone, limit: 1, splitCharges: true }).then((r) => r.total),
-      ])
-    : [0, 0]
+  const { listOrdersForStaff } = await import('@/lib/order-list.js')
+  const first = date || hunt
+    ? await listOrdersForStaff({ date, term: hunt })
+    : { items: [], statusCounts: ZERO_COUNTS, truncated: false }
+  const firstList =
+    status === 'all'
+      ? first.items
+      : status === 'active'
+        ? first.items.filter((o) => o.status === 'paid' || o.status === 'pending')
+        : first.items.filter((o) => o.status === status)
+  const firstPages = Math.max(1, Math.ceil(firstList.length / PAGE_SIZE))
+  const firstPage = Math.min(Math.max(1, rawPage), firstPages)
+  const firstSlice = firstList.slice((firstPage - 1) * PAGE_SIZE, firstPage * PAGE_SIZE)
+  const sports = await getSports()
+  const sportNames = new Map<string, string>(sports.map((s: { slug: string; name: string }) => [s.slug, s.name]))
+  const enriched = firstSlice.map((o) => ({ ...o, sportName: o.sportName ?? (sportNames.get(o.sportSlug) ?? o.sportSlug) }))
 
   const s = ui.staff
-  const pages = Math.max(1, Math.ceil(first.total / PAGE_SIZE))
+  const pages = firstPages
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
       <h1 className="text-3xl font-black tracking-tight text-white">{s.bookingsHeading}</h1>
@@ -82,17 +86,15 @@ export default async function SuperAdminBookingsPage({
           year,
           month,
           date,
-          tab,
+          status,
           query,
           items: enriched,
-          total: first.total,
+          total: firstList.length,
           pages,
-          page: Math.min(first.page, pages),
-          counts:
-            tab === 'active'
-              ? { active: first.total, completed: completedTotal }
-              : { active: activeTotal, completed: first.total },
+          page: firstPage,
+          counts: first.statusCounts,
           dots,
+          truncated: first.truncated === true,
         }}
         copy={{
           calendarLabel: s.bookingsCalendarLabel,
@@ -104,10 +106,15 @@ export default async function SuperAdminBookingsPage({
           yearLabel: s.bookingsYearLabel,
           chargesTitle: s.bookingsChargesTitle,
           paidRowLabel: s.bookingsPaidRowLabel,
+          dueLabel: ui.money.dueLabel,
           shutLabel: s.bookingsShutLabel,
           tabActiveLabel: s.bookingsTabActiveLabel,
           tabCompletedLabel: s.bookingsTabCompletedLabel,
+          allLabel: s.bookingsTabAllLabel,
+          filterLabel: s.bookingsFilterLabel,
           emptyLabel: s.bookingsEmptyLabel,
+          emptyFilterLabel: s.bookingsEmptyFilterLabel,
+          loadFailedLabel: s.bookingsLoadFailedLabel,
           pendingLabel: s.bookingsPendingLabel,
           paidLabel: s.bookingsPaidLabel,
           cancelledLabel: s.bookingsCancelledLabel,
@@ -120,6 +127,30 @@ export default async function SuperAdminBookingsPage({
           clearLabel: ui.dashboard.clearLabel,
           collapseLabel: s.bookingsCollapseLabel,
           expandLabel: s.bookingsExpandLabel,
+          orderExpandLabel: s.bookingsOrderExpandLabel,
+          orderCollapseLabel: s.bookingsOrderCollapseLabel,
+          orderCounterLabel: s.bookingsOrderCounterLabel,
+          orderSlotsLabel: s.bookingsOrderSlotsLabel,
+          orderFinalDueLabel: s.bookingsOrderFinalDueLabel,
+          orderChargesLabel: s.bookingsOrderChargesLabel,
+          chargesClosedLabel: s.chargesClosedLabel,
+          chargesClosedNote: s.chargesClosedNote,
+          orderRefundLabel: s.bookingsOrderRefundLabel,
+          orderTotalLabel: s.bookingsOrderTotalLabel,
+          truncatedLabel: s.bookingsTruncatedLabel,
+          orderBalanceLabel: s.bookingsOrderBalanceLabel,
+          orderOpenLabel: s.bookingsOrderOpenLabel,
+          cashLabel: s.bookingsCashLabel,
+          gpayLabel: s.bookingsGpayLabel,
+          onlineLabel: s.bookingsOnlineLabel,
+          orderCancelLabel: s.bookingsOrderCancelLabel,
+          orderCancelBody: s.bookingsOrderCancelBody,
+          orderCancelledTitle: s.bookingsOrderCancelledTitle,
+          orderYesLabel: s.bookingsCancelYesLabel,
+          orderNoLabel: s.bookingsCancelNoLabel,
+          orderFailedLabel: s.bookingsFailedLabel,
+          orderReasonLabel: s.bookingsCancelReasonLabel,
+          orderReasonPlaceholder: s.bookingsCancelReasonPlaceholder,
         }}
       />
     </section>
@@ -139,6 +170,7 @@ async function enrich(
     status: string
     amountPaise: number
     paidPaise: number
+    orderId: string | null
   }>,
 ) {
   const { getSports, getCourts, getUsersByPhones, getAvatars } = await import('@/data/site')
@@ -185,6 +217,7 @@ async function enrich(
       sportName: sportName.get(b.sportSlug) ?? b.sportSlug,
       courtName: courtName.get(b.courtId) ?? '',
       chargesPaise: chargesMap.get(b.id) ?? 0,
+      orderId: b.orderId,
       shut,
     }
   })

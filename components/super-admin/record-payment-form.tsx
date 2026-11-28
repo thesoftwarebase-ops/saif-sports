@@ -30,10 +30,13 @@ export interface RecordPaymentCopy {
 
 export function RecordPaymentForm({
   bookingId,
+  orderId,
   balancePaise,
   copy,
 }: {
   bookingId: string
+  /** Set for a payment against the WHOLE order (one form for the sale). */
+  orderId?: string
   balancePaise: number
   copy: RecordPaymentCopy
 }) {
@@ -73,11 +76,14 @@ export function RecordPaymentForm({
     setFailed(false)
     setSaving(true)
     try {
-      const res = await authedFetch('/api/super-admin/bookings/record-payment', {
-        session: true,
-        method: 'POST',
-        body: JSON.stringify({ bookingId, amountPaise: paise, method: mode }),
-      })
+      const res = await authedFetch(
+        orderId ? '/api/super-admin/bookings/order/record-payment' : '/api/super-admin/bookings/record-payment',
+        {
+          session: true,
+          method: 'POST',
+          body: JSON.stringify(orderId ? { orderId, amountPaise: paise, method: mode } : { bookingId, amountPaise: paise, method: mode }),
+        },
+      )
       if (!res.ok) {
         const data = await res.json().catch(() => null)
         setFieldError(data?.field === 'amountPaise' ? 'amount' : null)

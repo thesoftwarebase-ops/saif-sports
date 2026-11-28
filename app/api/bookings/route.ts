@@ -124,6 +124,22 @@ export async function POST(request: Request) {
     const { intents } = await import('@/data/mock/booking/intents.js')
     const { createOrder } = await import('@/lib/payments.js')
     const order = await createOrder({ amountPaise: orderPaise, receipt: `${b.sport}-${b.date}-${quote.lines.length}` })
+    // The order is a real row (same shape as a counter sale): one sale,
+    // every slot inside it.
+    const { createOrderRecord } = await import('@/lib/orders.js')
+    await createOrderRecord({
+      id: order.id,
+      source: 'app',
+      userPhone,
+      customerName,
+      sportSlug: b.sport as string,
+      date: b.date as string,
+      mode,
+      method: null,
+      lines: quote.lines,
+      amountPaise: quote.totalPaise,
+      paidPaise: orderPaise,
+    })
     const holdExpiresAt = new Date(Date.now() + liveSettings.holdMinutes * 60000).toISOString()
     intents.push({
       orderId: order.id,
@@ -197,6 +213,24 @@ export async function POST(request: Request) {
     }
     for (const id of heldIds) {
       await holdsCol.updateOne({ _id: id as never }, { $set: { orderId: order.id } }).catch(() => null)
+    }
+    // The order is a real row (same shape as a counter sale): one sale,
+    // every slot inside it.
+    {
+      const { createOrderRecord } = await import('@/lib/orders.js')
+      await createOrderRecord({
+        id: order.id,
+        source: 'app',
+        userPhone,
+        customerName,
+        sportSlug: b.sport as string,
+        date: b.date as string,
+        mode,
+        method: null,
+        lines: quote.lines,
+        amountPaise: quote.totalPaise,
+        paidPaise: orderPaise,
+      })
     }
 
     // Intent banked — bookings are born at capture, paid from the start.

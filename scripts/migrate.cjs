@@ -98,12 +98,23 @@ async function main() {
   await db.collection('bookings').createIndex({ status: 1, _id: -1 })
   await db.collection('bookings').createIndex({ date: 1, status: 1, _id: -1 })
   await db.collection('bookings').createIndex({ status: 1, paidPaise: 1, unpaidExpiresAt: 1 })
+  // One sale, many slots: the slot rows carry the order id, so an order's
+  // bookings read in one indexed query.
+  await db.collection('bookings').createIndex({ orderId: 1 })
   await db.collection('payments').createIndex({ bookingId: 1 })
   await db.collection('payments').createIndex({ razorpayPaymentId: 1 }, { unique: true })
   await db.collection('payments').createIndex({ createdAt: -1 })
   await db.collection('paymentLogs').createIndex({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 3600 })
   await db.collection('extraCharges').createIndex({ bookingId: 1 })
+  // An order-level charge lives with the order; this finds them by order.
+  await db.collection('extraCharges').createIndex({ orderId: 1 }, { sparse: true })
   await db.collection('refunds').createIndex({ bookingId: 1 }, { unique: true })
+  // Orders are real rows: a day's list, a phone search, and one receipt.
+  await db.collection('orders').createIndex({ date: 1, createdAt: -1 })
+  await db.collection('orders').createIndex({ userPhone: 1, createdAt: -1 })
+  // "This cart was already handled" records only matter for a short retry
+  // window — they must not pile up forever.
+  await db.collection('manualIdem').createIndex({ createdAt: 1 }, { expireAfterSeconds: 24 * 3600 })
   await db.collection('enquiries').createIndex({ createdAt: -1 })
   await db.collection('refreshTokens').createIndex({ tokenHash: 1 }, { unique: true })
   await db.collection('refreshTokens').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })

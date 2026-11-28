@@ -9,7 +9,8 @@
  * special price of the court.
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
 import { RefundBox, RefundExpander } from '@/components/super-admin/refund-box'
@@ -96,6 +97,9 @@ export interface SlotsGridCopy {
   manualTotalLabel: string
   manualConfirmLabel: string
   manualDoneTitle: string
+  manualReceiptLabel: string
+  manualNewSaleLabel: string
+  manualSlotsLabel: string
   manualFailedLabel: string
   manualTakenLabel: string
   manualEmptyLabel: string
@@ -205,6 +209,17 @@ export function SlotsGrid({
   const [nameBad, setNameBad] = useState(false)
   const [phoneBad, setPhoneBad] = useState(false)
   const [manualFailed, setManualFailed] = useState(false)
+  const [cartOpen, setCartOpen] = useState(true)
+  const [doneOrder, setDoneOrder] = useState<{ orderId: string; total: number; count: number } | null>(null)
+  // Synchronous double-tap guard: state updates only land after a
+  // re-render, so two taps inside one frame would both see busy=false.
+  // A ref flips instantly — the second tap of the same cart never fires.
+  const confirming = useRef(false)
+  // Idempotency key for the open cart. Same cart retried (timeout, flaky
+  // net) reuses the key so the server replays the stored order instead
+  // of minting a second one. Reset whenever the cart empties after a
+  // finished sale so the next sale mints a fresh key.
+  const cartKey = useRef<string | null>(null)
 
   const toggleManual = () => {
     if (busy) return
@@ -213,6 +228,7 @@ export function SlotsGrid({
     setNameBad(false)
     setPhoneBad(false)
     setManualFailed(false)
+    setDoneOrder(null)
   }
 
   const advanceDay = useCallback(() => {
@@ -224,16 +240,16 @@ export function SlotsGrid({
 
   const togglePick = (court: CourtSlots, s: SlotBlock) => {
     if (s.closed || s.taken || s.held || isElapsed(s)) return
+    setDoneOrder(null)
     setPicks((prev) => {
       const at = prev.findIndex((p) => p.courtId === court.id && p.start === s.start)
       if (at >= 0) return prev.filter((_, i) => i !== at)
-      if (prev.length >= 10) return prev
       return [...prev, { courtId: court.id, courtName: court.name, start: s.start, end: s.end, price: s.pricePaise }]
     })
   }
 
   const onManualConfirm = async () => {
-    if (busy) return
+    if (busy || confirming.current) return
     const name = custName.trim()
     const digits = custPhone.replace(/\D/g, '')
     const nameOk = name.length >= 1 && name.length <= 100
@@ -242,26 +258,46 @@ export function SlotsGrid({
     setPhoneBad(!phoneOk)
     setManualFailed(false)
     if (!nameOk || !phoneOk || picks.length === 0) return
+    confirming.current = true
     setBusy(true)
     try {
-      const res = await authedFetch('/api/super-admin/bookings/manual', {
+      if (!cartKey.current) cartKey.current = crypto.randomUUID()
+      const body = {
+        customerName: name,
+        phone: digits,
+        sport: sportSlug,
+        date,
+        method: payMode,
+        slots: picks.map((p) => ({ courtId: p.courtId, slotStart: p.start })),
+      }
+      // A key answers only the cart it was minted for. If the server says
+      // the saved key belongs to a different cart (a stale key after a
+      // failed attempt), take a fresh key and submit the cart on screen —
+      // the staff always get the sale they see, never an older one.
+      let res = await authedFetch('/api/super-admin/bookings/manual', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName: name,
-          phone: digits,
-          sport: sportSlug,
-          date,
-          method: payMode,
-          slots: picks.map((p) => ({ courtId: p.courtId, slotStart: p.start })),
-        }),
+        body: JSON.stringify({ ...body, key: cartKey.current }),
         session: true,
       })
+      if (res.status === 409) {
+        const pre = await res.clone().json().catch(() => null)
+        if (pre?.code === 'key-mismatch') {
+          cartKey.current = crypto.randomUUID()
+          res = await authedFetch('/api/super-admin/bookings/manual', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...body, key: cartKey.current }),
+            session: true,
+          })
+        }
+      }
       if (!res.ok) {
         const data = await res.json().catch(() => null)
         if (data?.code === 'taken') {
           toast.show({ title: copy.manualTakenLabel, body: '', tone: 'error' })
           setPicks([])
+          cartKey.current = null
         } else {
           setManualFailed(true)
         }
@@ -269,11 +305,18 @@ export function SlotsGrid({
         return
       }
       toast.show({ title: copy.manualDoneTitle, body: '', tone: 'success' })
+      const done = await res.json().catch(() => null)
+      const doneOrderId = typeof done?.orderId === 'string' ? done.orderId : ''
+      const doneIds = Array.isArray(done?.bookingIds) ? done.bookingIds : []
+      const doneTotal = typeof done?.total === 'number' ? done.total : picks.reduce((n, p) => n + p.price, 0)
+      if (doneOrderId) setDoneOrder({ orderId: doneOrderId, total: doneTotal, count: doneIds.length > 0 ? doneIds.length : picks.length })
       setPicks([])
       setCustName('')
       setCustPhone('')
+      cartKey.current = null
       refresh()
     } finally {
+      confirming.current = false
       setBusy(false)
     }
   }
@@ -746,8 +789,8 @@ export function SlotsGrid({
         </p>
         <ul className="mt-2 space-y-1">
           {shutConfirm.sample.map((b, i) => (
-            <li key={`${b.playerName}-${b.slotStart}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-black/30 px-3 py-2 text-[12px] font-bold text-white/85 ring-1 ring-white/10 tabular-nums">
-              <span className="truncate">{b.playerName} · {b.slotStart}</span>
+            <li key={`${b.playerName}-${b.courtName}-${b.slotStart}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-black/30 px-3 py-2 text-[12px] font-bold text-white/85 ring-1 ring-white/10 tabular-nums">
+              <span className="truncate">{b.playerName} · {b.courtName} · {b.slotStart}</span>
               <span className="shrink-0 text-white/60">{b.paidLabel}</span>
             </li>
           ))}
@@ -1013,7 +1056,14 @@ export function SlotsGrid({
         courts.map((court) => (
           <div key={court.id} className="mt-5 rounded-2xl bg-white/[0.02] p-4 ring-1 ring-white/10">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-[15px] font-extrabold text-white">{court.name}</h3>
+              <h3 className="min-w-0 flex-1 truncate text-[15px] font-extrabold text-white">
+                <Link
+                  href={`/super-admin/sports/${sportSlug}/${court.id}`}
+                  className="transition-colors hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+                >
+                  {court.name} <span aria-hidden>›</span>
+                </Link>
+              </h3>
               <p className="text-xs font-bold text-white/50">
                 {court.slots.length} × {court.slotLengthMinutes} min
               </p>
@@ -1358,34 +1408,40 @@ export function SlotsGrid({
         ))}
       {manualOn && (
         <div className="sticky bottom-4 z-30 mt-4 overflow-hidden rounded-3xl bg-[#0a1428]/95 shadow-[0_24px_70px_rgba(0,0,0,0.65)] ring-1 ring-red/40 backdrop-blur-xl">
-          <div className="border-b border-white/10 bg-gradient-to-r from-red/[0.12] via-transparent to-transparent px-4 py-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-white/60 tabular-nums">
+          <button
+            suppressHydrationWarning
+            type="button"
+            onClick={() => setCartOpen((v) => !v)}
+            aria-expanded={cartOpen}
+            aria-label={copy.manualLabel}
+            className="block w-full border-b border-white/10 bg-gradient-to-r from-red/[0.12] via-transparent to-transparent px-4 py-2.5 text-left transition-all hover:bg-white/[0.02] active:scale-[0.999]"
+          >
+            <span className="flex items-center justify-between gap-3">
+              <span className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-white/60 tabular-nums">
                 {copy.manualLabel} · {picks.length}
-              </p>
-              {picks.length > 0 && (
-                <p className="text-xl font-black tracking-tight text-white tabular-nums">{inr(picks.reduce((n, p) => n + p.price, 0))}</p>
-              )}
-            </div>
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-red to-[#ff6b4a] transition-all duration-300"
-                style={{ width: `${Math.min(100, (picks.length / 10) * 100)}%` }}
-              />
-            </div>
-            {picks.length === 0 && <p className="mt-1.5 text-[13px] font-semibold text-white/45">{copy.manualEmptyLabel}</p>}
-          </div>
-          {picks.length > 0 && (
-            <div className="max-h-44 space-y-2.5 overflow-y-auto px-4 py-3">
+              </span>
+              <span className="flex items-center gap-2">
+                {picks.length > 0 && (
+                  <span className="text-lg font-black tracking-tight text-white tabular-nums">{inr(picks.reduce((n, p) => n + p.price, 0))}</span>
+                )}
+                <span aria-hidden className={`flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.06] text-sm font-black text-white/80 ring-1 ring-white/15 transition-transform duration-200 ${cartOpen ? 'rotate-180' : ''}`}>
+                  ▾
+                </span>
+              </span>
+            </span>
+            {picks.length === 0 && <span className="mt-1 block text-[13px] font-semibold text-white/45">{copy.manualEmptyLabel}</span>}
+          </button>
+          {cartOpen && picks.length > 0 && (
+            <div className="max-h-36 space-y-2 overflow-y-auto px-4 py-2">
               {[...new Map(picks.map((p) => [p.courtId, p.courtName])).entries()].map(([courtId, courtName]) => {
                 const rows = picks.filter((p) => p.courtId === courtId)
                 return (
                   <div key={courtId} className="overflow-hidden rounded-2xl bg-white/[0.02] ring-1 ring-white/10">
                     <div className="flex items-center justify-between gap-2 border-b border-dashed border-white/10 px-3 py-2">
-                      <p className="truncate text-[12px] font-extrabold text-white">{courtName}</p>
-                      <p className="shrink-0 text-[12px] font-black text-white/70 tabular-nums">
+                      <span className="truncate text-[12px] font-extrabold text-white">{courtName}</span>
+                      <span className="shrink-0 text-[12px] font-black text-white/70 tabular-nums">
                         {inr(rows.reduce((n, p) => n + p.price, 0))}
-                      </p>
+                      </span>
                     </div>
                     <ul className="divide-y divide-white/[0.06]">
                       {rows.map((p) => {
@@ -1419,13 +1475,13 @@ export function SlotsGrid({
               })}
             </div>
           )}
-          {picks.length > 0 && (
-            <div className="border-t border-white/10 px-4 py-3.5">
+          {cartOpen && picks.length > 0 && (
+            <div className="border-t border-white/10 px-4 py-3">
               <p className="flex items-center justify-between text-[15px] font-extrabold text-white tabular-nums">
                 <span>{copy.manualTotalLabel}</span>
                 <span>{inr(picks.reduce((n, p) => n + p.price, 0))}</span>
               </p>
-              <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 <div>
                   <label className={label} htmlFor="manual-name">
                     {copy.manualNameLabel}
@@ -1450,12 +1506,21 @@ export function SlotsGrid({
                     suppressHydrationWarning
                     id="manual-phone"
                     value={custPhone}
-                    onChange={(e) => { setCustPhone(e.target.value); setPhoneBad(false) }}
+                    onChange={(e) => {
+                      // Ten digits, nothing else can be typed in.
+                      setCustPhone(e.target.value.replace(/\D/g, '').slice(0, 10))
+                      setPhoneBad(false)
+                    }}
                     aria-invalid={phoneBad}
                     inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    maxLength={10}
                     autoComplete="off"
                     className="mt-1 min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white tabular-nums ring-1 ring-white/10 transition-all focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-red aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red"
                   />
+                  <p className={`mt-1 text-[11px] font-bold tabular-nums ${custPhone.length === 10 ? 'text-emerald-200/80' : 'text-white/35'}`}>
+                    {custPhone.length}/10
+                  </p>
                   {phoneBad && <p role="alert" className="mt-1 text-[12px] font-bold text-red-200">{copy.manualPhoneErr}</p>}
                 </div>
               </div>
@@ -1496,6 +1561,31 @@ export function SlotsGrid({
               >
                 {copy.manualConfirmLabel} <span className="tabular-nums">· {inr(picks.reduce((n, p) => n + p.price, 0))}</span>
               </button>
+            </div>
+          )}
+          {cartOpen && doneOrder && (
+            <div className="border-t border-white/10 px-4 py-3">
+              <p role="status" className="text-[15px] font-extrabold text-emerald-200">{copy.manualDoneTitle}</p>
+              <p className="mt-1 truncate font-mono text-[12px] text-white/60">{doneOrder.orderId}</p>
+              <p className="mt-1 text-[13px] font-bold text-white/70 tabular-nums">
+                {doneOrder.count} {copy.manualSlotsLabel} · {inr(doneOrder.total)}
+              </p>
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <Link
+                  href={`/super-admin/orders/${doneOrder.orderId}`}
+                  className="flex min-h-[52px] items-center justify-center rounded-2xl bg-red px-4 text-[14px] font-black text-white transition-all hover:brightness-110 active:scale-[0.99]"
+                >
+                  {copy.manualReceiptLabel}
+                </Link>
+                <button
+                  suppressHydrationWarning
+                  type="button"
+                  onClick={() => setDoneOrder(null)}
+                  className="flex min-h-[52px] items-center justify-center rounded-2xl bg-white/[0.04] px-4 text-[14px] font-extrabold text-white ring-1 ring-white/10 transition-all hover:bg-white/[0.06] active:scale-[0.99]"
+                >
+                  {copy.manualNewSaleLabel}
+                </button>
+              </div>
             </div>
           )}
         </div>

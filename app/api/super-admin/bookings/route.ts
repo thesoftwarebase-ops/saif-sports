@@ -2,16 +2,12 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 
 /*
- * Staff bookings reads — super-admin only (admin role accepted from
- * day one for the Phase 6 stakeholder). The console browser island
- * moves on these instead of full page loads: one JSON round trip per
- * tap, sections repaint in place.
+ * GET /api/super-admin/bookings — the raw booking list.
  *
- * GET /api/super-admin/bookings?date=&tab=active|completed&page=
- *   → one numbered page of enriched rows (player name + avatar path +
- *   sport/court names resolved server-side) + totals + tab counts.
- * GET /api/super-admin/booking-counts?from=&to=
- *   → per-day active/completed counts for the calendar dots.
+ * ?date=YYYY-MM-DD, ?tab=active|completed, ?page=, ?phone=. One row per
+ * BOOKING (one slot) — the operational unit, used by the per-slot tools.
+ * The staff console lists ORDERS instead (see /api/super-admin/orders);
+ * this route stays for anything that works on one slot at a time.
  */
 
 async function staffSession() {
@@ -37,8 +33,6 @@ export async function GET(request: Request) {
   const date = searchParams.get('date') ?? ''
   const tab = searchParams.get('tab') === 'completed' ? 'completed' : 'active'
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1)
-  // Staff type 10 digits; storage is E.164. Exact match on the indexed
-  // field — no substring scans, instant at any volume.
   const rawPhone = (searchParams.get('phone') ?? '').replace(/\D/g, '')
   let phone: string | null = null
   if (rawPhone) {
@@ -75,9 +69,7 @@ export async function GET(request: Request) {
     const allClosures = (await getClosures()) as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null; note: string }>
     const usersByPhone = await getUsersByPhones(booked.items.map((b: { userPhone: string }) => b.userPhone))
     const avatars = await getAvatars()
-    const chargesByBooking = await Promise.all(
-      booked.items.map((b: { id: string }) => getExtraChargesByBooking(b.id)),
-    )
+    const chargesByBooking = await Promise.all(booked.items.map((b: { id: string }) => getExtraChargesByBooking(b.id)))
     const chargesMap = new Map<string, number>()
     booked.items.forEach((b: { id: string }, i: number) => {
       const open = (chargesByBooking[i] as Array<{ amountPaise: number; status: string; paymentMode: string }>).filter(

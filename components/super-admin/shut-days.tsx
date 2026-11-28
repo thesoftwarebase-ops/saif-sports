@@ -426,8 +426,8 @@ export function ShutDays({ copy }: { copy: ShutDaysCopy }) {
           </p>
           <ul className="mt-2 space-y-1">
             {addConfirm.sample.map((b, i) => (
-              <li key={`${b.playerName}-${b.slotStart}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-black/30 px-3 py-2 text-[12px] font-bold text-white/85 ring-1 ring-white/10 tabular-nums">
-                <span className="truncate">{b.playerName} · {b.slotStart}</span>
+              <li key={`${b.playerName}-${b.courtName}-${b.slotStart}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-black/30 px-3 py-2 text-[12px] font-bold text-white/85 ring-1 ring-white/10 tabular-nums">
+                <span className="truncate">{b.playerName} · {b.courtName} · {b.slotStart}</span>
                 <span className="shrink-0 text-white/60">{b.paidLabel}</span>
               </li>
             ))}

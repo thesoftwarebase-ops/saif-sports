@@ -18,6 +18,8 @@ export interface ChargeRow {
   recordedBy: string
   paymentMode: string
   status: string
+  /** The slot or order is closed, so a pending charge is not collectable. */
+  closed?: boolean
 }
 
 export interface ChargeCopy {
@@ -37,14 +39,19 @@ export interface ChargeCopy {
   cancelLabel: string
   cancelConfirmBody: string
   keepLabel: string
+  recordedByLabel: string
+  closedLabel: string
 }
 
 export function ExtraChargeForm({
   bookingId,
+  orderId,
   charges,
   copy,
 }: {
   bookingId: string
+  /** Set for a charge raised on the WHOLE order (one section, not one per slot). */
+  orderId?: string
   charges: ChargeRow[]
   copy: ChargeCopy
 }) {
@@ -124,7 +131,9 @@ export function ExtraChargeForm({
         body: JSON.stringify(
           editing
             ? { id: editing.id, label: cleanLabel, amountPaise: paise, paymentMode: mode }
-            : { bookingId, label: cleanLabel, amountPaise: paise, paymentMode: mode },
+            : orderId
+              ? { orderId, label: cleanLabel, amountPaise: paise, paymentMode: mode }
+              : { bookingId, label: cleanLabel, amountPaise: paise, paymentMode: mode },
         ),
       })
       if (!res.ok) {
@@ -278,13 +287,24 @@ export function ExtraChargeForm({
                   <p className="truncate text-[13px] font-bold text-white/80">{c.label}</p>
                   <p className="text-[11px] font-semibold text-white/40 tabular-nums">
                     {inr(c.amountPaise)} ·{' '}
-                    {c.paymentMode === 'cash'
-                      ? copy.modeCashLabel
-                      : c.paymentMode === 'online'
-                        ? copy.modeOnlineLabel
-                        : copy.modePendingLabel}{' '}
-                    · {c.status}
+                    {c.closed && c.status !== 'paid' ? (
+                      copy.closedLabel
+                    ) : (
+                      <>
+                        {c.paymentMode === 'cash'
+                          ? copy.modeCashLabel
+                          : c.paymentMode === 'online'
+                            ? copy.modeOnlineLabel
+                            : copy.modePendingLabel}{' '}
+                        · {c.status}
+                      </>
+                    )}
                   </p>
+                  {c.recordedBy.length > 0 && (
+                    <p className="mt-0.5 truncate text-[10px] font-bold uppercase tracking-[0.14em] text-white/35">
+                      {copy.recordedByLabel} {c.recordedBy}
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   {c.status === 'pending' && (

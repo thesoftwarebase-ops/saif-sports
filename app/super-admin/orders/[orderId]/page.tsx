@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft, Check, X } from 'lucide-react'
-import { getClosures, getCourts, getOrderReceipt, getSports, getUi } from '@/data/site'
+import { getClosures, getCourts, getOrderById, getOrderReceipt, getSports, getUi } from '@/data/site'
 import { closureForBlock } from '@/lib/closures'
 
 export const dynamic = 'force-dynamic'
@@ -34,9 +34,10 @@ function fmtStamp(iso: string) {
     .toUpperCase()}`
 }
 
-// Staff order receipt: one order id, every booking, every payment row —
-// read-only. The room owns actions (charges, cancel, restore); this page
-// is the money trail behind an order id tapped in the Money tables.
+// Staff order page: one order id, every slot of that sale, every
+// payment — and the booking form for the whole order (one extra-charge
+// section, one cancel for the order, the money tools of each slot).
+// Manual counter sales and app checkouts land on this same page.
 export default async function SuperAdminOrderPage({ params }: { params: Promise<{ orderId: string }> }) {
   const jar = await cookies()
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
@@ -47,7 +48,12 @@ export default async function SuperAdminOrderPage({ params }: { params: Promise<
   }
 
   const { orderId } = await params
-  const [ui, sports, receipt] = await Promise.all([getUi(), getSports(), getOrderReceipt(orderId)])
+  const [ui, sports, receipt, orderRow] = await Promise.all([
+    getUi(),
+    getSports(),
+    getOrderReceipt(orderId),
+    getOrderById(orderId),
+  ])
   if (!receipt || receipt.bookings.length === 0) notFound()
 
   const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
@@ -68,6 +74,29 @@ export default async function SuperAdminOrderPage({ params }: { params: Promise<
     Promise.all(receipt.bookings.map((b: { id: string }) => getRefundsByBooking(b.id))),
     getClosures(),
   ])
+  const chargeLines = chargesByBooking.flatMap((list, i) =>
+    (list as Array<{ id: string; label: string; amountPaise: number; status: string; orderId?: string }>).map((c) => ({
+      ...c,
+      bookingId: (receipt.bookings[i] as { id: string }).id,
+    })),
+  )
+  // A slot charge lives with its slot; an order charge lives with the
+  // order. So the order's charges = open charges of its live slots +
+  // open charges raised on the order itself.
+  const liveBookingIds = new Set(
+    (receipt.bookings as Array<{ id: string; status: string }>)
+      .filter((b) => b.status === 'pending' || b.status === 'paid')
+      .map((b) => b.id),
+  )
+  const chargesDue = chargeLines
+    .filter((c) => c.status === 'pending')
+    .filter((c) => c.orderId || liveBookingIds.has(c.bookingId))
+    .reduce((n: number, c: { amountPaise: number }) => n + c.amountPaise, 0)
+  // A pending charge on a closed slot (or a closed order) is a closed
+  // record, not money still owed. Name it that way everywhere staff see it.
+  const chargeIsClosed = (c: { status: string; bookingId: string; orderId?: string }) =>
+    c.status === 'pending' && !(c.orderId ? liveBookingIds.size > 0 : liveBookingIds.has(c.bookingId))
+  const closedCharges = chargeLines.filter(chargeIsClosed)
   const refundLines = refundsByBooking.flatMap((list) =>
     (list as Array<{ id: string; bookingId: string; amountPaise: number; method: string; note: string; recordedBy: string; createdAt: string }>).map((r) => ({
       id: r.id,
@@ -91,20 +120,41 @@ export default async function SuperAdminOrderPage({ params }: { params: Promise<
     ),
     ...refundLines,
   ].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
+  // One sale, one payment line: the per-slot payment rows of one order
+  // are ONE payment to the reader, so they are grouped by hand here.
+  const capturedByHand = new Map<string, { amountPaise: number; method: string; createdAt: string; count: number }>()
+  for (const p of timeline) {
+    if (p.status !== 'captured') continue
+    const chargeId = (p as { chargeId?: string }).chargeId
+    const key = `${p.method}|${chargeId ? 'charge' : 'sale'}`
+    const at = capturedByHand.get(key)
+    if (at) {
+      at.amountPaise += p.amountPaise
+      at.count += 1
+      if (p.createdAt < at.createdAt) at.createdAt = p.createdAt
+    } else {
+      capturedByHand.set(key, { amountPaise: p.amountPaise, method: p.method, createdAt: p.createdAt, count: 1 })
+    }
+  }
+  const paymentLines = [
+    ...[...capturedByHand.values()].map((h) => ({ ...h, status: 'captured', id: `hand-${h.method}-${h.createdAt}` })),
+    ...timeline.filter((p) => p.status !== 'captured'),
+  ].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
   const o = ui.order
   const s = ui.staff
   const total = receipt.bookings.reduce((n: number, b: { amountPaise: number }) => n + b.amountPaise, 0)
   const paid = receipt.bookings.reduce((n: number, b: { paidPaise: number }) => n + b.paidPaise, 0)
-  const states = receipt.bookings.map((b: { status: string }) => b.status)
-  const status = states.every((x: string) => x === 'paid')
-    ? 'paid'
-    : states.every((x: string) => x === 'refund-done')
-      ? 'refund-done'
-      : states.every((x: string) => x === 'cancelled' || x === 'refund-done')
-        ? 'cancelled'
-        : 'pending'
+  const balance = total - paid
+  const dueNow = balance + chargesDue
+  const { orderStatus } = await import('@/lib/orders.js')
+  const status = orderStatus(receipt.bookings as Array<{ status: string; amountPaise: number; paidPaise: number }>) as
+    | 'paid'
+    | 'pending'
+    | 'cancelled'
+    | 'refund-done'
+    | 'created'
   const shutByBooking = new Map<string, boolean>(
     (receipt.bookings as Array<{ id: string; sportSlug: string; courtId: string; date: string; slotStart: string; status: string }>).map((b) => [
       b.id,
@@ -190,10 +240,47 @@ export default async function SuperAdminOrderPage({ params }: { params: Promise<
               <span>{o.paidRowLabel}</span>
               <span className="text-emerald-200">{inr(paid)}</span>
             </p>
-            {total - paid > 0 && (
+            {chargeLines.length > 0 && (
+                <div className="border-t border-dashed border-white/10 pt-1.5">
+                  {chargeLines.map((c) => (
+                    <p key={c.id} className="flex items-center justify-between gap-2 text-white/70">
+                      <span className="truncate">+ {c.label}</span>
+                      <span className="shrink-0 text-white">
+                        {inr(c.amountPaise)}{' '}
+                        <span
+                          className={
+                            c.status === 'paid'
+                              ? 'text-emerald-200'
+                              : chargeIsClosed(c)
+                                ? 'text-white/40'
+                                : 'text-amber-200'
+                          }
+                        >
+                          ·{' '}
+                          {c.status === 'paid'
+                            ? s.bookingsPaidLabel
+                            : chargeIsClosed(c)
+                              ? s.chargesClosedLabel
+                              : s.bookingsPendingLabel}
+                        </span>
+                      </span>
+                    </p>
+                  ))}
+                  {liveBookingIds.size === 0 && closedCharges.length > 0 && (
+                    <p className="pt-1 text-[11px] font-semibold leading-snug text-white/35">{s.chargesClosedNote}</p>
+                  )}
+                </div>
+              )}
+            {balance > 0 && (
               <p className="flex items-center justify-between text-white">
                 <span>{o.balanceLabel}</span>
-                <span className="text-base font-black">{inr(total - paid)}</span>
+                <span className="text-base font-black">{inr(balance)}</span>
+              </p>
+            )}
+            {chargesDue > 0 && (
+              <p className="flex items-center justify-between border-t border-dashed border-white/10 pt-1.5 text-white">
+                <span>{o.totalBalanceLabel}</span>
+                <span className="text-base font-black">{inr(dueNow)}</span>
               </p>
             )}
           </div>
@@ -201,12 +288,47 @@ export default async function SuperAdminOrderPage({ params }: { params: Promise<
           <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[13px] font-bold text-white/70 ring-1 ring-white/10">
             {o.orderLabel}: <span className="font-mono">{orderId}</span>
           </p>
+          {orderRow && (
+            <div className="mt-2 space-y-1.5 rounded-2xl bg-white/[0.03] px-4 py-3 text-[13px] font-bold ring-1 ring-white/10">
+              <p className="flex items-center justify-between gap-2 text-white/70">
+                <span>{s.bookingsOrderLabel}</span>
+                <span className="flex items-center gap-1.5">
+                  {orderRow.source === 'counter' && (
+                    <span className="rounded-full bg-sky-400/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-sky-200 ring-1 ring-sky-400/40">
+                      {s.bookingsOrderCounterLabel}
+                    </span>
+                  )}
+                  <span className="text-white">
+                    {receipt.bookings.length} {s.bookingsOrderSlotsLabel}
+                  </span>
+                </span>
+              </p>
+              {orderRow.method && (
+                <p className="flex items-center justify-between gap-2 text-white/70">
+                  <span>{s.refundModeLabel}</span>
+                  <span className="text-white">
+                    {orderRow.method === 'gpay' ? s.refundGPayLabel : s.refundCashLabel}
+                  </span>
+                </p>
+              )}
+              <p className="flex items-center justify-between gap-2 text-white/70">
+                <span>{s.bookingsCustomerLabel}</span>
+                <span className="truncate text-white">{orderRow.customerName}</span>
+              </p>
+            </div>
+          )}
+          <Link
+            href={`/super-admin/orders/${orderId}/form`}
+            className="mt-3 flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-red px-5 text-[14px] font-black text-white transition-all hover:brightness-110 active:scale-[0.99]"
+          >
+            {s.bookingsOrderFormLabel} <span aria-hidden>›</span>
+          </Link>
 
-          {timeline.length > 0 && (
+          {paymentLines.length > 0 && (
             <>
               <h2 className="mt-6 text-lg font-extrabold text-white">{o.paymentsTitle}</h2>
               <ul className="mt-3 space-y-0 rounded-2xl bg-white/[0.02] px-4 ring-1 ring-white/10">
-                {timeline.map((p, i) => (
+                {paymentLines.map((p, i) => (
                   <li key={p.id} className="relative flex gap-3 py-3.5">
                     {i < timeline.length - 1 && (
                       <span aria-hidden className="absolute bottom-0 left-[7px] top-9 w-px bg-white/10" />
@@ -227,6 +349,9 @@ export default async function SuperAdminOrderPage({ params }: { params: Promise<
                       <p className="text-[14px] font-black text-white tabular-nums">{inr(p.amountPaise)}</p>
                       <p className="mt-0.5 truncate text-[11px] font-semibold capitalize text-white/45 tabular-nums">
                         {p.method} · {p.status === 'refunded' ? o.refundLabel : p.status} · {fmtStamp(p.createdAt)}
+                        {'count' in p && (p as { count: number }).count > 1
+                          ? ` · ${(p as { count: number }).count} ${s.bookingsOrderSlotsLabel}`
+                          : ''}
                       </p>
                       {p.status === 'refunded' && (p as { note?: string }).note && (
                         <p className="mt-1 break-words text-[12px] font-semibold leading-snug text-teal-100/80">
@@ -242,7 +367,19 @@ export default async function SuperAdminOrderPage({ params }: { params: Promise<
           )}
         </div>
 
+        {/* The slots of this order — one row each, read-only. The
+            booking form (charges, cancel, payments) lives on its own
+            page so nothing here repeats. */}
         <div className="overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10 md:col-span-3">
+          <div className="border-b border-white/10 px-4 py-3">
+            <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-white/50">
+              {s.bookingsOrderSlotsLabel} · {receipt.bookings.length}
+            </p>
+            <p className="mt-1 text-[12px] font-semibold leading-relaxed text-white/45">
+              {orderRow?.customerName ? `${orderRow.customerName} · ${orderRow.userPhone} · ` : ''}
+              {receipt.bookings.length > 0 ? fmtDay(receipt.bookings[0].date) : ''}
+            </p>
+          </div>
           <ul className="divide-y divide-dashed divide-white/10 px-4">
             {receipt.bookings.map(
               (b: {
@@ -257,18 +394,17 @@ export default async function SuperAdminOrderPage({ params }: { params: Promise<
                 amountPaise: number
                 paidPaise: number
                 status: string
-              }) => (
+              }, i: number) => {
+                const slotBalance = Math.max(0, b.amountPaise - b.paidPaise)
+                return (
                 <li key={b.id} className="py-3.5">
                   <Link
                     href={`/super-admin/bookings/${b.id}`}
                     className="flex items-center justify-between gap-3 rounded-xl transition-all active:scale-[0.99]"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-[13px] font-extrabold text-white">
-                        {b.customerName} <span className="font-semibold text-white/45 tabular-nums">{b.userPhone}</span>
-                      </span>
-                      <span className="mt-0.5 block truncate text-[15px] font-extrabold text-white tabular-nums">
-                        {fmtDay(b.date)} · {fmtRange(b.slotStart, b.slotEnd)}
+                      <span className="block truncate text-[15px] font-extrabold text-white tabular-nums">
+                        {fmtRange(b.slotStart, b.slotEnd)}
                       </span>
                       <span className="mt-0.5 block truncate text-[12px] font-semibold text-white/50">
                         {sportName.get(b.sportSlug) ?? b.sportSlug} · {courtName.get(b.courtId) ?? ''}
@@ -309,8 +445,8 @@ export default async function SuperAdminOrderPage({ params }: { params: Promise<
                     </span>
                   </Link>
                 </li>
-              ),
-            )}
+                )
+              })}
           </ul>
         </div>
       </div>

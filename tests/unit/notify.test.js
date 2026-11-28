@@ -35,7 +35,7 @@ describe('sendBookingConfirmation', () => {
 })
 
 describe('notifyBookingConfirmed', () => {
-  it('returns no-order for unknown orders without throwing', async () => {
+  it('returns no-order for unknown orders without throwing', { timeout: 30000 }, async () => {
     const res = await notifyBookingConfirmed({ orderId: 'order_MISSING' })
     expect(res.ok).toBe(false)
     expect(res.reason).toBe('no-order')

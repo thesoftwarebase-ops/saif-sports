@@ -49,6 +49,7 @@ export interface CourtsManagerCopy {
   staleLabel: string
   saveFailedLabel: string
   openLabel: string
+  slotTipBody: string
   nameHint: string
   priceHint: string
   advanceHint: string
@@ -306,6 +307,13 @@ export function CourtsManager({
           <Plus aria-hidden className="h-4 w-4" />
           {copy.newLabel}
         </button>
+      </div>
+
+      <div className="mb-4 flex items-start gap-3 rounded-2xl bg-sky-400/[0.07] p-4 ring-1 ring-sky-300/30">
+        <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-400/15 text-base font-black italic text-sky-200 ring-1 ring-sky-400/40">
+          i
+        </span>
+        <p className="min-w-0 flex-1 self-center text-[13px] font-semibold leading-relaxed text-sky-100/90">{copy.slotTipBody}</p>
       </div>
 
       {banner && (

@@ -21,14 +21,14 @@ async function staffSession() {
 }
 
 const WINDOW_MS = 60 * 60 * 1000
-const MAX_PER_WINDOW = 30
+const MAX_PER_WINDOW = 600
 const hits = new Map<string, { count: number; reset: number }>()
 
-function limited(ip: string) {
+function limited(key: string) {
   const now = Date.now()
-  const record = hits.get(ip)
+  const record = hits.get(key)
   if (!record || now > record.reset) {
-    hits.set(ip, { count: 1, reset: now + WINDOW_MS })
+    hits.set(key, { count: 1, reset: now + WINDOW_MS })
     return 0
   }
   record.count += 1
@@ -55,8 +55,12 @@ function dotOf(tally: { bookings: number; inTotal: number; outTotal: number; gap
 export async function GET(request: Request) {
   const session = await staffSession()
   if (!session) return NextResponse.json({ ok: false, code: 'unauthorized' }, { status: 401 })
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
-  const retryAfter = limited(ip)
+  // Key the budget by the signed-in super-admin, not the IP: on shared
+  // networks and direct-VPS deploys every browser can present the same
+  // address, and one shared bucket locks everyone out together.
+  const key =
+    session.user.email ?? session.user.username ?? session.user.id ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+  const retryAfter = limited(key)
   if (retryAfter > 0) {
     const res = NextResponse.json({ ok: false, code: 'slow-down', retryAfterSecs: retryAfter }, { status: 429 })
     res.headers.set('Retry-After', String(retryAfter))
@@ -72,8 +76,11 @@ export async function GET(request: Request) {
   try {
     const { getDayMoney, tallyDay } = await import('@/lib/reconcile.js')
     if (date) {
-      const { tally, lines } = await getDayMoney(date)
-      return NextResponse.json({ ok: true, date, tally, lines }, { status: 200 })
+      const { tally, lines, gaps } = await getDayMoney(date)
+      // Money itself is never cached: every open of the day re-tallies.
+      const dayRes = NextResponse.json({ ok: true, date, tally, lines, gaps }, { status: 200 })
+      dayRes.headers.set('Cache-Control', 'no-store')
+      return dayRes
     }
     const [y, m] = month.split('-').map(Number)
     const last = new Date(y!, m!, 0).getDate()
@@ -97,7 +104,9 @@ export async function GET(request: Request) {
         )
         days[iso] = dotOf(tally as { bookings: number; inTotal: number; outTotal: number; gap: number; refundsOwed: number; refundsOwedCount: number })
       }
-      return NextResponse.json({ ok: true, month, days }, { status: 200 })
+      const monthRes = NextResponse.json({ ok: true, month, days }, { status: 200 })
+      monthRes.headers.set('Cache-Control', 'private, max-age=60')
+      return monthRes
     }
     const { getDb } = await import('@/lib/db')
     const db = await getDb()
@@ -139,7 +148,12 @@ export async function GET(request: Request) {
       )
       days[iso] = dotOf(tally as { bookings: number; inTotal: number; outTotal: number; gap: number; refundsOwed: number; refundsOwedCount: number })
     }
-    return NextResponse.json({ ok: true, month, days }, { status: 200 })
+    // Dots are decoration — the day tally below is the truth — so a
+    // short private cache is safe: revisits inside a minute reuse the
+    // browser copy instead of re-tallying the whole month.
+    const monthRes = NextResponse.json({ ok: true, month, days }, { status: 200 })
+    monthRes.headers.set('Cache-Control', 'private, max-age=60')
+    return monthRes
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }

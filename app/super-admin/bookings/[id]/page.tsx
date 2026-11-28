@@ -96,9 +96,12 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
     return moneyWord(rm)
   })()
   const balance = booking.amountPaise - booking.paidPaise
-  const openCharges = (
-    charges as Array<{ id: string; label: string; amountPaise: number; status: string; paymentMode: string }>
-  ).filter((c) => c.status === 'pending' && c.paymentMode === 'pending')
+  const liveSlot = booking.status === 'pending' || booking.status === 'paid'
+  const openCharges = !liveSlot
+    ? []
+    : (
+        charges as Array<{ id: string; label: string; amountPaise: number; status: string; paymentMode: string }>
+      ).filter((c) => c.status === 'pending' && c.paymentMode === 'pending')
   const chargesDue = openCharges.reduce((n, c) => n + c.amountPaise, 0)
   const dueNow = balance + chargesDue
 
@@ -172,7 +175,7 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
               <span>{s.bookingsPaidRowLabel}</span>
               <span className="text-emerald-200">{inr(booking.paidPaise)}</span>
             </p>
-            {balance > 0 && openCharges.length === 0 && (
+            {balance > 0 && liveSlot && openCharges.length === 0 && (
               <p className="flex items-center justify-between text-white">
                 <span>{s.bookingsBalanceLabel}</span>
                 <span className="text-base font-black">{inr(balance)}</span>
@@ -194,7 +197,16 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
             )}
             <p className="flex items-center justify-between text-white/45">
               <span>{s.bookingsOrderLabel}</span>
-              <span className="font-mono text-[12px]">{payments[0]?.orderId ?? '—'}</span>
+              {payments[0]?.orderId ? (
+                <Link
+                  href={`/super-admin/orders/${payments[0].orderId as string}`}
+                  className="rounded-lg bg-white/[0.03] px-2.5 py-1.5 font-mono text-[12px] font-bold text-red-300 ring-1 ring-white/10 transition-all hover:border-red-400/40 hover:bg-white/[0.07] hover:text-red-200"
+                >
+                  {payments[0].orderId as string}
+                </Link>
+              ) : (
+                <span className="font-mono text-[12px]">—</span>
+              )}
             </p>
             {booking.status === 'refund-done' && refunds.length > 0 && (
               <div className="flex flex-col gap-1 text-teal-100">
@@ -314,14 +326,15 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
           <ExtraChargeForm
             bookingId={booking.id}
             charges={
-              charges as Array<{
+              (charges as Array<{
                 id: string
                 label: string
                 amountPaise: number
                 recordedBy: string
                 paymentMode: string
                 status: string
-              }>
+                orderId?: string
+              }>).filter((c) => !c.orderId).map((c) => ({ ...c, closed: !liveSlot }))
             }
             copy={{
               addTitle: s.chargesAddTitle,
@@ -340,6 +353,8 @@ export default async function SuperAdminBookingPage({ params }: { params: Promis
               cancelLabel: s.chargesCancelLabel,
               cancelConfirmBody: s.chargesCancelConfirmBody,
               keepLabel: s.chargesKeepLabel,
+              recordedByLabel: ui.money.recordedByLabel,
+              closedLabel: s.chargesClosedLabel,
             }}
           />
           {charges.length === 0 && (
