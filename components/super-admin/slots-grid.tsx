@@ -11,9 +11,22 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { Plus, X } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
 import { RefundBox, RefundExpander } from '@/components/super-admin/refund-box'
+
+type ExtraMode = 'pending' | 'cash' | 'online'
+type PlayerLookup = 'idle' | 'checking' | 'player' | 'walkin' | 'error'
+
+interface ManualExtra {
+  id: string
+  label: string
+  rupees: string
+  mode: ExtraMode
+  labelBad?: boolean
+  amountBad?: boolean
+}
 
 export interface SlotsGridCopy {
   titleLabel: string
@@ -91,6 +104,9 @@ export interface SlotsGridCopy {
   manualLabel: string
   manualHint: string
   manualNameLabel: string
+  manualNameHint: string
+  manualNameRegisteredHint: string
+  manualNameWalkinHint: string
   manualNameErr: string
   manualPhoneLabel: string
   manualPhoneErr: string
@@ -107,6 +123,31 @@ export interface SlotsGridCopy {
   manualBookedLabel: string
   manualHeldLabel: string
   manualRemoveLabel: string
+  manualPayModeLabel: string
+  manualExtrasTitle: string
+  manualExtraLabel: string
+  manualExtraLabelPlaceholder: string
+  manualExtraAmountLabel: string
+  manualExtraAmountHint: string
+  manualExtraAmountErr: string
+  manualExtraLabelErr: string
+  manualExtraModeLabel: string
+  manualExtraPendingLabel: string
+  manualExtraCashLabel: string
+  manualExtraOnlineLabel: string
+  manualExtraRemoveLabel: string
+  manualExtraAddLabel: string
+  manualExtrasPaidLabel: string
+  manualExtrasPendingLabel: string
+  manualCollectNowLabel: string
+  manualRegisteredLabel: string
+  manualWalkinLabel: string
+  manualLookupCheckingLabel: string
+  manualLookupFailedLabel: string
+  manualNoAccountHint: string
+  manualExtrasPhoneHint: string
+  manualPendingHint: string
+  manualExtrasMethodErr: string
 }
 
 interface SlotBlock {
@@ -209,8 +250,13 @@ export function SlotsGrid({
   const [nameBad, setNameBad] = useState(false)
   const [phoneBad, setPhoneBad] = useState(false)
   const [manualFailed, setManualFailed] = useState(false)
+  const [manualError, setManualError] = useState('')
   const [cartOpen, setCartOpen] = useState(true)
-  const [doneOrder, setDoneOrder] = useState<{ orderId: string; total: number; count: number } | null>(null)
+  const [doneOrder, setDoneOrder] = useState<{ orderId: string; total: number; pending: number; count: number } | null>(null)
+  const [extras, setExtras] = useState<ManualExtra[]>([])
+  const [lookup, setLookup] = useState<PlayerLookup>('idle')
+  const [playerName, setPlayerName] = useState('')
+  const lookupSeq = useRef(0)
   // Synchronous double-tap guard: state updates only land after a
   // re-render, so two taps inside one frame would both see busy=false.
   // A ref flips instantly — the second tap of the same cart never fires.
@@ -221,14 +267,123 @@ export function SlotsGrid({
   // finished sale so the next sale mints a fresh key.
   const cartKey = useRef<string | null>(null)
 
+  const saleExtraMode: ExtraMode = payMode === 'cash' ? 'cash' : 'online'
+  const effectiveExtraMode = (x: ManualExtra): ExtraMode => (lookup === 'player' ? x.mode : saleExtraMode)
+  const extraPaise = (x: ManualExtra) => {
+    const n = Number(x.rupees)
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0
+  }
+  const slotsTotal = picks.reduce((n, p) => n + p.price, 0)
+  const paidExtrasPaise = extras.filter((x) => effectiveExtraMode(x) !== 'pending').reduce((n, x) => n + extraPaise(x), 0)
+  const pendingExtrasPaise = extras.filter((x) => effectiveExtraMode(x) === 'pending').reduce((n, x) => n + extraPaise(x), 0)
+  const extrasTotalPaise = paidExtrasPaise + pendingExtrasPaise
+  const collectNowPaise = slotsTotal + paidExtrasPaise
+
+  // Does this phone belong to a player who can pay a pending extra in the
+  // app? Staff-only lookup, debounced. Any failure is treated as a
+  // walk-in: collect now, never leave an unpayable debt. State is set by
+  // the event/async callback, never synchronously in the effect (the lint
+  // forbids the cascading-render pattern).
+  useEffect(() => {
+    if (!manualOn || custPhone.length !== 10) return
+    const seq = ++lookupSeq.current
+    const timer = setTimeout(async () => {
+      try {
+        const res = await authedFetch(`/api/super-admin/bookings/manual?phone=${custPhone}`, { session: true })
+        if (lookupSeq.current !== seq) return
+        if (!res.ok) {
+          setLookup('error')
+          setPlayerName('')
+          return
+        }
+        const data = await res.json().catch(() => null)
+        if (lookupSeq.current !== seq) return
+        if (data?.registered) {
+          setLookup('player')
+          setPlayerName(typeof data.name === 'string' ? data.name : '')
+          // The account name wins; the typed name is ignored for a player.
+          setCustName('')
+          setNameBad(false)
+        } else {
+          setLookup('walkin')
+          setPlayerName('')
+        }
+      } catch {
+        if (lookupSeq.current === seq) {
+          setLookup('error')
+          setPlayerName('')
+        }
+      }
+    }, 350)
+    return () => {
+      clearTimeout(timer)
+      lookupSeq.current += 1
+    }
+  }, [custPhone, manualOn])
+
+  // Walk-in / unknown / checking: every extra is collected now with the
+  // slot hand. A verified player may switch any line to "pay in app".
+  const forcePaidExtras = (mode: 'cash' | 'gpay') => {
+    const want: ExtraMode = mode === 'cash' ? 'cash' : 'online'
+    setExtras((prev) => (prev.every((x) => x.mode === want) ? prev : prev.map((x) => ({ ...x, mode: want }))))
+  }
+
+  const onPhoneChange = (raw: string) => {
+    const digits = raw.replace(/\D/g, '').slice(0, 10)
+    setCustPhone(digits)
+    setPhoneBad(false)
+    setNameBad(false)
+    setPlayerName('')
+    setLookup(digits.length === 10 ? 'checking' : 'idle')
+    setManualFailed(false)
+    setManualError('')
+    forcePaidExtras(payMode)
+  }
+
+  const choosePayMode = (next: 'cash' | 'gpay') => {
+    setPayMode(next)
+    setManualFailed(false)
+    setManualError('')
+    if (lookup !== 'player') forcePaidExtras(next)
+  }
+
+  const addExtra = () => {
+    if (extras.length >= 20) return
+    setExtras((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), label: '', rupees: '', mode: payMode === 'cash' ? 'cash' : 'online' },
+    ])
+    setManualFailed(false)
+    setManualError('')
+  }
+
+  const patchExtra = (id: string, patch: Partial<ManualExtra>) => {
+    setExtras((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)))
+    setManualFailed(false)
+    setManualError('')
+  }
+
+  const removeExtra = (id: string) => {
+    setExtras((prev) => prev.filter((x) => x.id !== id))
+    setManualFailed(false)
+    setManualError('')
+  }
+
   const toggleManual = () => {
     if (busy) return
+    const turningOn = !manualOn
     setManualOn((v) => !v)
     setPicks([])
+    setExtras([])
     setNameBad(false)
     setPhoneBad(false)
     setManualFailed(false)
+    setManualError('')
     setDoneOrder(null)
+    if (turningOn) {
+      setPlayerName('')
+      setLookup(custPhone.length === 10 ? 'checking' : 'idle')
+    }
   }
 
   const advanceDay = useCallback(() => {
@@ -250,25 +405,39 @@ export function SlotsGrid({
 
   const onManualConfirm = async () => {
     if (busy || confirming.current) return
-    const name = custName.trim()
+    const playerMode = lookup === 'player'
+    const name = playerMode ? playerName.trim() : custName.trim()
     const digits = custPhone.replace(/\D/g, '')
-    const nameOk = name.length >= 1 && name.length <= 100
+    const nameOk = lookup !== 'walkin' || (name.length >= 1 && name.length <= 100)
     const phoneOk = /^[6-9]\d{9}$/.test(digits)
+    const markedExtras = extras.map((x) => ({
+      ...x,
+      labelBad: x.label.trim().length === 0,
+      amountBad: !x.rupees || !Number.isFinite(Number(x.rupees)) || extraPaise(x) <= 0,
+    }))
+    const extrasOk = markedExtras.every((x) => !x.labelBad && !x.amountBad)
     setNameBad(!nameOk)
     setPhoneBad(!phoneOk)
+    setExtras(markedExtras)
     setManualFailed(false)
-    if (!nameOk || !phoneOk || picks.length === 0) return
+    setManualError('')
+    if (!nameOk || !phoneOk || picks.length === 0 || !extrasOk) return
     confirming.current = true
     setBusy(true)
     try {
       if (!cartKey.current) cartKey.current = crypto.randomUUID()
       const body = {
-        customerName: name,
+        customerName: playerMode ? '' : name,
         phone: digits,
         sport: sportSlug,
         date,
         method: payMode,
         slots: picks.map((p) => ({ courtId: p.courtId, slotStart: p.start })),
+        extras: markedExtras.map((x) => ({
+          label: x.label.trim(),
+          amountPaise: extraPaise(x),
+          paymentMode: effectiveExtraMode(x),
+        })),
       }
       // A key answers only the cart it was minted for. If the server says
       // the saved key belongs to a different cart (a stale key after a
@@ -299,6 +468,9 @@ export function SlotsGrid({
           setPicks([])
           cartKey.current = null
         } else {
+          if (data?.code === 'no-account') setManualError(copy.manualNoAccountHint)
+          else if (data?.code === 'extras-method') setManualError(copy.manualExtrasMethodErr)
+          if (data?.field === 'customerName') setNameBad(true)
           setManualFailed(true)
         }
         refresh()
@@ -308,11 +480,22 @@ export function SlotsGrid({
       const done = await res.json().catch(() => null)
       const doneOrderId = typeof done?.orderId === 'string' ? done.orderId : ''
       const doneIds = Array.isArray(done?.bookingIds) ? done.bookingIds : []
-      const doneTotal = typeof done?.total === 'number' ? done.total : picks.reduce((n, p) => n + p.price, 0)
-      if (doneOrderId) setDoneOrder({ orderId: doneOrderId, total: doneTotal, count: doneIds.length > 0 ? doneIds.length : picks.length })
+      const doneTotal = typeof done?.paidNow === 'number' ? done.paidNow : collectNowPaise
+      const donePending = typeof done?.pendingTotal === 'number' ? done.pendingTotal : pendingExtrasPaise
+      if (doneOrderId) {
+        setDoneOrder({
+          orderId: doneOrderId,
+          total: doneTotal,
+          pending: donePending,
+          count: doneIds.length > 0 ? doneIds.length : picks.length,
+        })
+      }
       setPicks([])
+      setExtras([])
       setCustName('')
       setCustPhone('')
+      setLookup('idle')
+      setPlayerName('')
       cartKey.current = null
       refresh()
     } finally {
@@ -1477,10 +1660,30 @@ export function SlotsGrid({
           )}
           {cartOpen && picks.length > 0 && (
             <div className="border-t border-white/10 px-4 py-3">
-              <p className="flex items-center justify-between text-[15px] font-extrabold text-white tabular-nums">
-                <span>{copy.manualTotalLabel}</span>
-                <span>{inr(picks.reduce((n, p) => n + p.price, 0))}</span>
-              </p>
+              <div className="space-y-1 text-[12px] font-bold text-white/55 tabular-nums">
+                <p className="flex items-center justify-between">
+                  <span>{copy.manualTotalLabel}</span>
+                  <span className="text-white">{inr(slotsTotal)}</span>
+                </p>
+                {extras.length > 0 && (
+                  <>
+                    <p className="flex items-center justify-between">
+                      <span>{copy.manualExtrasTitle}</span>
+                      <span className="text-white">{inr(extrasTotalPaise)}</span>
+                    </p>
+                    {pendingExtrasPaise > 0 && (
+                      <p className="flex items-center justify-between text-teal-200/80">
+                        <span>{copy.manualExtrasPendingLabel}</span>
+                        <span>{inr(pendingExtrasPaise)}</span>
+                      </p>
+                    )}
+                    <p className="flex items-center justify-between pt-0.5 text-[16px] font-black text-white">
+                      <span>{copy.manualCollectNowLabel}</span>
+                      <span>{inr(collectNowPaise)}</span>
+                    </p>
+                  </>
+                )}
+              </div>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 <div>
                   <label className={label} htmlFor="manual-name">
@@ -1489,13 +1692,21 @@ export function SlotsGrid({
                   <input
                     suppressHydrationWarning
                     id="manual-name"
-                    value={custName}
+                    value={lookup === 'player' ? playerName : custName}
                     onChange={(e) => { setCustName(e.target.value); setNameBad(false) }}
+                    disabled={lookup === 'player'}
                     aria-invalid={nameBad}
                     maxLength={100}
                     autoComplete="off"
-                    className="mt-1 min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white ring-1 ring-white/10 transition-all focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-red aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red"
+                    className="mt-1 min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white ring-1 ring-white/10 transition-all focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-red aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red disabled:cursor-not-allowed disabled:opacity-70"
                   />
+                  <p className="mt-1 text-[11px] font-semibold leading-snug text-white/35">
+                    {lookup === 'player'
+                      ? copy.manualNameRegisteredHint
+                      : lookup === 'walkin'
+                        ? copy.manualNameWalkinHint
+                        : copy.manualNameHint}
+                  </p>
                   {nameBad && <p role="alert" className="mt-1 text-[12px] font-bold text-red-200">{copy.manualNameErr}</p>}
                 </div>
                 <div>
@@ -1506,11 +1717,7 @@ export function SlotsGrid({
                     suppressHydrationWarning
                     id="manual-phone"
                     value={custPhone}
-                    onChange={(e) => {
-                      // Ten digits, nothing else can be typed in.
-                      setCustPhone(e.target.value.replace(/\D/g, '').slice(0, 10))
-                      setPhoneBad(false)
-                    }}
+                    onChange={(e) => onPhoneChange(e.target.value)}
                     aria-invalid={phoneBad}
                     inputMode="numeric"
                     pattern="[0-9]{10}"
@@ -1521,10 +1728,166 @@ export function SlotsGrid({
                   <p className={`mt-1 text-[11px] font-bold tabular-nums ${custPhone.length === 10 ? 'text-emerald-200/80' : 'text-white/35'}`}>
                     {custPhone.length}/10
                   </p>
+                  {custPhone.length === 10 && (
+                    <p
+                      className={`mt-1 flex items-center gap-1.5 text-[11px] font-bold ${
+                        lookup === 'player'
+                          ? 'text-emerald-200/80'
+                          : lookup === 'error'
+                            ? 'text-amber-200/80'
+                            : lookup === 'walkin'
+                              ? 'text-white/45'
+                              : 'text-white/35'
+                      }`}
+                    >
+                      <span
+                        aria-hidden
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          lookup === 'player'
+                            ? 'bg-emerald-400'
+                            : lookup === 'error'
+                              ? 'bg-amber-300'
+                              : lookup === 'walkin'
+                                ? 'bg-white/30'
+                                : 'bg-white/20'
+                        }`}
+                      />
+                      {lookup === 'player'
+                        ? `${copy.manualRegisteredLabel}${playerName ? ` · ${playerName}` : ''}`
+                        : lookup === 'error'
+                          ? copy.manualLookupFailedLabel
+                          : lookup === 'walkin'
+                            ? copy.manualWalkinLabel
+                            : copy.manualLookupCheckingLabel}
+                    </p>
+                  )}
                   {phoneBad && <p role="alert" className="mt-1 text-[12px] font-bold text-red-200">{copy.manualPhoneErr}</p>}
                 </div>
               </div>
-              <div className="mt-2.5 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={copy.refundModeLabel}>
+
+              <div className="mt-3 rounded-2xl bg-white/[0.02] p-3 ring-1 ring-white/[0.07]">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/45">{copy.manualExtrasTitle}</p>
+                  <button
+                    suppressHydrationWarning
+                    type="button"
+                    onClick={addExtra}
+                    disabled={extras.length >= 20}
+                    className="flex min-h-[44px] items-center gap-1 rounded-full bg-white/[0.05] px-3 text-[11px] font-extrabold text-white/70 ring-1 ring-white/10 transition-all hover:bg-white/[0.08] hover:text-white active:scale-[0.98] disabled:opacity-40"
+                  >
+                    <Plus aria-hidden className="h-3.5 w-3.5" />
+                    {copy.manualExtraAddLabel}
+                  </button>
+                </div>
+                <p className="mt-1 text-[11px] font-semibold leading-snug text-white/40">
+                  {lookup === 'player'
+                    ? copy.manualPendingHint
+                    : custPhone.length < 10
+                      ? copy.manualExtrasPhoneHint
+                      : lookup === 'checking' || lookup === 'idle'
+                        ? copy.manualLookupCheckingLabel
+                        : copy.manualNoAccountHint}
+                </p>
+                {extras.length > 0 && (
+                  <ul className="mt-2 space-y-2">
+                    {extras.map((x) => (
+                      <li key={x.id} className="rounded-xl bg-white/[0.03] p-2.5 ring-1 ring-white/[0.06]">
+                        <div className="flex items-start gap-2">
+                          <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_120px]">
+                            <div>
+                              <label className={label} htmlFor={`manual-extra-label-${x.id}`}>
+                                {copy.manualExtraLabel}
+                              </label>
+                              <input
+                                suppressHydrationWarning
+                                id={`manual-extra-label-${x.id}`}
+                                value={x.label}
+                                onChange={(e) => patchExtra(x.id, { label: e.target.value, labelBad: false })}
+                                aria-invalid={x.labelBad}
+                                maxLength={200}
+                                autoComplete="off"
+                                placeholder={copy.manualExtraLabelPlaceholder}
+                                className="mt-1 min-h-[48px] w-full rounded-xl bg-white/[0.04] px-3 text-[14px] font-semibold text-white placeholder:text-white/25 ring-1 ring-white/10 transition-all focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-red aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red"
+                              />
+                              {x.labelBad && (
+                                <p role="alert" className="mt-1 text-[11px] font-bold text-red-200">{copy.manualExtraLabelErr}</p>
+                              )}
+                            </div>
+                            <div>
+                              <label className={label} htmlFor={`manual-extra-amount-${x.id}`}>
+                                {copy.manualExtraAmountLabel}
+                              </label>
+                              <input
+                                suppressHydrationWarning
+                                id={`manual-extra-amount-${x.id}`}
+                                value={x.rupees}
+                                onChange={(e) => patchExtra(x.id, { rupees: e.target.value, amountBad: false })}
+                                aria-invalid={x.amountBad}
+                                inputMode="decimal"
+                                autoComplete="off"
+                                className="mt-1 min-h-[48px] w-full rounded-xl bg-white/[0.04] px-3 text-[14px] font-semibold text-white tabular-nums ring-1 ring-white/10 transition-all focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-red aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red"
+                              />
+                              <p className={`mt-1 text-[10px] font-semibold leading-snug ${x.amountBad ? 'text-red-200' : 'text-white/35'}`}>
+                                {x.amountBad
+                                  ? copy.manualExtraAmountErr
+                                  : extraPaise(x) > 0
+                                    ? `${lookup === 'player' && x.mode === 'pending' ? copy.manualExtrasPendingLabel : copy.manualExtrasPaidLabel} ${inr(extraPaise(x))}`
+                                    : copy.manualExtraAmountHint}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            suppressHydrationWarning
+                            type="button"
+                            onClick={() => removeExtra(x.id)}
+                            aria-label={`${copy.manualExtraRemoveLabel}${x.label ? ` ${x.label}` : ''}`}
+                            className="mt-5 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/40 ring-1 ring-white/10 transition-all hover:bg-red/10 hover:text-red-200 active:scale-[0.97]"
+                          >
+                            <X aria-hidden className="h-4 w-4" />
+                          </button>
+                        </div>
+                        {lookup === 'player' ? (
+                          <div className="mt-2">
+                            <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/35">{copy.manualExtraModeLabel}</p>
+                            <div className="mt-1 grid grid-cols-3 gap-1" role="radiogroup" aria-label={copy.manualExtraModeLabel}>
+                              {(
+                                [
+                                  { id: 'pending', label: copy.manualExtraPendingLabel },
+                                  { id: 'cash', label: copy.manualExtraCashLabel },
+                                  { id: 'online', label: copy.manualExtraOnlineLabel },
+                                ] as const
+                              ).map((m) => (
+                                <button
+                                  key={m.id}
+                                  suppressHydrationWarning
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={x.mode === m.id}
+                                  onClick={() => patchExtra(x.id, { mode: m.id })}
+                                  className={`flex min-h-[44px] items-center justify-center rounded-lg px-1 text-center text-[11px] font-extrabold leading-tight transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+                                    x.mode === m.id
+                                      ? 'bg-red/15 text-white ring-1 ring-red/60'
+                                      : 'bg-white/[0.03] text-white/45 ring-1 ring-white/10 hover:text-white'
+                                  }`}
+                                >
+                                  {m.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="mt-2 text-[11px] font-semibold text-white/40">
+                            {copy.manualExtrasPaidLabel} · {payMode === 'cash' ? copy.refundCashLabel : copy.refundGPayLabel}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <p className={`${label} mt-3`}>{copy.manualPayModeLabel}</p>
+              <div className="mt-1 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={copy.manualPayModeLabel}>
                 {(
                   [
                     { id: 'cash', label: copy.refundCashLabel },
@@ -1537,7 +1900,7 @@ export function SlotsGrid({
                     type="button"
                     role="radio"
                     aria-checked={payMode === m.id}
-                    onClick={() => setPayMode(m.id)}
+                    onClick={() => choosePayMode(m.id)}
                     className={`flex min-h-[52px] items-center justify-center rounded-xl px-2 text-center text-[12px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.98] ${
                       payMode === m.id ? 'bg-red/15 text-white ring-1 ring-red/60' : 'bg-white/[0.03] text-white/55 ring-1 ring-white/10 hover:text-white'
                     }`}
@@ -1548,7 +1911,7 @@ export function SlotsGrid({
               </div>
               {manualFailed && (
                 <p role="alert" className="mt-2.5 rounded-xl bg-red/10 px-3 py-2 text-[12px] font-bold text-red-200 ring-1 ring-red/40">
-                  {copy.manualFailedLabel}
+                  {manualError || copy.manualFailedLabel}
                 </p>
               )}
               <button
@@ -1559,8 +1922,13 @@ export function SlotsGrid({
                 aria-disabled={busy}
                 className="mt-2.5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-red px-5 text-[15px] font-black text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
               >
-                {copy.manualConfirmLabel} <span className="tabular-nums">· {inr(picks.reduce((n, p) => n + p.price, 0))}</span>
+                {copy.manualConfirmLabel} <span className="tabular-nums">· {inr(collectNowPaise)}</span>
               </button>
+              {pendingExtrasPaise > 0 && (
+                <p className="mt-1.5 text-center text-[11px] font-semibold text-teal-200/70 tabular-nums">
+                  + {inr(pendingExtrasPaise)} {copy.manualExtrasPendingLabel}
+                </p>
+              )}
             </div>
           )}
           {cartOpen && doneOrder && (
@@ -1570,6 +1938,11 @@ export function SlotsGrid({
               <p className="mt-1 text-[13px] font-bold text-white/70 tabular-nums">
                 {doneOrder.count} {copy.manualSlotsLabel} · {inr(doneOrder.total)}
               </p>
+              {doneOrder.pending > 0 && (
+                <p className="mt-1 text-[12px] font-semibold text-teal-200/70 tabular-nums">
+                  + {inr(doneOrder.pending)} {copy.manualExtrasPendingLabel}
+                </p>
+              )}
               <div className="mt-2.5 grid grid-cols-2 gap-2">
                 <Link
                   href={`/super-admin/orders/${doneOrder.orderId}`}

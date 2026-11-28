@@ -24,18 +24,21 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 ## Current status — 2026-11-29
 
 - **Working tree:** uncommitted; nothing pushed (owner call).
-- **Verified:** `tsc --noEmit` clean, `eslint` clean, **99/99 tests across 18 files**.
+- **Verified:** `tsc --noEmit` clean, `eslint` clean, **114/114 tests across 20 files**.
 - **Done since the previous log:** smart counter search (name or phone fragment, any date);
   order-status categories (All / Active / Paid / Pending / Cancelled / Refund done with live
   counts); premium one-order cards on the staff Bookings page; truthful **"Not charged"**
   labels for pending charges on closed slots/orders; per-slot Booking cell on Money;
   split-payment labels in CSV/PDF; whole-order restore; exactly-10-digit counter phone;
-  10,000-booking safety cap with a visible truncation notice.
+  10,000-booking safety cap with a visible truncation notice; **counter extras in the sale
+  form** (registered players can leave a line pending in the app, walk-ins pay the whole
+  handover now); **registered phones use the account name** — the typed name is optional and
+  ignored for a player, while a new walk-in still needs a name; **player pay-extra fixed**
+  — a whole-order pay tap now skips cancelled slots instead of 422ing on them.
 - **Still open (small):** hole 10 — a legacy sale with no payment/order row must open its
   slot room instead of `/orders/<booking-id>` (zero affected rows today); hole 11 —
   calendar dots should follow orders, not slots.
-- **Next features:** extra charges inside the counter booking form (one combined sale);
-  bulk payment option B; Phase 6 reschedule + weekly calendar.
+- **Next features:** bulk payment option B; Phase 6 reschedule + weekly calendar.
 - **Blocked:** Razorpay test keys for the Phase 5 exit E2E; the migration (indexes + the
   24-hour `manualIdem` TTL) has **not** been run — owner must say "run migrate".
 - **Live data (29 Nov 2026):** 58 bookings, 74 payments, **0 `orders` rows**, and 50
@@ -1437,6 +1440,47 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   into one PDF payment line; the PDF keeps its A4 cards, legend, and
   no-truncation layout. The export test rebuilds hand tallies and proves the
   files match.
+- **Counter extras inside the sale form (owner: same concept as app-order
+  extras; registered players can pay in the app, walk-ins pay now):**
+  the counter cart now has one **Extra charges** section. On a 10-digit
+  phone a staff-only `GET /api/super-admin/bookings/manual?phone=` lookup
+  marks the sale **Registered player** (account name shown) or **New
+  walk-in**; a lookup failure safely behaves as a walk-in. Each extra is a
+  free label + ₹ amount; a registered player's line can be **Cash now /
+  GPay now / Pay in app later**, while a walk-in's extras are forced to
+  the sale's single hand (cash or GPay) by both UI and server (`no-account`
+  / `extras-method` 422s). The rows are exactly the staff extra-charge
+  shape: order-level charge on the order's first slot (`orderId`),
+  `paymentMode`/`status`, `recordedBy`, ISO time; cash/GPay adds the same
+  captured `chargeId` payment row (no second order id); pending adds no
+  payment and sets `hasPendingCharges` on the first booking. The sale's
+  order row and slot totals stay slot-only — extras remain separate lines,
+  exactly like an extra added immediately after an app order. The cart
+  shows slots + extras + **Collect now** (pending excluded) and the done
+  card names the pending amount. The idempotency fingerprint includes the
+  extras (label/amount/mode), so a replay is safe and a changed cart gets
+  `409 key-mismatch`; extra rows are validated before writing and a failed
+  batch is rolled back. The order row is still the final success marker.
+  **Name rule:** the phone decides it — a registered player's account name
+  wins, the typed name is optional/ignored and the field is shown disabled
+  with the account name; a new walk-in must carry a name (server
+  `customerName` field error). New copy keys fall back to mock (no seed).
+  Tests cover the registered pending/paid shapes, walk-in refusals, lookup,
+  replay and the name rule: **114/114 across 20 files**.
+- **Player could not pay a counter extra when the order had a cancelled slot
+  (owner log: `POST /api/payments/balance` 422 twice):** a whole-order pay
+  tap resolved every booking from the order's payments and rejected the
+  first non-live status, so one cancelled slot blocked the live slots'
+  pending bat charge. New pure `payableTargets` filters whole-order taps to
+  `pending | paid` slots; a single-slot tap on a closed slot still answers
+  422. A route regression test recreates a 3-slot counter sale with one
+  cancelled slot and a ₹600 pending charge: due ₹600, only live booking ids,
+  one fresh charge payment, no charge on the cancelled slot. The player order
+  page now uses the same money-first `orderStatus` and live-only balance/
+  charges, so a mixed order reads Paid when its live slots are paid and never
+  offers a closed-slot charge. The live order
+  `manual-mx0x8o0l-zgv5v53r` matched the shape (3 paid + 1 cancelled; its
+  ₹600 charge is now paid). Checks: **114/114 across 20 files**.
 - **Holes closed in this run:** #1 order charge vanishing; #2 cancel now
   persists and frees unpaid slots; #3 whole-order restore re-checks each
   cancelled slot via `quoteBooking`, restores the free ones and names the
@@ -1451,16 +1495,15 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   open its slot room instead of `/orders/<booking-id>` (zero affected rows
   today); #11 the month calendar dots still follow raw bookings/slots instead
   of order/sale counts.
-- **Verification:** `tsc --noEmit` + `eslint` clean; **99/99 tests across 18
+- **Verification:** `tsc --noEmit` + `eslint` clean; **114/114 tests across 20
   files**; live read-only search proof; the dev server compiled the new
   Tailwind classes. The search is intentionally broad on one digit (nearly
   every phone matches) and paged; 2–3 digits narrow it. The regex scan is
   fine at 58 bookings; an Atlas Search index is the tens-of-thousands answer.
 - **Next actions (owner picks):**
   1. Commit the working tree (no push until owner says).
-  2. Extra charges inside the counter booking form (one combined sale).
-  3. Bulk payment option B (settle several pending orders in one hand).
-  4. Close hole 10, then hole 11.
-  5. Razorpay test keys → Phase 5 exit E2E; live-key swap stays pre-launch.
-  6. Say "run migrate" to apply the indexes + `manualIdem` TTL.
-  7. Phase 6 reschedule + weekly calendar.
+  2. Bulk payment option B (settle several pending orders in one hand).
+  3. Close hole 10, then hole 11.
+  4. Razorpay test keys → Phase 5 exit E2E; live-key swap stays pre-launch.
+  5. Say "run migrate" to apply the indexes + `manualIdem` TTL.
+  6. Phase 6 reschedule + weekly calendar.

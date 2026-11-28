@@ -169,6 +169,17 @@ export async function getUserByPhone(phone) {
   return users.find((u) => u.phone === phone) ?? null
 }
 
+// Players only (never admins). The counter uses this to decide whether a
+// pending extra can be paid in the app, or must be collected now.
+export async function getPlayerByPhone(phone) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const doc = await db.collection('users').findOne({ phone })
+    return doc ? toPlain(doc) : null
+  }
+  return users.find((u) => u.phone === phone) ?? null
+}
+
 // Staff lookup by email. Admins are seeded email-only (migrate); players
 // may also carry an email. Atlas checks both collections.
 export async function getUserByEmail(email) {
@@ -533,6 +544,98 @@ export async function saveCounterRows(bookingDocs, paymentDocs) {
   }
   for (const p of paymentDocs) payments.push(p)
   for (const b of bookingDocs) bookings.push(b)
+}
+
+// Counter extras: one order-level charge per extra, plus (for cash/GPay)
+// the captured payment row the existing staff extra-charge writer makes.
+// `pendingBookingId` is set only when an extra is left for the app; it
+// keeps that paid booking in the active money view.
+export async function saveCounterExtras(chargeDocs, paymentDocs, { pendingBookingId } = {}) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    for (const c of chargeDocs) {
+      await db.collection('extraCharges').insertOne({
+        _id: c.id,
+        bookingId: c.bookingId,
+        ...(c.orderId ? { orderId: c.orderId } : {}),
+        label: c.label,
+        amountPaise: c.amountPaise,
+        recordedBy: c.recordedBy,
+        paymentMode: c.paymentMode,
+        status: c.status,
+        createdAt: c.createdAt,
+      })
+    }
+    for (const p of paymentDocs) {
+      await db.collection('payments').insertOne({
+        _id: p.id,
+        bookingId: p.bookingId,
+        chargeId: p.chargeId,
+        razorpayPaymentId: p.razorpayPaymentId,
+        amountPaise: p.amountPaise,
+        currency: 'INR',
+        status: p.status,
+        method: p.method,
+        createdAt: p.createdAt,
+      })
+    }
+    if (pendingBookingId) {
+      await db.collection('bookings').updateOne({ _id: pendingBookingId }, { $set: { hasPendingCharges: true } })
+    }
+    return
+  }
+  for (const c of chargeDocs) extraCharges.push(extraChargeSchema.parse(c))
+  for (const p of paymentDocs) payments.push(p)
+  if (pendingBookingId) {
+    const bk = bookings.find((x) => x.id === pendingBookingId)
+    if (bk) bk.hasPendingCharges = true
+  }
+}
+
+// Roll back a counter batch that failed halfway. Slot payments are deleted
+// here (a refused sale leaves no money row); Atlas callers may prefer to
+// keep failed slot payments for forensics — this is the counter-safe path.
+/**
+ * @param {{
+ *   bookingIds?: string[],
+ *   paymentIds?: string[],
+ *   chargeIds?: string[],
+ *   chargePaymentIds?: string[],
+ *   orderId?: string | null,
+ * }} [options]
+ */
+export async function removeCounterRows({ bookingIds = [], paymentIds = [], chargeIds = [], chargePaymentIds = [], orderId = null } = {}) {
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    if (paymentIds.length) await db.collection('payments').deleteMany({ _id: { $in: paymentIds } })
+    if (chargePaymentIds.length) await db.collection('payments').deleteMany({ _id: { $in: chargePaymentIds } })
+    if (chargeIds.length) await db.collection('extraCharges').deleteMany({ _id: { $in: chargeIds } })
+    if (bookingIds.length) await db.collection('bookings').deleteMany({ _id: { $in: bookingIds } })
+    if (orderId) await db.collection('orders').deleteOne({ _id: orderId })
+    return
+  }
+  const payIds = new Set([...paymentIds, ...chargePaymentIds])
+  if (payIds.size) {
+    for (let i = payments.length - 1; i >= 0; i -= 1) {
+      if (payIds.has(payments[i].id)) payments.splice(i, 1)
+    }
+  }
+  if (chargeIds.length) {
+    const chargeSet = new Set(chargeIds)
+    for (let i = extraCharges.length - 1; i >= 0; i -= 1) {
+      if (chargeSet.has(extraCharges[i].id)) extraCharges.splice(i, 1)
+    }
+  }
+  if (bookingIds.length) {
+    const bookingSet = new Set(bookingIds)
+    for (let i = bookings.length - 1; i >= 0; i -= 1) {
+      if (bookingSet.has(bookings[i].id)) bookings.splice(i, 1)
+    }
+  }
+  if (orderId) {
+    const at = orders.findIndex((o) => o.id === orderId)
+    if (at >= 0) orders.splice(at, 1)
+  }
 }
 
 export async function getOrderById(orderId) {

@@ -126,9 +126,16 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
     (n: number, b: { paidPaise: number }) => n + b.paidPaise,
     0,
   )
-  const balance = total - paid
+  const liveIds = new Set(
+    (receipt.bookings as Array<{ id: string; status: string }>)
+      .filter((b) => b.status === 'pending' || b.status === 'paid')
+      .map((b) => b.id),
+  )
+  const balance = (receipt.bookings as Array<{ id: string; amountPaise: number; paidPaise: number }>)
+    .filter((b) => liveIds.has(b.id))
+    .reduce((n, b) => n + (b.amountPaise - b.paidPaise), 0)
   const chargesDue = chargeLines
-    .filter((c) => c.status === 'pending')
+    .filter((c) => c.status === 'pending' && liveIds.has((c as { bookingId?: string }).bookingId ?? ''))
     .reduce((n, c) => n + c.amountPaise, 0)
   const dueNow = balance + chargesDue
   // Shut bookings take no more money — the order button below only ever
@@ -139,19 +146,20 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
   )
   const payableDue =
     (receipt.bookings as Array<{ id: string; amountPaise: number; paidPaise: number }>)
-      .filter((b) => !shutIds.has(b.id))
+      .filter((b) => liveIds.has(b.id) && !shutIds.has(b.id))
       .reduce((n, b) => n + (b.amountPaise - b.paidPaise), 0) +
     chargeLines
-      .filter((c) => c.status === 'pending' && !shutIds.has(c.bookingId))
+      .filter(
+        (c) =>
+          c.status === 'pending' &&
+          liveIds.has((c as { bookingId?: string }).bookingId ?? '') &&
+          !shutIds.has((c as { bookingId?: string }).bookingId ?? ''),
+      )
       .reduce((n, c) => n + c.amountPaise, 0)
-  const states = receipt.bookings.map((b: { status: string }) => b.status)
-  const status = states.every((s: string) => s === 'paid')
-    ? 'paid'
-    : states.every((s: string) => s === 'refund-done')
-      ? 'refund-done'
-      : states.every((s: string) => s === 'cancelled' || s === 'refund-done')
-        ? 'cancelled'
-        : 'pending'
+  const { orderStatus } = await import('@/lib/orders.js')
+  const status = orderStatus(
+    receipt.bookings as Array<{ status: string; amountPaise: number; paidPaise: number }>,
+  )
   const cancelNote = (receipt.bookings as Array<{ cancelReason?: string }>)
     .map((b) => b.cancelReason)
     .find((r) => typeof r === 'string' && r.length > 0) ?? null

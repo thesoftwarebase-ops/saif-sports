@@ -100,5 +100,23 @@ describe('manual batch', () => {
     expect(cartFingerprint({ ...base, method: 'gpay' })).not.toBe(cartFingerprint(base))
     expect(cartFingerprint({ ...base, name: 'Ravi' })).not.toBe(cartFingerprint(base))
     expect(cartFingerprint({ ...base, phone: '+919000000002' })).not.toBe(cartFingerprint(base))
+
+    // Extras are part of the cart: their order does not matter, but any
+    // change to label, amount or settlement mode is a different sale.
+    const withExtras = {
+      ...base,
+      extras: [
+        { label: 'Bat', amountPaise: 20000, paymentMode: 'online' },
+        { label: 'Balls', amountPaise: 5000, paymentMode: 'pending' },
+      ],
+    }
+    expect(cartFingerprint(withExtras)).not.toBe(cartFingerprint(base))
+    expect(cartFingerprint({ ...withExtras, extras: [...withExtras.extras].reverse() })).toBe(cartFingerprint(withExtras))
+    expect(
+      cartFingerprint({ ...withExtras, extras: [{ ...withExtras.extras[0], amountPaise: 25000 }, withExtras.extras[1]] }),
+    ).not.toBe(cartFingerprint(withExtras))
+    expect(
+      cartFingerprint({ ...withExtras, extras: [{ ...withExtras.extras[0], paymentMode: 'pending' }, withExtras.extras[1]] }),
+    ).not.toBe(cartFingerprint(withExtras))
   })
 })

@@ -86,17 +86,19 @@ export async function POST(request: Request) {
     if (targets.length === 0) {
       return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
     }
-    for (const t of targets as Array<{ userPhone?: string; status?: string }>) {
+    for (const t of targets as Array<{ userPhone?: string }>) {
       if (t.userPhone !== session.user.phone) {
         return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
       }
-      // Pending always qualifies; paid qualifies with new charges
-      // (added after full payment — the owner-reported case). Settled
-      // or cancelled bookings never reopen.
-      if (t.status !== 'pending' && t.status !== 'paid') {
-        return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
-      }
     }
+    // Whole-order pay: closed slots are history and must not block the
+    // live ones. A single-booking tap on a closed slot is still refused.
+    const { payableTargets } = await import('@/lib/booking-orders.js')
+    const payable = payableTargets(targets as Array<{ status?: string }>, { wholeOrder: !!orderRef })
+    if (payable.error) {
+      return NextResponse.json({ ok: false, code: payable.error }, { status: 422 })
+    }
+    targets = payable.targets as typeof targets
     const { getClosures, getSports, getCourts } = await import('@/data/site')
     const { closureForBlock } = await import('@/lib/closures.js')
     const [allClosures, allSports] = await Promise.all([getClosures(), getSports()])
