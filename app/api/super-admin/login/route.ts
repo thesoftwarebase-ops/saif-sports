@@ -2,14 +2,12 @@ import { NextResponse } from 'next/server'
 import { adminLoginInputSchema } from '@/data/schemas'
 
 /*
- * POST /api/super-admin/login — staff entry (super-admins today; the
- * Phase 6 Admin stakeholder gets its own door later, which is why this
- * route carries the super-admin name, not the generic admin one).
- * Email + password, login-only: no registration path can ever create
- * an admin (seeds come from `npm run migrate`). Same armor as the
- * player login — IP rate limit, per-email lockout (5 wrong → 15-min
- * lock, 423 + Retry-After), audit, CSRF, rotating refresh cookies with
- * the staff role claim.
+ * POST /api/super-admin/login — the staff door. Admins sign in with
+ * phone + password; Super-Admins sign in with email + password. Accounts
+ * are created inside the console, never by self-registration. Same armor
+ * as the player login — IP rate limit, per-identifier lockout (5 wrong →
+ * 15-min lock, 423 + Retry-After), audit, CSRF, rotating refresh cookies
+ * with the staff role claim.
  */
 
 const WINDOW_MS = 60 * 60 * 1000
@@ -29,27 +27,27 @@ function limited(ip: string) {
   return Math.ceil((record.reset - now) / 1000)
 }
 
-// Brute-force guard: 5 wrong passwords per email → 15-minute lock.
+// Brute-force guard: 5 wrong passwords per identity → 15-minute lock.
 // In-memory like the player limits (single-standalone; restarts clear it).
 const MAX_FAILS = 5
 const LOCK_MS = 15 * 60 * 1000
 const locks = new Map<string, { fails: number; lockedUntil: number }>()
 
-function lockRemainingMs(email: string) {
-  const record = locks.get(email)
+function lockRemainingMs(identity: string) {
+  const record = locks.get(identity)
   if (!record) return 0
   return Math.max(0, record.lockedUntil - Date.now())
 }
 
-function registerFail(email: string) {
+function registerFail(identity: string) {
   const now = Date.now()
-  const record = locks.get(email) ?? { fails: 0, lockedUntil: 0 }
+  const record = locks.get(identity) ?? { fails: 0, lockedUntil: 0 }
   record.fails += 1
   if (record.fails >= MAX_FAILS) {
     record.lockedUntil = now + LOCK_MS
     record.fails = 0
   }
-  locks.set(email, record)
+  locks.set(identity, record)
   return Math.max(0, record.lockedUntil - now)
 }
 
@@ -83,18 +81,26 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
-  const email = parsed.data.email
+  const identifier = parsed.data.identifier
+  const isEmail = identifier.includes('@')
+  const { normalizePhone } = await import('@/lib/phone.js')
+  const phone = isEmail ? null : normalizePhone(identifier)
+  if (!isEmail && !phone) {
+    return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+  }
+  const identity = isEmail ? identifier.toLowerCase() : (phone as string)
 
   const { logAudit } = await import('@/lib/audit.js')
-  const { getUserByEmail } = await import('@/data/site')
-  const user = await getUserByEmail(email)
-  // Staff only: players have their own door even if they carry an email.
+  const { getUserByEmail, getUserByPhone } = await import('@/data/site')
+  // Admins use phone + password; Super-Admins use email + password. Players
+  // have their own door even if the identifier collides.
+  const user = isEmail ? await getUserByEmail(identity) : await getUserByPhone(identity)
   if (!user || (user.role !== 'admin' && user.role !== 'super-admin')) {
-    await logAudit({ actor: email, action: 'super-admin-login.no-account' })
+    await logAudit({ actor: identity, action: 'super-admin-login.no-account' })
     return NextResponse.json({ ok: false, code: 'no-account' }, { status: 404 })
   }
 
-  const remaining = lockRemainingMs(email)
+  const remaining = lockRemainingMs(identity)
   if (remaining > 0) {
     const wait = Math.ceil(remaining / 1000)
     const res = NextResponse.json({ ok: false, code: 'locked', retryAfterSecs: wait }, { status: 423 })
@@ -105,18 +111,18 @@ export async function POST(request: Request) {
   const bcrypt = (await import('bcryptjs')).default
   const match = await bcrypt.compare(parsed.data.password, user.passwordHash)
   if (!match) {
-    const lockedFor = registerFail(email)
+    const lockedFor = registerFail(identity)
     if (lockedFor > 0) {
-      await logAudit({ actor: user.id, action: 'super-admin-login.locked', target: email })
+      await logAudit({ actor: user.id, action: 'super-admin-login.locked', target: identity })
       const wait = Math.ceil(lockedFor / 1000)
       const res = NextResponse.json({ ok: false, code: 'locked', retryAfterSecs: wait }, { status: 423 })
       res.headers.set('Retry-After', String(wait))
       return res
     }
-    await logAudit({ actor: user.id, action: 'super-admin-login.fail', target: email })
+    await logAudit({ actor: user.id, action: 'super-admin-login.fail', target: identity })
     return NextResponse.json({ ok: false, code: 'wrong-password' }, { status: 401 })
   }
-  locks.delete(email)
+  locks.delete(identity)
 
   const {
     signAccessToken,
@@ -154,6 +160,6 @@ export async function POST(request: Request) {
   res.headers.append('Set-Cookie', cookie(refreshCookieName(), refresh, 30 * 24 * 3600))
   const { issueCsrfToken } = await import('@/lib/csrf.js')
   res.headers.append('Set-Cookie', `saif_csrf=${issueCsrfToken()}; Path=/; SameSite=Lax; Max-Age=${30 * 24 * 3600}`)
-  await logAudit({ actor: user.id, action: 'super-admin-login.ok', target: email })
+  await logAudit({ actor: user.id, action: 'super-admin-login.ok', target: identity })
   return res
 }

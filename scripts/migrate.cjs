@@ -3,12 +3,10 @@
  *
  * Run: `npm run migrate`
  * - Creates every collection index. Idempotent — safe to re-run.
- * - Seeds the 2 super-admin accounts (env credentials, hashed).
- *
- * Usage: SEED_ADMIN_1_EMAIL=.. SEED_ADMIN_1_PASSWORD=.. \
- *        SEED_ADMIN_2_EMAIL=.. SEED_ADMIN_2_PASSWORD=.. npm run migrate
+ * - Marks the oldest existing Super-Admin as the Main Super-Admin when no
+ *   main exists yet. On a fresh database, run `npm run main-admin` once to
+ *   create the first Main Super-Admin — no credentials live in `.env`.
  */
-const bcrypt = require('bcryptjs')
 const { MongoClient } = require('mongodb')
 
 // Local convenience: load .env when vars aren't already set (production
@@ -55,7 +53,23 @@ async function main() {
   // ── Indexes ──────────────────────────────────────
   await db.collection('users').createIndex({ phone: 1 }, { unique: true })
   await db.collection('users').createIndex({ email: 1 }, { unique: true, sparse: true })
-  await db.collection('admins').createIndex({ email: 1 }, { unique: true })
+  // Admins log in with phone; Super-Admins keep email. Both identifiers are
+  // optional per role, so the unique indexes must be sparse.
+  const adminIndexes = await db.collection('admins').listIndexes().toArray()
+  const emailIndex = adminIndexes.find((ix) => ix.name === 'email_1')
+  if (emailIndex && !emailIndex.sparse) await db.collection('admins').dropIndex('email_1')
+  await db.collection('admins').createIndex({ email: 1 }, { unique: true, sparse: true })
+  await db.collection('admins').createIndex({ phone: 1 }, { unique: true, sparse: true })
+  // Exactly one Main Super-Admin. Existing rows without the field stay out
+  // of the partial index; the promotion below sets the first one.
+  await db.collection('admins').createIndex(
+    { isMainSuperAdmin: 1 },
+    {
+      unique: true,
+      partialFilterExpression: { isMainSuperAdmin: true },
+      name: 'one_main_super_admin',
+    },
+  )
   await db.collection('sports').createIndex({ slug: 1 }, { unique: true })
   await db.collection('courts').createIndex({ sportId: 1, order: 1 })
   await db.collection('slotPrices').createIndex({ courtId: 1, date: 1, slotStart: 1 }, { unique: true })
@@ -142,28 +156,24 @@ async function main() {
     }
   }
 
-  // ── Seed super-admins ────────────────────────────
-  // String _ids (session lookup is an exact _id match — ObjectIds would
-  // never equal the JWT sub string and the login would instantly bounce).
-  const seeds = [
-    { _id: 'admin-1', email: process.env.SEED_ADMIN_1_EMAIL, password: process.env.SEED_ADMIN_1_PASSWORD },
-    { _id: 'admin-2', email: process.env.SEED_ADMIN_2_EMAIL, password: process.env.SEED_ADMIN_2_PASSWORD },
-  ].filter((s) => s.email && s.password)
-
-  for (const { _id, email, password } of seeds) {
-    const existing = await db.collection('admins').findOne({ email })
-    if (!existing) {
-      await db.collection('admins').insertOne({
-        _id,
-        email,
-        passwordHash: await bcrypt.hash(password, 12),
-        role: 'super-admin',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      console.log(`Seeded super-admin: ${email}`)
+  // ── One Main Super-Admin ────────────────────────
+  // Credentials never come from `.env`. On an existing database the oldest
+  // Super-Admin becomes Main; on a fresh database use `npm run main-admin`.
+  const main = await db.collection('admins').findOne({ isMainSuperAdmin: true })
+  if (main) {
+    console.log(`Main Super-Admin: ${main.email}`)
+  } else {
+    const oldest = await db
+      .collection('admins')
+      .findOne({ role: 'super-admin' }, { sort: { createdAt: 1, _id: 1 } })
+    if (oldest) {
+      await db.collection('admins').updateOne(
+        { _id: oldest._id },
+        { $set: { isMainSuperAdmin: true, updatedAt: new Date() } },
+      )
+      console.log(`Marked Main Super-Admin: ${oldest.email}`)
     } else {
-      console.log(`Super-admin already exists: ${email}`)
+      console.log('No Super-Admin yet. Run `npm run main-admin` to create the Main Super-Admin.')
     }
   }
 

@@ -16,6 +16,7 @@ import { authedFetch } from '@/components/lib/authed-fetch'
 export interface Me {
   id: string
   role: string
+  main: boolean
   username: string
   tagline: string
   avatarPath: string | null
@@ -67,6 +68,7 @@ function toMe(data: unknown): Me | null {
     ok?: boolean
     id?: string
     role?: string
+    main?: boolean
     username?: string
     tagline?: string
     avatarPath?: string | null
@@ -77,6 +79,7 @@ function toMe(data: unknown): Me | null {
   return {
     id: typeof d.id === 'string' ? d.id : '',
     role: typeof d.role === 'string' ? d.role : '',
+    main: d.main === true,
     username: typeof d.username === 'string' ? d.username : 'Player',
     tagline: typeof d.tagline === 'string' ? d.tagline : '',
     avatarPath: d.avatarPath ?? null,

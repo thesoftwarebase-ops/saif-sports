@@ -220,7 +220,10 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
         </span>
       </Link>
       <span aria-hidden className="mx-2 mb-4 mt-5 block h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
-      <nav aria-label="Dashboard" className="relative flex flex-col gap-1.5">
+      <nav
+        aria-label="Dashboard"
+        className="relative -mr-1 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1"
+      >
         {tabs.map(({ href, label, icon }) => {
           const Icon = ICONS[icon]
           const active =

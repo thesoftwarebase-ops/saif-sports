@@ -45,7 +45,17 @@ export async function GET() {
   const username = session.user.username ?? session.user.email ?? 'Player'
   const tagline = typeof session.user.tagline === 'string' ? session.user.tagline : ''
   const res = NextResponse.json(
-    { ok: true, id: session.user.id, role: session.role, username, tagline, avatarPath, avatarBg: session.user.avatarBg ?? null, bgSwatch },
+    {
+      ok: true,
+      id: session.user.id,
+      role: session.role,
+      main: session.user.isMainSuperAdmin === true,
+      username,
+      tagline,
+      avatarPath,
+      avatarBg: session.user.avatarBg ?? null,
+      bgSwatch,
+    },
     { status: 200 },
   )
   if (healed) {

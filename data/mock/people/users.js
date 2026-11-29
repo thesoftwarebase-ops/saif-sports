@@ -1,6 +1,7 @@
 // Mock users. Shape mirrors the `users` + `admins` collections.
 // Password hashes use bcryptjs (cost 10 in mock; cost 12 in production).
-// The 2 seeded super-admins are created by scripts/migrate.cjs.
+// Super-admins are created by `npm run main-admin` (first Main) and then by
+// the Main Super-Admin in Settings; no credentials live in `.env`.
 
 import bcrypt from 'bcryptjs'
 

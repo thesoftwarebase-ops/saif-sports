@@ -1,28 +1,27 @@
-// Mock Super-Admin login page content. Staff entry only — login-only, no
-// registration path can ever create an admin. Email + password (admins are
-// seeded with email in Atlas, never a phone number).
+// Mock staff login page content. Admins sign in with phone + password;
+// Super-Admins sign in with email + password. Login-only, never self-created.
 
 export const superAdminLoginPage = {
   eyebrow: 'Staff only',
-  heading: 'Super-admin login.',
-  subheading: 'The keys to the catalog, settings, and dashboards.',
+  heading: 'Staff login.',
+  subheading: 'Admins use phone + password. Super-Admins use email + password.',
   form: {
-    emailLabel: 'Email address',
-    emailPlaceholder: 'Your admin email',
+    emailLabel: 'Phone or email',
+    emailPlaceholder: 'Admin phone or Super-Admin email',
     passwordLabel: 'Password',
     passwordPlaceholder: 'Your password',
     submitLabel: 'Log in',
     sendingLabel: 'Logging in…',
     showPasswordLabel: 'Show password',
     hidePasswordLabel: 'Hide password',
-    invalidEmailLabel: 'Enter a valid email address',
+    invalidEmailLabel: 'Enter a valid phone number or email address',
     requiredLabel: 'Required',
   },
   outcome: {
     failureHeading: 'Could not log in.',
     failureBody: 'Something went wrong on our side. Try again in a bit.',
     slowDownLabel: 'Too many tries — wait a bit and retry.',
-    noAccountLabel: 'No admin on that email.',
+    noAccountLabel: 'No staff account on that phone or email.',
     wrongPasswordLabel: 'Wrong password. Try again.',
     lockedLabel: 'Too many wrong tries — locked for 15 minutes.',
     successHeading: 'Welcome back, chief.',

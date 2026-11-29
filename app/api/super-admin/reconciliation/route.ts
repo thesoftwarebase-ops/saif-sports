@@ -112,8 +112,14 @@ export async function GET(request: Request) {
     const db = await getDb()
     const from = `${month}-01`
     const to = `${month}-${String(last).padStart(2, '0')}`
-    const bookDocs = (await db.collection('bookings').find({ date: { $gte: from, $lte: to } }).toArray()) as Array<Record<string, unknown>>
-    const books = bookDocs.map((d) => ({
+    // Independent reads run together: the month's bookings, its shutdowns,
+    // and the catalog map do not need each other.
+    const [bookDocs, shutDocs, named] = await Promise.all([
+      db.collection('bookings').find({ date: { $gte: from, $lte: to } }).toArray(),
+      db.collection('closures').find({ date: { $gte: from, $lte: to } }).toArray(),
+      catalogMaps(),
+    ])
+    const books = (bookDocs as Array<Record<string, unknown>>).map((d) => ({
       id: String(d._id),
       date: d.date as string,
       sportSlug: d.sportSlug as string,
@@ -127,22 +133,75 @@ export async function GET(request: Request) {
       customerName: d.customerName as string,
     }))
     const ids = books.map((b) => b.id)
-    const payDocs = (ids.length > 0 ? await db.collection('payments').find({ bookingId: { $in: ids } }).toArray() : []) as Array<Record<string, unknown>>
-    const chargeDocs = (ids.length > 0 ? await db.collection('extraCharges').find({ bookingId: { $in: ids } }).toArray() : []) as Array<Record<string, unknown>>
-    const refundDocs = (ids.length > 0 ? await db.collection('refunds').find({ bookingId: { $in: ids } }).toArray() : []) as Array<Record<string, unknown>>
-    const shutDocs = (await db.collection('closures').find({ date: { $gte: from, $lte: to } }).toArray()) as Array<Record<string, unknown>>
-    const named = await catalogMaps()
-    const P = payDocs.map((p) => ({ bookingId: p.bookingId as string, amountPaise: p.amountPaise as number, status: p.status as string, method: p.method as string }))
-    const X = chargeDocs.map((c) => ({ bookingId: c.bookingId as string, amountPaise: c.amountPaise as number, status: c.status as string, paymentMode: c.paymentMode as string }))
-    const R = refundDocs.map((r) => ({ bookingId: r.bookingId as string, amountPaise: r.amountPaise as number, method: r.method as string }))
-    const C = shutDocs.map((c) => ({ date: c.date as string, sport: (c.sport ?? null) as string | null, court: (c.court ?? null) as string | null, start: (c.start ?? null) as string | null, end: (c.end ?? null) as string | null }))
+    const [payDocs, chargeDocs, refundDocs] = await Promise.all([
+      ids.length > 0 ? db.collection('payments').find({ bookingId: { $in: ids } }).toArray() : [],
+      ids.length > 0 ? db.collection('extraCharges').find({ bookingId: { $in: ids } }).toArray() : [],
+      ids.length > 0 ? db.collection('refunds').find({ bookingId: { $in: ids } }).toArray() : [],
+    ])
+    const P = (payDocs as Array<Record<string, unknown>>).map((p) => ({
+      bookingId: p.bookingId as string,
+      amountPaise: p.amountPaise as number,
+      status: p.status as string,
+      method: p.method as string,
+    }))
+    const X = (chargeDocs as Array<Record<string, unknown>>).map((c) => ({
+      bookingId: c.bookingId as string,
+      amountPaise: c.amountPaise as number,
+      status: c.status as string,
+      paymentMode: c.paymentMode as string,
+    }))
+    const R = (refundDocs as Array<Record<string, unknown>>).map((r) => ({
+      bookingId: r.bookingId as string,
+      amountPaise: r.amountPaise as number,
+      method: r.method as string,
+    }))
+    const C = (shutDocs as Array<Record<string, unknown>>).map((c) => ({
+      date: c.date as string,
+      sport: (c.sport ?? null) as string | null,
+      court: (c.court ?? null) as string | null,
+      start: (c.start ?? null) as string | null,
+      end: (c.end ?? null) as string | null,
+    }))
+    // Bucket once, then tally each day from its own rows. The old loop
+    // filtered the whole month's arrays 28-31 times (and tallyDay rescanned
+    // payments/charges/refunds per day) — same math, far less CPU.
+    type DayBucket = {
+      bookings: typeof books
+      payments: typeof P
+      charges: typeof X
+      refunds: typeof R
+    }
+    const buckets = new Map<string, DayBucket>()
+    const bucket = (dateKey: string) => {
+      let row = buckets.get(dateKey)
+      if (!row) {
+        row = { bookings: [], payments: [], charges: [], refunds: [] }
+        buckets.set(dateKey, row)
+      }
+      return row
+    }
+    const dateOfBooking = new Map(books.map((b) => [b.id, b.date]))
+    for (const b of books) bucket(b.date).bookings.push(b)
+    for (const p of P) {
+      const dateKey = dateOfBooking.get(p.bookingId)
+      if (dateKey) bucket(dateKey).payments.push(p)
+    }
+    for (const c of X) {
+      const dateKey = dateOfBooking.get(c.bookingId)
+      if (dateKey) bucket(dateKey).charges.push(c)
+    }
+    for (const r of R) {
+      const dateKey = dateOfBooking.get(r.bookingId)
+      if (dateKey) bucket(dateKey).refunds.push(r)
+    }
     for (let d = 1; d <= last; d++) {
       const iso = `${month}-${String(d).padStart(2, '0')}`
+      const rows = buckets.get(iso)
       const tally = tallyDay(
-        books.filter((b) => b.date === iso),
-        P,
-        X,
-        R,
+        rows?.bookings ?? [],
+        rows?.payments ?? [],
+        rows?.charges ?? [],
+        rows?.refunds ?? [],
         C,
         named.map,
       )

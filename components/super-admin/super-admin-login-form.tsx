@@ -1,8 +1,8 @@
 'use client'
 
 /*
- * Super-admin login form: email + password, login-only. No register
- * switch exists on purpose — admins are seeded, never self-created.
+ * Staff login form: Admins use phone + password; Super-Admins use email +
+ * password. Login-only — accounts are created inside the console.
  * Server re-validates everything (client checks are courtesy only).
  * Every word arrives via props — nothing hardcoded.
  */
@@ -47,7 +47,7 @@ export function SuperAdminLoginForm({
   outcome: SuperAdminOutcomeCopy
 }) {
   const router = useRouter()
-  const [email, setEmail] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -60,8 +60,12 @@ export function SuperAdminLoginForm({
     e.preventDefault()
     if (busy) return
     const next: Record<string, string> = {}
-    if (!email.trim()) next.email = form.requiredLabel
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = form.invalidEmailLabel
+    const value = identifier.trim()
+    const digits = value.replace(/\D/g, '')
+    const validIdentifier =
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || (digits.length >= 10 && digits.length <= 15)
+    if (!value) next.identifier = form.requiredLabel
+    else if (!validIdentifier) next.identifier = form.invalidEmailLabel
     if (!password) next.password = form.requiredLabel
     setErrors(next)
     if (Object.keys(next).length > 0) return
@@ -73,7 +77,7 @@ export function SuperAdminLoginForm({
       const res = await authedFetch('/api/super-admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ identifier: value, password }),
       })
       if (res.status === 423) {
         const data = await res.json().catch(() => null)
@@ -100,9 +104,10 @@ export function SuperAdminLoginForm({
         setBusy(false)
         return
       }
+      const data = await res.json().catch(() => null)
       setBusy(false)
       toast.show({ title: outcome.successHeading, body: outcome.successBody, tone: 'success' })
-      router.push('/super-admin')
+      router.push(data?.role === 'admin' ? '/super-admin/bookings' : '/super-admin/money')
     } catch {
       setFailed(true)
       setBusy(false)
@@ -130,19 +135,19 @@ export function SuperAdminLoginForm({
                 {form.emailLabel}
               </span>
               <input
-                type="email"
-                name="email"
+                type="text"
+                name="identifier"
                 autoComplete="username"
-                inputMode="email"
+                inputMode="text"
                 enterKeyHint="next"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
                 placeholder={form.emailPlaceholder}
-                aria-invalid={Boolean(errors.email)}
+                aria-invalid={Boolean(errors.identifier)}
                 suppressHydrationWarning
-                className={inputClass(Boolean(errors.email))}
+                className={inputClass(Boolean(errors.identifier))}
               />
-              {errors.email && <span className="mt-1.5 block text-[13px] font-bold text-red-300">{errors.email}</span>}
+              {errors.identifier && <span className="mt-1.5 block text-[13px] font-bold text-red-300">{errors.identifier}</span>}
             </label>
             <label className="mt-4 block">
               <span className="mb-1.5 block text-[13px] font-extrabold uppercase tracking-[0.14em] text-white/55">

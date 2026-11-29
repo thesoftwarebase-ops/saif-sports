@@ -75,10 +75,33 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   and a blocked Live attempt. **136/136 tests across 22 files**, including vault
   round-trip, secret save/keep/clear, webhook URL editing, and Mock/Live coverage.
 - **Env cleanup:** `.env`/`.env.example` now keep only `NEXT_PUBLIC_APP_URL`,
-  `DATA_PROVIDER`, MongoDB, JWT/CSRF/vault boot secrets, and the optional one-time
-  seed accounts. Removed `NODE_ENV`, unused `NEXT_PUBLIC_APP_NAME` /
-  `NEXT_PUBLIC_VENUE_AREA`, the TTL overrides (defaults are 15m/30d), stale provider
-  comments, and a stray `\` line. Every provider key now comes from the dashboard.
+  `DATA_PROVIDER`, MongoDB, JWT/CSRF/vault boot secrets. Removed `NODE_ENV`, unused
+  `NEXT_PUBLIC_APP_NAME` / `NEXT_PUBLIC_VENUE_AREA`, the TTL overrides (defaults are
+  15m/30d), stale provider comments, seed-admin credentials, and a stray `\` line.
+  Every provider key now comes from the dashboard; the first Main Super-Admin is
+  created once with `npm run main-admin`, never from `.env`.
+- **Super-Admin team:** new `/super-admin/super-admins` page (main-only) with the
+  Main spotlight, team list, create, edit and remove. The Main can override its own
+  email/password; other Super-Admins can be edited/removed, the Main cannot be
+  removed. Passwords are hashed and accepted from 8 characters. `superadmin1@gmail.com`
+  is the current Main. The nav is now **Money → Sports → Bookings → Players →
+  Super Admins → Settings**, and a successful staff login lands on **Money**.
+- **Admin accounts + clean console landing:** `/super-admin/admins` (Super-Admin only) now
+  creates/edits/removes role `admin` accounts through `/api/super-admin/admin-accounts`.
+  Admins log in at the same staff door with **email + password**, land on **Bookings**,
+  and see only Sports / Bookings / Players; Money, Settings, Admins, Super-Admins and
+  Site Config stay Super-Admin-only. The Admins page uses a two-column list + create
+  panel with the same 8-character password floor, hashed at rest and never returned.
+  `/super-admin` now routes by role: Super-Admin → Money, Admin → Bookings. The sidebar
+  nav is independently scrollable on desktop and in the mobile drawer, with identity
+  and Logout pinned.
+- **Performance pass:** the month reconciliation buckets each month's rows once
+  instead of filtering the whole month 28–31 times, runs independent database reads
+  in parallel, and keeps the same tallies (verified old-vs-new identical). Admin
+  create/update hash and uniqueness-check in parallel and return only the changed
+  row instead of re-listing the team. A stale Atlas primary now resets the Mongo
+  client and retries once instead of poisoning every request until restart. Vite's
+  test cache moved to the OS temp folder so Turbopack no longer watches it.
 - **Still open (small):** hole 10 — a legacy sale with no payment/order row must open its
   slot room instead of `/orders/<booking-id>` (zero affected rows today); hole 11 —
   calendar dots should follow orders, not slots. Data hygiene: five old 22 Nov

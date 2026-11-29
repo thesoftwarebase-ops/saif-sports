@@ -166,7 +166,7 @@ export async function getUserByPhone(phone) {
       (await db.collection('admins').findOne({ phone }))
     return doc ? toPlain(doc) : null
   }
-  return users.find((u) => u.phone === phone) ?? null
+  return users.find((u) => u.phone === phone) ?? admins.find((a) => a.phone === phone) ?? null
 }
 
 // Players only (never admins). The counter uses this to decide whether a
@@ -180,8 +180,9 @@ export async function getPlayerByPhone(phone) {
   return users.find((u) => u.phone === phone) ?? null
 }
 
-// Staff lookup by email. Admins are seeded email-only (migrate); players
-// may also carry an email. Atlas checks both collections.
+// Staff lookup by email. Admins are created by the Main Super-Admin (or the
+// one-time bootstrap script); players may also carry an email. Atlas checks
+// both collections.
 export async function getUserByEmail(email) {
   if (provider() === 'atlas') {
     const db = await getDb()
@@ -217,6 +218,88 @@ export async function getUserById(id) {
     return null
   }
   return users.find((u) => u.id === id) ?? admins.find((a) => a.id === id) ?? null
+}
+
+// Super-Admin team list. Never returns password hashes. The Main
+// Super-Admin sorts first so the console shows who owns the role.
+export async function getSuperAdmins() {
+  const shape = (doc) => {
+    const plain = toPlain(doc)
+    return {
+      id: plain.id,
+      username: plain.username ?? '',
+      email: plain.email ?? '',
+      isMainSuperAdmin: plain.isMainSuperAdmin === true,
+      createdAt:
+        plain.createdAt instanceof Date
+          ? plain.createdAt.toISOString()
+          : (plain.createdAt ?? null),
+    }
+  }
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db
+      .collection('admins')
+      .find({ role: 'super-admin' })
+      .sort({ isMainSuperAdmin: -1, createdAt: 1 })
+      .toArray()
+    return docs.map(shape)
+  }
+  return admins
+    .filter((a) => a.role === 'super-admin')
+    .sort((a, b) => Number(b.isMainSuperAdmin === true) - Number(a.isMainSuperAdmin === true))
+    .map(shape)
+}
+
+// Player directory: safe fields only, never the password/security hashes.
+export async function getPlayers(limit = 300) {
+  const shape = (doc) => {
+    const plain = toPlain(doc)
+    return {
+      id: plain.id,
+      username: plain.username ?? 'Player',
+      phone: plain.phone ?? '',
+      email: plain.email ?? '',
+      tagline: plain.tagline ?? '',
+      createdAt:
+        plain.createdAt instanceof Date ? plain.createdAt.toISOString() : (plain.createdAt ?? null),
+    }
+  }
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db
+      .collection('users')
+      .find({ role: 'player' })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .toArray()
+    return docs.map(shape)
+  }
+  return users.filter((user) => user.role === 'player').slice(0, limit).map(shape)
+}
+
+// Admin accounts (role `admin`) — leadership above players, below Super-Admins.
+export async function getAdmins() {
+  const shape = (doc) => {
+    const plain = toPlain(doc)
+    return {
+      id: plain.id,
+      username: plain.username ?? '',
+      phone: plain.phone ?? '',
+      createdAt:
+        plain.createdAt instanceof Date ? plain.createdAt.toISOString() : (plain.createdAt ?? null),
+    }
+  }
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const docs = await db
+      .collection('admins')
+      .find({ role: 'admin' })
+      .sort({ createdAt: 1 })
+      .toArray()
+    return docs.map(shape)
+  }
+  return admins.filter((admin) => admin.role === 'admin').map(shape)
 }
 
 // ── Bookings + payments ──────────────────────────────
@@ -939,7 +1022,12 @@ export async function getUi() {
     const db = await getDb()
     const doc = await db.collection('settings').findOne({ _id: 'ui' })
     if (!doc) throw new Error('ui strings document is missing')
-    return uiSchema.parse(mergeUi(ui, toPlain(doc).ui))
+    const merged = mergeUi(ui, toPlain(doc).ui)
+    // Nav is code-owned: labels, icons, order and role visibility ship with
+    // the build. Older database UI docs still carry retired tabs ("Console",
+    // the old /super-admin landing), so never let them re-enter the menu.
+    merged.staffTabs = ui.staffTabs ?? []
+    return uiSchema.parse(merged)
   }
   return uiSchema.parse(ui)
 }

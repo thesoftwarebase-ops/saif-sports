@@ -13,9 +13,8 @@ export default async function SuperAdminMoneyPage() {
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
   const session =
     (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
-  if (!session || session.role !== 'super-admin') {
-    redirect(session ? '/dashboard' : '/super-admin/login')
-  }
+  if (!session) redirect('/super-admin/login')
+  if (session.role !== 'super-admin') redirect('/super-admin/bookings')
 
   const ui = await getUi()
   const m = ui.money

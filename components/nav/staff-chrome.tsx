@@ -12,7 +12,20 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { ClipboardList, IndianRupee, LayoutDashboard, LogOut, Menu, Settings, Trophy, X } from 'lucide-react'
+import {
+  ClipboardList,
+  Globe2,
+  IndianRupee,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings,
+  ShieldCheck,
+  Trophy,
+  UserCog,
+  Users,
+  X,
+} from 'lucide-react'
 import { toast } from '@/components/ui/toaster'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { getMe } from '@/components/lib/me'
@@ -22,13 +35,19 @@ const ICONS = {
   sports: Trophy,
   bookings: ClipboardList,
   money: IndianRupee,
+  players: Users,
+  admins: UserCog,
+  superAdmins: ShieldCheck,
   settings: Settings,
+  siteConfig: Globe2,
 } as const
 
 export interface StaffTab {
   href: string
   label: string
   icon: keyof typeof ICONS
+  mainOnly?: boolean
+  superOnly?: boolean
 }
 
 export interface StaffChromeCopy {
@@ -38,6 +57,7 @@ export interface StaffChromeCopy {
   drawerLabel: string
   roleAdminLabel: string
   roleSuperAdminLabel: string
+  roleMainSuperAdminLabel: string
   logoutLabel: string
   logoutToastTitle: string
   logoutToastBody: string
@@ -46,6 +66,7 @@ export interface StaffChromeCopy {
 interface StaffMe {
   username: string
   role: string
+  main: boolean
 }
 
 function useStaffMe() {
@@ -63,6 +84,7 @@ function useStaffMe() {
             return {
               username: parsed.username,
               role: typeof parsed?.role === 'string' ? parsed.role : '',
+              main: parsed?.main === true,
             }
           }
         }
@@ -85,7 +107,7 @@ function useStaffMe() {
     getMe()
       .then((me) => {
         if (!live || !me) return
-        const next = { username: me.username, role: me.role }
+        const next = { username: me.username, role: me.role, main: me.main }
         setMe(next)
         try {
           const prev = readCache()
@@ -170,10 +192,22 @@ function IdentityCard({ me, roleLabel }: { me: StaffMe | null; roleLabel: string
   )
 }
 
-function TabList({ tabs, pathname }: { tabs: StaffTab[]; pathname: string }) {
+function TabList({
+  tabs,
+  pathname,
+  main,
+  superAdmin,
+}: {
+  tabs: StaffTab[]
+  pathname: string
+  main: boolean
+  superAdmin: boolean
+}) {
   return (
     <>
-      {tabs.map(({ href, label, icon }) => {
+      {tabs
+        .filter((tab) => (!tab.mainOnly || main) && (!tab.superOnly || superAdmin))
+        .map(({ href, label, icon }) => {
         const Icon = ICONS[icon]
         // The console root matches exactly only — prefix matching here
         // would light it up on every staff page at once.
@@ -234,6 +268,7 @@ function LogoutRow({
 function roleLabelFor(me: StaffMe | null, copy: StaffChromeCopy) {
   if (!me) return copy.roleSuperAdminLabel
   if (me.role === 'admin') return copy.roleAdminLabel
+  if (me.main) return copy.roleMainSuperAdminLabel
   return copy.roleSuperAdminLabel
 }
 
@@ -269,8 +304,16 @@ export function StaffSidebar({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChro
         </div>
       </div>
       <span aria-hidden className="mx-2 mb-4 mt-5 block h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
-      <nav aria-label={copy.drawerLabel} className="relative flex flex-col gap-1.5">
-        <TabList tabs={tabs} pathname={pathname} />
+      <nav
+        aria-label={copy.drawerLabel}
+        className="relative -mr-1 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1"
+      >
+        <TabList
+          tabs={tabs}
+          pathname={pathname}
+          main={me?.main === true}
+          superAdmin={me?.role === 'super-admin'}
+        />
       </nav>
       <span aria-hidden className="mx-2 mb-4 mt-4 block h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
       <div className="relative">
@@ -389,8 +432,16 @@ export function StaffChrome({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChrom
               </button>
             </div>
           </div>
-          <nav aria-label={copy.drawerLabel} className="mt-4 flex flex-col gap-1.5 px-4">
-            <TabList tabs={tabs} pathname={pathname} />
+          <nav
+            aria-label={copy.drawerLabel}
+            className="mt-4 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain px-4 pb-2"
+          >
+            <TabList
+              tabs={tabs}
+              pathname={pathname}
+              main={me?.main === true}
+              superAdmin={me?.role === 'super-admin'}
+            />
           </nav>
           <div className="mt-auto px-4 pb-6 pt-4">
             <span aria-hidden className="mb-4 block h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
