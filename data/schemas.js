@@ -116,6 +116,60 @@ export const settingsWriteInputSchema = z
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'empty-patch' })
 
+// Super-Admin integrations: one section per save. Secrets are optional
+// write-only values; blank keeps the saved one. `clearSecrets` explicitly
+// removes a saved value so the environment fallback can take over.
+export const integrationSaveSchema = z.discriminatedUnion('section', [
+  z.object({
+    section: z.literal('payments'),
+    values: z
+      .object({
+        keyId: z.string().trim().max(300).optional(),
+        keySecret: z.string().max(500).optional(),
+        webhookSecret: z.string().max(500).optional(),
+        webhookUrl: z.string().trim().max(500).optional(),
+        clearSecrets: z.array(z.enum(['keySecret', 'webhookSecret'])).max(2).optional(),
+      })
+      .strict(),
+  }),
+  z.object({
+    section: z.literal('notifications'),
+    values: z
+      .object({
+        adminPhone: z.string().trim().max(40).optional(),
+        token: z.string().max(1000).optional(),
+        phoneId: z.string().trim().max(100).optional(),
+        businessAccountId: z.string().trim().max(100).optional(),
+        otpTemplate: z.string().trim().max(100).optional(),
+        confirmationTemplate: z.string().trim().max(100).optional(),
+        otpExpiryMinutes: z.coerce.number().int().min(1).max(30).optional(),
+        clearSecrets: z.array(z.enum(['token'])).max(1).optional(),
+      })
+      .strict(),
+  }),
+  z.object({
+    section: z.literal('media'),
+    values: z
+      .object({
+        publicKey: z.string().trim().max(300).optional(),
+        privateKey: z.string().max(500).optional(),
+        urlEndpoint: z.string().trim().max(500).optional(),
+        clearSecrets: z.array(z.enum(['privateKey'])).max(1).optional(),
+      })
+      .strict(),
+  }),
+  z.object({
+    section: z.literal('email'),
+    values: z
+      .object({
+        accessKey: z.string().max(500).optional(),
+        toEmail: z.string().trim().max(300).optional(),
+        clearSecrets: z.array(z.enum(['accessKey'])).max(1).optional(),
+      })
+      .strict(),
+  }),
+])
+
 // Auth.
 
 export const securityQuestionSchema = z.object({
@@ -1027,6 +1081,81 @@ export const uiSchema = z.object({
     logoutLabel: z.string().max(50),
     logoutToastTitle: z.string().max(100),
     logoutToastBody: z.string().max(200),
+    integrations: z.object({
+      heading: z.string().max(100),
+      body: z.string().max(500),
+      encryptionNote: z.string().max(300),
+      revealHint: z.string().max(200),
+      vaultWarning: z.string().max(300),
+      lastSaved: z.string().max(50),
+      never: z.string().max(50),
+      saveLabel: z.string().max(50),
+      savingLabel: z.string().max(50),
+      importLabel: z.string().max(50),
+      importingLabel: z.string().max(50),
+      importedTitle: z.string().max(100),
+      importedEmptyLabel: z.string().max(200),
+      savedTitle: z.string().max(100),
+      savedBody: z.string().max(200),
+      failedLabel: z.string().max(200),
+      testLabel: z.string().max(50),
+      testingLabel: z.string().max(50),
+      testOkTitle: z.string().max(100),
+      testOkBody: z.string().max(200),
+      testFailedTitle: z.string().max(100),
+      testFailedBody: z.string().max(200),
+      testHint: z.string().max(200),
+      testMissingLabel: z.string().max(200),
+      testNetworkLabel: z.string().max(200),
+      testRejectedLabel: z.string().max(200),
+      configuredLabel: z.string().max(50),
+      environmentLabel: z.string().max(50),
+      missingLabel: z.string().max(50),
+      secretHint: z.string().max(200),
+      clearLabel: z.string().max(50),
+      clearPendingLabel: z.string().max(100),
+      providerLabel: z.string().max(50),
+      mockLabel: z.string().max(50),
+      liveLabel: z.string().max(50),
+      modeMockHint: z.string().max(200),
+      modeLiveHint: z.string().max(200),
+      modeBlockedLabel: z.string().max(200),
+      adapterPendingLabel: z.string().max(200),
+      webhookUrlLabel: z.string().max(50),
+      webhookUrlHint: z.string().max(300),
+      copyLabel: z.string().max(50),
+      copiedLabel: z.string().max(50),
+      noTestLabel: z.string().max(200),
+      tabs: z.object({
+        payments: z.string().max(50),
+        notifications: z.string().max(50),
+        media: z.string().max(50),
+        email: z.string().max(50),
+      }),
+      sections: z.object({
+        payments: z.object({ title: z.string().max(100), body: z.string().max(300) }),
+        notifications: z.object({ title: z.string().max(100), body: z.string().max(300) }),
+        media: z.object({ title: z.string().max(100), body: z.string().max(300) }),
+        email: z.object({ title: z.string().max(100), body: z.string().max(300) }),
+      }),
+      fields: z.object({
+        keyId: z.string().max(100),
+        keySecret: z.string().max(100),
+        webhookSecret: z.string().max(100),
+        adminPhone: z.string().max(100),
+        token: z.string().max(100),
+        phoneId: z.string().max(100),
+        businessAccountId: z.string().max(100),
+        otpTemplate: z.string().max(100),
+        confirmationTemplate: z.string().max(100),
+        otpExpiry: z.string().max(100),
+        publicKey: z.string().max(100),
+        privateKey: z.string().max(100),
+        urlEndpoint: z.string().max(100),
+        accessKey: z.string().max(100),
+        toEmail: z.string().max(100),
+      }),
+    }),
   }),
   money: z.object({
     heading: z.string().max(50),
@@ -1172,6 +1301,7 @@ export const uiSchema = z.object({
     perSlotLabel: z.string().max(50),
     bookLabel: z.string().max(50),
     pendingTitle: z.string().max(100),
+    pendingOrdersLabel: z.string().max(50),
     pendingEmptyLabel: z.string().max(200),
     pendingViewLabel: z.string().max(50),
     pickDateLabel: z.string().max(100),
@@ -1232,11 +1362,19 @@ export const uiSchema = z.object({
     balanceLabel: z.string().max(50),
     orderLabel: z.string().max(50),
     payBalanceLabel: z.string().max(50),
+    payAllHint: z.string().max(150),
     payUnpaidPre: z.string().max(100),
     payUnpaidPost: z.string().max(200),
     paymentsTitle: z.string().max(100),
+    slotsHeading: z.string().max(100),
     totalBalanceLabel: z.string().max(50),
     cancelReasonLabel: z.string().max(50),
+    slotsTotalLabel: z.string().max(50),
+    slotsPaidLabel: z.string().max(50),
+    extrasPaidLabel: z.string().max(50),
+    totalCollectedLabel: z.string().max(50),
+    notChargedLabel: z.string().max(50),
+    keptLabel: z.string().max(50),
   }),
   profile: z.object({
     avatarHeading: z.string().max(100),
@@ -1311,10 +1449,17 @@ export const uiSchema = z.object({
   stubs: z.object({
     login: z.object({ heading: z.string().max(200), body: z.string().max(500) }),
     pending: z.object({
+      eyebrow: z.string().max(50),
       heading: z.string().max(200),
       body: z.string().max(500),
       owedTitle: z.string().max(100),
+      toPayTitle: z.string().max(100),
       upcomingTitle: z.string().max(100),
+      paidUpcomingTitle: z.string().max(100),
+      shutTitle: z.string().max(100),
+      ordersLabel: z.string().max(50),
+      orderSingularLabel: z.string().max(50),
+      slotSingularLabel: z.string().max(50),
       paidLabel: z.string().max(50),
       balanceLabel: z.string().max(50),
       historyTitle: z.string().max(100),
@@ -1323,6 +1468,21 @@ export const uiSchema = z.object({
       unpaidPre: z.string().max(100),
       unpaidPost: z.string().max(200),
       shutBadgeLabel: z.string().max(100),
+      extrasPaidLabel: z.string().max(50),
+      totalCollectedLabel: z.string().max(50),
+      keptLabel: z.string().max(50),
+      dueNowLabel: z.string().max(50),
+      overdueLabel: z.string().max(50),
+      paidInFullLabel: z.string().max(50),
+      settledLabel: z.string().max(50),
+      includesExtrasLabel: z.string().max(50),
+      filterLabel: z.string().max(50),
+      paidChipLabel: z.string().max(50),
+      shutChipLabel: z.string().max(50),
+      emptyToPayLabel: z.string().max(200),
+      emptyPaidLabel: z.string().max(200),
+      emptyShutLabel: z.string().max(200),
+      emptyHistoryLabel: z.string().max(200),
     }),
     profile: z.object({ heading: z.string().max(200) }),
     notFound: z.object({

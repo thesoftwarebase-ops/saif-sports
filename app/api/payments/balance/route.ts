@@ -3,16 +3,46 @@ import { cookies } from 'next/headers'
 import crypto from 'node:crypto'
 
 /*
- * POST /api/payments/balance — pay the remainder of one booking.
+ * POST /api/payments/balance — pay a whole order, or a legacy booking
+ * that has no order.
  *
- * Body: { bookingId }. Validates ownership, pending status, and a real
- * balance, refuses when a payment is already in flight (409), then mints
- * a fresh order for exactly the balance + one created payment via the
- * adapter. Shut-covered bookings are never charged: single taps get a 422,
- * whole orders simply leave them out. Settles through the SAME
- * applyCapture()/webhook path as every other payment — this route never
- * moves money itself.
+ * Body: { orderId } for an app order, or { bookingId } only for a legacy
+ * booking with no order id. The order is the payment unit: a booking that
+ * belongs to an order can never be topped up on its own. Validates
+ * ownership, pending status, and a real balance, then mints a fresh order
+ * for exactly the balance + open charges via the adapter. Shut-covered
+ * bookings are never charged: a single legacy tap gets a 422, whole orders
+ * simply leave them out. Settles through the SAME applyCapture()/webhook
+ * path as every other payment — this route never moves money itself.
  */
+
+type BalanceBooking = {
+  _id: unknown
+  userPhone?: string
+  orderId?: string | null
+  status?: string
+  amountPaise?: number
+  paidPaise?: number
+}
+
+type BalancePayment = {
+  bookingId?: string
+  orderId?: string | null
+  chargeId?: string | null
+  status?: string
+  createdAt?: string
+}
+
+function parentOrderId(booking: BalanceBooking, payments: BalancePayment[]) {
+  const direct = typeof booking.orderId === 'string' && booking.orderId ? booking.orderId : null
+  if (direct) return direct
+  // Old sales predate the booking.orderId backfill. Their sale order is
+  // the first non-charge payment, never a later balance order.
+  const first = payments
+    .filter((p) => p.status === 'captured' && !p.chargeId && typeof p.orderId === 'string' && p.orderId)
+    .sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')))[0]
+  return first?.orderId ?? null
+}
 
 const WINDOW_MS = 60 * 60 * 1000
 const MAX_PER_WINDOW = 30
@@ -71,28 +101,71 @@ export async function POST(request: Request) {
     // Shut slots take no more money: a booking a shutdown covers can only
     // be refunded, never topped up. Single taps are refused outright; whole
     // orders pay on with the covered bookings left out.
-    // One booking or a whole order: collect every pending booking the
-    // caller owns, then settle them together under one fresh order.
-    let targets: Array<{ _id: unknown }> = []
+    //
+    // The order is the payment unit. A booking that has a parent order can
+    // never use the bookingId path: that is exactly how one slot of a
+    // multi-slot app order used to be paid alone. Only a genuine legacy
+    // booking with no order id may use it.
+    let targets: BalanceBooking[] = []
     if (orderRef) {
-      const refPays = await db.collection('payments').find({ orderId: orderRef }).toArray()
-      const ids = [...new Set(refPays.map((p: { bookingId: string }) => p.bookingId))]
-      if (ids.length === 0) return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
-      targets = (await db.collection('bookings').find({ _id: { $in: ids } }).toArray()) as typeof targets
+      const [direct, refPays] = await Promise.all([
+        db.collection('bookings').find({ orderId: orderRef }).toArray(),
+        db.collection('payments').find({ orderId: orderRef }).toArray(),
+      ])
+      const directBookings = direct as BalanceBooking[]
+      const directIds = new Set(directBookings.map((b) => String(b._id)))
+      const paymentBookingIds = [
+        ...new Set(
+          (refPays as BalancePayment[])
+            .map((p) => p.bookingId)
+            .filter((id): id is string => typeof id === 'string' && !directIds.has(id)),
+        ),
+      ]
+      const viaPayments = paymentBookingIds.length
+        ? ((await db
+            .collection('bookings')
+            .find({ _id: { $in: paymentBookingIds } })
+            .toArray()) as BalanceBooking[])
+        : []
+      targets = [...directBookings, ...viaPayments]
+      if (targets.length === 0) {
+        return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
+      }
+      for (const t of targets) {
+        if (t.userPhone !== session.user.phone) {
+          return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
+        }
+      }
+      // A balance-order id or charge-order id can also appear in payments.
+      // Only the booking's actual parent order may be paid as a whole.
+      const allPays = (await db
+        .collection('payments')
+        .find({ bookingId: { $in: targets.map((t) => String(t._id)) } })
+        .toArray()) as BalancePayment[]
+      for (const t of targets) {
+        const pays = allPays.filter((p) => p.bookingId === String(t._id))
+        if (parentOrderId(t, pays) !== orderRef) {
+          return NextResponse.json({ ok: false, code: 'order-mismatch' }, { status: 422 })
+        }
+      }
     } else if (bookingId) {
-      const one = await db.collection('bookings').findOne({ _id: bookingId })
-      if (one) targets = [one]
+      const one = (await db.collection('bookings').findOne({ _id: bookingId })) as BalanceBooking | null
+      if (one) {
+        if (one.userPhone !== session.user.phone) {
+          return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
+        }
+        const pays = (await db.collection('payments').find({ bookingId }).toArray()) as BalancePayment[]
+        if (parentOrderId(one, pays)) {
+          return NextResponse.json({ ok: false, code: 'order-payment-required' }, { status: 422 })
+        }
+        targets = [one]
+      }
     }
     if (targets.length === 0) {
       return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
     }
-    for (const t of targets as Array<{ userPhone?: string }>) {
-      if (t.userPhone !== session.user.phone) {
-        return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
-      }
-    }
     // Whole-order pay: closed slots are history and must not block the
-    // live ones. A single-booking tap on a closed slot is still refused.
+    // live ones. A legacy single-booking tap on a closed slot is still refused.
     const { payableTargets } = await import('@/lib/booking-orders.js')
     const payable = payableTargets(targets as Array<{ status?: string }>, { wholeOrder: !!orderRef })
     if (payable.error) {

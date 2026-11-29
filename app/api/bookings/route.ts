@@ -11,7 +11,7 @@ import crypto from 'node:crypto'
  *   2. quote (shared lib — catalog/closure/past/grid/taken checks, server-side prices)
  *   3. refuse a zero-amount order (a ₹0 order can never be paid)
  *   4. holds (5 min from settings.holdMinutes, tagged with one batch id)
- *   5. order (mock today, Razorpay tomorrow — see below)
+ *   5. order (Mock adapter or Razorpay, chosen by the global mode)
  *   6. intent (what the player picked — the capture step turns it into
  *      real bookings only after money is verified, so a ₹0-paid booking
  *      can never be created by abandoning the sheet)
@@ -27,11 +27,11 @@ import crypto from 'node:crypto'
  * rollback. Duplicate key on our own batch can only mean someone else
  * won the race → 409 taken.
  *
- * Razorpay migration: this route is the ONLY `createOrder` caller (the
- * future webhook route will be the only verify/normalize caller).
- * Flipping PAYMENTS_PROVIDER=mock → razorpay + live keys changes nothing
- * at any call site — same { amountPaise } in, same order shape out.
- * No Razorpay SDK import may ever appear outside lib/payments.js.
+ * Payment seam: this route and the balance route are the only `createOrder`
+ * callers; the Razorpay webhook is the only verify/normalize caller. The
+ * global Mock/Live mode chooses the adapter — same { amountPaise } in, same
+ * order shape out. No Razorpay SDK import may ever appear outside
+ * lib/payments.js.
  */
 
 const WINDOW_MS = 60 * 60 * 1000

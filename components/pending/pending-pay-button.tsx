@@ -10,6 +10,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Loader2 } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 
 interface PendingPayCopy {
@@ -107,8 +108,10 @@ export function PendingPayButton({
           onClick={pay}
           disabled={state === 'working'}
           aria-disabled={state === 'working'}
-          className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl bg-red px-5 text-[15px] font-black tracking-tight text-white shadow-[0_10px_35px_rgba(220,38,38,0.5)] transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+          aria-busy={state === 'working'}
+          className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl bg-red px-5 text-[15px] font-black tracking-tight text-white shadow-[0_10px_35px_rgba(220,38,38,0.5)] transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 active:scale-[0.99] disabled:opacity-70"
         >
+          {state === 'working' && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
           <span>{copy.payNowLabel}</span>
           <span className="tabular-nums">{inr(amountPaise)}</span>
         </button>

@@ -30,8 +30,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: 'bad-body' }, { status: 400 })
   }
 
+  const { getIntegrationConfig } = await import('@/lib/integrations.js')
+  const integration = await getIntegrationConfig()
   const { verifyWebhookSignature, normalizeWebhookEvent, applyCapture } = await import('@/lib/payments.js')
-  if (!verifyWebhookSignature({ body: raw, signature })) {
+  if (!verifyWebhookSignature({ body: raw, signature, secret: integration.payments.webhookSecret || null })) {
     return NextResponse.json({ ok: false, code: 'forbidden' }, { status: 403 })
   }
   const norm = normalizeWebhookEvent(event)

@@ -24,7 +24,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 ## Current status — 2026-11-29
 
 - **Working tree:** uncommitted; nothing pushed (owner call).
-- **Verified:** `tsc --noEmit` clean, `eslint` clean, **114/114 tests across 20 files**.
+- **Verified:** `tsc --noEmit` clean, `eslint` clean, **136/136 tests across 22 files**.
 - **Done since the previous log:** smart counter search (name or phone fragment, any date);
   order-status categories (All / Active / Paid / Pending / Cancelled / Refund done with live
   counts); premium one-order cards on the staff Bookings page; truthful **"Not charged"**
@@ -34,15 +34,72 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   form** (registered players can leave a line pending in the app, walk-ins pay the whole
   handover now); **registered phones use the account name** — the typed name is optional and
   ignored for a player, while a new walk-in still needs a name; **player pay-extra fixed**
-  — a whole-order pay tap now skips cancelled slots instead of 422ing on them.
+  — a whole-order pay tap now skips cancelled slots instead of 422ing on them; **player
+  dashboard is order-based** — one card per sale, one shared owed figure on `/dashboard`
+  and `/pending`, paid upcoming separated from owed, and shut balances moved to
+  refund-to-follow instead of "you owe"; **player pending UX rebuilt** — instant
+  To pay / Paid / Shut / History tabs with order counts, a sticky filter rail,
+  client pagination, category empty states, overdue tags, singular/plural labels,
+  one compact card per sale (slot-status chips, extras, cancelled reason and money
+  kept, settled/paid/shut/history variants) and one Pay button per order; the
+  receipt back arrow returns to the exact pending category, each payment is
+  labelled with its slot and advance/balance, and each pending slot shows its
+  own paid/balance split. **Balance-payment unit tightened:** app orders are
+  whole-order only; a `bookingId` request for a booking that has a captured
+  sale payment or its own order id returns 422 `order-payment-required`, and a
+  balance-order/charge-order id returns 422 `order-mismatch`. Legacy bookings
+  with no parent order still pay by `bookingId`. Order grouping also falls back
+  to `booking.orderId` for zero-advance sales. Verified live: the 11:00 slot's
+  booking id and its balance-order id both return 422, no payment written.
+  The booking screen's picked-slots bar now reserves bottom space (`pb-40
+  md:pb-28`) so Court 2/3 rails scroll clear of it. Live player ledger:
+  **6 owed orders / ₹7,890; 1 paid / ₹5,400; 2 shut (₹180 + ₹500); 24 history.**
+  Route coverage: 6 tests; **136/136 tests across 22 files**. Verified live at
+  320–1440px: no horizontal overflow, filters switch without navigation, no
+  console or hydration errors.
+- **Integrations moved into `/super-admin/settings`:** Payments (Razorpay key id,
+  key secret, webhook secret), WhatsApp (admin phone, token, phone id, business
+  account id, OTP/confirmation templates, OTP expiry), Media (ImageKit public key,
+  private key, URL endpoint) and Email (Web3Forms access key, owner email) now save
+  to the `integrationSettings` singleton; provider keys were removed from `.env`.
+  Secrets are AES-256-GCM encrypted at rest, and the Super-Admin view returns the
+  decrypted values so the owner can see every key in plain text (intentional
+  security tradeoff for one role). One global **Mock / Live** switch replaces the
+  per-provider toggles: Mock uses every mock adapter, Live uses Razorpay + WhatsApp
+  + ImageKit + Web3Forms together, and Live is refused until every required key is
+  present. The webhook URL is editable and saved with the Payments section. “Test
+  saved live keys” checks the saved credentials even while Mock is selected (no
+  payment/message is sent) and reports the real provider code with a matching HTTP
+  status. A Playwright pass confirmed the mode buttons, visible key values on all
+  four tabs, Razorpay/ImageKit connection success, the WhatsApp provider rejection,
+  and a blocked Live attempt. **136/136 tests across 22 files**, including vault
+  round-trip, secret save/keep/clear, webhook URL editing, and Mock/Live coverage.
+- **Env cleanup:** `.env`/`.env.example` now keep only `NEXT_PUBLIC_APP_URL`,
+  `DATA_PROVIDER`, MongoDB, JWT/CSRF/vault boot secrets, and the optional one-time
+  seed accounts. Removed `NODE_ENV`, unused `NEXT_PUBLIC_APP_NAME` /
+  `NEXT_PUBLIC_VENUE_AREA`, the TTL overrides (defaults are 15m/30d), stale provider
+  comments, and a stray `\` line. Every provider key now comes from the dashboard.
 - **Still open (small):** hole 10 — a legacy sale with no payment/order row must open its
   slot room instead of `/orders/<booking-id>` (zero affected rows today); hole 11 —
-  calendar dots should follow orders, not slots.
+  calendar dots should follow orders, not slots. Data hygiene: five old 22 Nov
+  `refund-done` bookings have no refund row (₹3,320 collected), and two order rows
+  carry stale `paidPaise` (₹450 vs ₹1,170 and ₹960 vs ₹1,920); player money uses the
+  booking/payment ledger, so no displayed total is wrong.
 - **Next features:** bulk payment option B; Phase 6 reschedule + weekly calendar.
-- **Blocked:** Razorpay test keys for the Phase 5 exit E2E; the migration (indexes + the
+- **Blocked:** Live mode still needs the Razorpay **webhook secret** and Web3Forms
+  **access key** filled in `/super-admin/settings`; the saved WhatsApp token is
+  rejected by Meta (`OAuthException 200: API access blocked`) and needs a fresh
+  permanent token. Razorpay key id/secret are valid **test** keys
+  (`rzp_test_…`); real money needs `rzp_live_…` keys. The migration (indexes + the
   24-hour `manualIdem` TTL) has **not** been run — owner must say "run migrate".
-- **Live data (29 Nov 2026):** 58 bookings, 74 payments, **0 `orders` rows**, and 50
-  payment `orderId`s with no order row. The staff list/search is booking-driven on purpose,
+- **Live data (29 Nov 2026):** 71 bookings, 90 payments, **5 order rows**, 7 refunds,
+  9 extra charges. Test player `Anish_king@2004` (`+919488990495`): 41 bookings grouped
+  into 33 sales; 6 owed / ₹7,890 (₹960 + ₹960 + ₹960 + ₹930 + ₹800 + ₹3,280), 1 paid
+  upcoming / ₹5,400, 2 shut / ₹180 + ₹500, 24 history. Every booking's `paidPaise`
+  matches its captured slot payments; every extra-charge status matches its captured
+  charge payment. The 30 Nov 4-slot sale is ₹3,280 due (₹2,880 balances + ₹400 bat);
+  the 29 Nov 4-slot sale is ₹5,400 collected (₹4,800 slots + ₹600 bat) with one
+  cancelled slot and ₹1,200 kept. The staff list/search is booking-driven on purpose,
   so every old sale still appears; an order row only adds method/source when it exists.
 
 ---
@@ -53,7 +110,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 - Next.js 16 (pinned exact) App Router + TypeScript + strict ESLint; exact dependency versions only. **[ENG]**
 - ESLint: `react-hooks`, import restrictions (client code cannot import `data/site.js`, `lib/db.js`, or secrets). **[ENG]**
 - ~~Husky + lint-staged~~ — **not installed** (roadmap overclaimed; CI runs lint → typecheck → unit tests → build without local hooks). Install only on owner order. **[ENG]**
-- `.env.example` (every key), `.env` gitignored `600`; no `NEXT_PUBLIC_` secrets. **[ENG]**
+- `.env.example` (bootstrap keys only — provider keys live in `/super-admin/settings`), `.env` gitignored `600`; no `NEXT_PUBLIC_` secrets. **[ENG]**
 
 ### 0.2 Configuration
 - `next.config.mjs`: `output: 'standalone'`, ImageKit `remotePatterns` (Phase 1) / `unoptimized` (Phase 2), `optimizePackageImports`, headers placeholder. **[ENG]**
@@ -380,8 +437,9 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   visuals identical).
 - **Enquiry email via Web3Forms adapter** (`lib/email.js`, mock-first): route saves
   first, then `notifyEnquiry()` (never throws — mail can never lose a submission);
-  mock outbox today, live on `EMAIL_PROVIDER=web3forms` + `WEB3FORMS_ACCESS_KEY` +
-  `WEB3FORMS_TO_EMAIL` (keys in `.env.example`, pending from owner).
+  mock outbox today, live from the Web3Forms access key saved in
+  `/super-admin/settings`; the owner email field is reference-only because
+  Web3Forms delivers to the address linked to the access key.
 - **Toaster system** (`components/ui/toaster.tsx`, mounted in root layout): dependency-free
   pub/sub, dark glass pills, green success tone (theme `#15803D` family), 4.5s
   auto-dismiss, tap-to-dismiss, reduced-motion safe. Copy always from the caller.
@@ -1466,7 +1524,23 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   with the account name; a new walk-in must carry a name (server
   `customerName` field error). New copy keys fall back to mock (no seed).
   Tests cover the registered pending/paid shapes, walk-in refusals, lookup,
-  replay and the name rule: **114/114 across 20 files**.
+  replay and the name rule: **119/119 across 21 files**.
+- **Player dashboard: one order card + one owed figure (owner: paid extra looked
+  active; dashboard ₹8,210 vs pending ₹8,610; one sale split across pages):**
+  `/dashboard` and `/pending` now read the same order rows and the same pure
+  `playerOrderView`. Owed = live **non-shut** slot balances + open extra charges;
+  shut money is a separate **refund-to-follow** bucket, and fully paid upcoming
+  orders sit under **Paid upcoming**, not "To pay". Counts are **orders**, not
+  slots. Live result: **₹7,890 across 6 owed orders**; the old difference was the
+  ₹720 shut badminton balance (now refund-to-follow) and the still-open ₹400 bat
+  charge on 30 Nov; the ₹600 paid extra is not in owed. The 29 Nov 4-slot order
+  is one Paid upcoming card (3 paid + 1 cancelled) with **₹4,800 slots + ₹600
+  extras = ₹5,400 collected**. The order receipt now separates **Slots total /
+  Slots paid / Extras paid / Total collected**, tags the cancelled slot with its
+  own reason and **Money kept**, shows "Not charged" for pending charges on
+  closed slots, and only shows an order-level reason when every slot is closed.
+  Regression coverage: player owed/buckets, paid/shut extras, mixed shut/live
+  money, plus the balance-route test. **119/119 across 21 files**.
 - **Player could not pay a counter extra when the order had a cancelled slot
   (owner log: `POST /api/payments/balance` 422 twice):** a whole-order pay
   tap resolved every booking from the order's payments and rejected the
@@ -1480,7 +1554,62 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   charges, so a mixed order reads Paid when its live slots are paid and never
   offers a closed-slot charge. The live order
   `manual-mx0x8o0l-zgv5v53r` matched the shape (3 paid + 1 cancelled; its
-  ₹600 charge is now paid). Checks: **114/114 across 20 files**.
+  ₹600 charge is now paid). Checks: **119/119 across 21 files**.
+- **Player pending page rebuilt (owner: “people scroll too much; use filters,
+  handle the exceptions”):** `/pending` is now a filtered app screen, not a
+  vertical dump. **To pay / Paid / Shut / History** switch instantly on the
+  client with order counts; the filter rail sticks under the 77px mobile top
+  bar and at the top on desktop. Pagination is client-side (5 orders for
+  To pay / Paid / Shut, 8 compact rows for History), every category has its
+  own empty state, past unpaid orders carry **Overdue**, and counts/labels are
+  plural-correct. One compact card per sale shows due now, slots paid,
+  slot-status chips, extras, cancelled reason + money kept, shut refund-to-
+  follow, settled/paid states, one Pay button and one receipt link. The hero
+  reads **₹7,890 across 6 orders**; `/dashboard` carries the same figure and
+  count. Verified at 320/360/390/1440px with no horizontal overflow, no
+  console errors, and no hydration errors.
+- **Order receipt polished and made truthful:** the Pay CTA (and unpaid warning)
+  now sits directly under the status hero, before the payments timeline; the
+  summary has one **Balance** row instead of “Balance” plus “Total balance”;
+  **Your slots** is a named section; every pending slot shows **Paid ₹X ·
+  Balance ₹Y**; every payment row is labelled with its slot and
+  **Advance/Balance** (full payments stay unlabelled), method-friendly
+  “Through app / Cash / GPay · Paid”, and refund notes. A paid order with a
+  cancelled slot reads **Settled**, a cancelled order shows **Money kept**, and
+  a shut order shows **refund-to-follow ₹180**, never “Pending ₹0”. The back
+  arrow returns to the exact source tab. Two columns start at `xl` so tablets
+  stack readably; the receipt is clean at 320px. The Pay button also states
+  **“One payment settles every open slot on this order.”**
+- **App orders are now whole-order payment only (server-enforced):** the
+  balance endpoint accepts `{ orderId }` for a sale, or `{ bookingId }` only
+  for a legacy booking with no parent order. A `bookingId` request for a
+  booking with its own `orderId` or any captured non-charge sale payment is
+  refused with **422 `order-payment-required`**. A balance-order id or
+  charge-order id is refused with **422 `order-mismatch`**, closing the
+  loophole where `order_MOCK072…` could pay only the 11:00 slot. Sale-order
+  targeting re-checks every booking’s parent order before writing anything;
+  no rejected request creates a payment. Legacy no-order bookings still work.
+  Order grouping now also falls back to `booking.orderId` for zero-advance
+  sales, so the UI always sends the order. Route tests cover: one-slot via
+  payments (reject), one-slot via direct order id (reject), balance-order id
+  (reject), legacy booking (pay), direct order (pay), and mixed
+  cancelled/live order. Live probes: `bookingId` 422 and balance-order id 422,
+  with no writes.
+- **Booking screen picked-slots bar no longer traps the court rail:** when
+  picks are active, the booking screen reserves `pb-40 md:pb-28`, so Court 2
+  and Court 3 slots can scroll clear of the fixed picked/pay bar instead of
+  sitting underneath it.
+- **Live data audit (29 Nov 2026):** independent grouping from raw
+  bookings/payments matches the UI: **6 owed orders / ₹7,890**, **1 paid
+  upcoming / ₹5,400 collected**, **2 shut (₹180 + ₹500)**, **24 history**.
+  The 30 Nov 4-slot sale is ₹3,280 due (₹2,880 slot balances + ₹400 bat); the
+  29 Nov 4-slot sale is ₹5,400 collected (₹4,800 slots + ₹600 bat) with one
+  cancelled slot and ₹1,200 kept. All 41 player bookings’ `paidPaise` match
+  their captured slot payments, and all 6 extra-charge statuses match their
+  captured charge payments. Known data hygiene: five old 22 Nov `refund-done`
+  bookings have no refund row (₹3,320 collected), and two order rows have stale
+  paid totals (₹450 vs ₹1,170; ₹960 vs ₹1,920); player money reads the
+  booking/payment ledger, so displayed totals are correct.
 - **Holes closed in this run:** #1 order charge vanishing; #2 cancel now
   persists and frees unpaid slots; #3 whole-order restore re-checks each
   cancelled slot via `quoteBooking`, restores the free ones and names the
@@ -1494,16 +1623,25 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - **Still open (small):** #10 a legacy sale with no payment/order row must
   open its slot room instead of `/orders/<booking-id>` (zero affected rows
   today); #11 the month calendar dots still follow raw bookings/slots instead
-  of order/sale counts.
-- **Verification:** `tsc --noEmit` + `eslint` clean; **114/114 tests across 20
-  files**; live read-only search proof; the dev server compiled the new
-  Tailwind classes. The search is intentionally broad on one digit (nearly
-  every phone matches) and paged; 2–3 digits narrow it. The regex scan is
-  fine at 58 bookings; an Atlas Search index is the tens-of-thousands answer.
+  of order/sale counts. Data hygiene: five old 22 Nov `refund-done` bookings
+  have no refund row (₹3,320 collected); two order rows carry stale paid totals
+  (₹450 vs ₹1,170 and ₹960 vs ₹1,920); player money reads bookings/payments, so
+  no displayed total is wrong.
+- **Verification (latest):** `tsc --noEmit` + `eslint` clean; **136/136 tests
+  across 22 files**; live read-only money audit matched the UI (6 owed /
+  ₹7,890, 1 paid / ₹5,400, 2 shut, 24 history); live balance guard probes
+  returned 422 for the 11:00 booking id and its balance-order id with no writes;
+  the pending/receipt screens were checked at 320–1440px with no horizontal
+  overflow or console errors. The earlier search proof remains: intentionally
+  broad on one digit (nearly every phone matches) and paged; 2–3 digits narrow
+  it. The regex scan is fine at 71 bookings; an Atlas Search index is the
+  tens-of-thousands answer.
 - **Next actions (owner picks):**
   1. Commit the working tree (no push until owner says).
-  2. Bulk payment option B (settle several pending orders in one hand).
-  3. Close hole 10, then hole 11.
-  4. Razorpay test keys → Phase 5 exit E2E; live-key swap stays pre-launch.
-  5. Say "run migrate" to apply the indexes + `manualIdem` TTL.
-  6. Phase 6 reschedule + weekly calendar.
+  2. Decide the legacy data repair: five 22 Nov refund-done rows with no refund
+     records, and the two stale order-row paid totals.
+  3. Bulk payment option B (settle several pending orders in one hand).
+  4. Close hole 10, then hole 11.
+  5. Razorpay test keys → Phase 5 exit E2E; live-key swap stays pre-launch.
+  6. Say "run migrate" to apply the indexes + `manualIdem` TTL.
+  7. Phase 6 reschedule + weekly calendar.

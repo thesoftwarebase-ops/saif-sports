@@ -8,7 +8,8 @@ import { cookies } from 'next/headers'
  * Body: { orderId, outcome: 'captured' | 'failed' }. Builds the same
  * normalized event the real webhook would and runs it through the SAME
  * `applyCapture()` — so everything proven here holds when live keys land.
- * Refused in production (404): real money only ever moves via webhooks.
+ * Refused in production and in Live mode (404): real money only ever moves
+ * through the Razorpay checkout + webhook.
  */
 
 const WINDOW_MS = 60 * 60 * 1000
@@ -49,6 +50,14 @@ export async function POST(request: Request) {
   const session = await sessionUser(jar.get('saif_access')?.value)
   if (!session) return NextResponse.json({ ok: false, code: 'unauthorized' }, { status: 401 })
   if (session.role !== 'player') return NextResponse.json({ ok: false, code: 'forbidden' }, { status: 403 })
+
+  // The mock capture is the mock adapter's payment confirmation. In Live mode
+  // only the Razorpay checkout + webhook may move money.
+  const { getIntegrationConfig } = await import('@/lib/integrations.js')
+  const integration = await getIntegrationConfig()
+  if (integration.mode !== 'mock') {
+    return NextResponse.json({ ok: false, code: 'mock-only' }, { status: 404 })
+  }
 
   let body: unknown
   try {

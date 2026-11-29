@@ -544,7 +544,7 @@ export function BookingScreen({
   }
 
   return (
-    <div>
+    <div className={picked.length > 0 && !payOpen ? 'pb-40 md:pb-28' : undefined}>
       <div className="flex items-center gap-3">
         <Link
           href="/dashboard"

@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation'
 import { getSettings, getUi } from '@/data/site'
 import { SettingsForm } from '@/components/super-admin/settings-form'
 import { QuestionsManager } from '@/components/super-admin/questions-manager'
+import { IntegrationsForm, type IntegrationView } from '@/components/super-admin/integrations-form'
+import { getIntegrationAdminView } from '@/lib/integrations.js'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,12 +15,16 @@ export default async function SuperAdminSettingsPage() {
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
   const session =
     (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
-  if (!session || (session.role !== 'admin' && session.role !== 'super-admin')) {
-    // Players bounce to their own dashboard, strangers to the staff door.
-    redirect(session ? '/dashboard' : '/super-admin/login')
+  if (!session || session.role !== 'super-admin') {
+    // Settings are Super-Admin only; admins return to the staff console.
+    redirect(session ? '/super-admin' : '/super-admin/login')
   }
 
-  const [ui, settings] = await Promise.all([getUi(), getSettings()])
+  const [ui, settings, integrations] = await Promise.all([
+    getUi(),
+    getSettings(),
+    getIntegrationAdminView(),
+  ])
   const staff = ui.staff
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
@@ -49,6 +55,10 @@ export default async function SuperAdminSettingsPage() {
           errUnpaidLabel: staff.settingsErrUnpaidLabel,
           failedLabel: staff.settingsFailedLabel,
         }}
+      />
+      <IntegrationsForm
+        initial={integrations as unknown as IntegrationView}
+        copy={staff.integrations}
       />
       <QuestionsManager
         copy={{
