@@ -727,6 +727,9 @@ export const uiSchema = z.object({
     body: z.string().max(500),
     playersTitle: z.string().max(100),
     playersBody: z.string().max(300),
+    adminHomeHeading: z.string().max(100),
+    adminHomeBody: z.string().max(300),
+    adminHomeOpenLabel: z.string().max(50),
     menuOpenLabel: z.string().max(50),
     menuCloseLabel: z.string().max(50),
     drawerLabel: z.string().max(50),
@@ -1564,6 +1567,9 @@ export const uiSchema = z.object({
     securitySavingLabel: z.string().max(100),
     securitySavedTitle: z.string().max(100),
     securitySavedBody: z.string().max(200),
+    logoutHeading: z.string().max(100),
+    logoutBody: z.string().max(300),
+    loggingOutLabel: z.string().max(100),
     avatarBgOptions: z.array(
       z.object({
         id: z.string().max(30),

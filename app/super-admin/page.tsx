@@ -13,5 +13,5 @@ export default async function SuperAdminPage() {
   if (!session || (session.role !== 'admin' && session.role !== 'super-admin')) {
     redirect(session ? '/dashboard' : '/super-admin/login')
   }
-  redirect(session.role === 'admin' ? '/super-admin/bookings' : '/super-admin/money')
+  redirect(session.role === 'admin' ? '/admin' : '/super-admin/money')
 }

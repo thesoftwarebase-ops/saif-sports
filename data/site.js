@@ -26,7 +26,7 @@ import { aboutHero, aboutCloser, aboutVideo, aboutFaq, aboutOwner } from './mock
 import { enquiryPage } from './mock/pages/enquiry.js'
 import { eventsPage } from './mock/pages/events.js'
 import { registerPage } from './mock/pages/register.js'
-import { superAdminLoginPage } from './mock/pages/super-admin.js'
+import { adminLoginPage, superAdminLoginPage } from './mock/pages/super-admin.js'
 import { loginPage } from './mock/pages/login.js'
 import { testimonials } from './mock/pages/testimonials.js'
 import { sports } from './mock/catalog/sports.js'
@@ -1072,6 +1072,19 @@ export async function getSuperAdminLoginPage() {
     return superAdminLoginPageSchema.parse(toPlain(doc).page)
   }
   return superAdminLoginPageSchema.parse(superAdminLoginPage)
+}
+
+export async function getAdminLoginPage() {
+  if (provider() === 'atlas') {
+    try {
+      const db = await getDb()
+      const doc = await db.collection('siteContent').findOne({ slug: 'admin-login' })
+      if (doc) return superAdminLoginPageSchema.parse(toPlain(doc).page)
+    } catch {
+      // Fall back to the built-in copy if the optional document is absent.
+    }
+  }
+  return superAdminLoginPageSchema.parse(adminLoginPage)
 }
 
 export async function getEnquiries() {

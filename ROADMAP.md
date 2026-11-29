@@ -85,16 +85,19 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   email/password; other Super-Admins can be edited/removed, the Main cannot be
   removed. Passwords are hashed and accepted from 8 characters. `superadmin1@gmail.com`
   is the current Main. The nav is now **Money → Sports → Bookings → Players →
-  Super Admins → Settings**, and a successful staff login lands on **Money**.
-- **Admin accounts + clean console landing:** `/super-admin/admins` (Super-Admin only) now
+  Super Admins → Settings → Site Config**, and a successful login lands on
+  **Money** for Super-Admins (`/super-admin/login`) and **`/admin`** for Admins
+  (`/admin/login`).
+- **Admin accounts + separate doors:** `/super-admin/admins` (Super-Admin only) now
   creates/edits/removes role `admin` accounts through `/api/super-admin/admin-accounts`.
-  Admins log in at the same staff door with **email + password**, land on **Bookings**,
-  and see only Sports / Bookings / Players; Money, Settings, Admins, Super-Admins and
-  Site Config stay Super-Admin-only. The Admins page uses a two-column list + create
-  panel with the same 8-character password floor, hashed at rest and never returned.
-  `/super-admin` now routes by role: Super-Admin → Money, Admin → Bookings. The sidebar
-  nav is independently scrollable on desktop and in the mobile drawer, with identity
-  and Logout pinned.
+  **`/admin/login`** is phone + password and accepts Admin accounts only; **`/super-admin/login`**
+  is email + password and accepts Super-Admin accounts only. Each door rejects the
+  other role, and the APIs are split (`/api/admin/login` vs `/api/super-admin/login`).
+  Admins land on the new **`/admin`** console; Super-Admins land on Money. Admin accounts
+  are unique by sparse phone, Super-Admins by sparse email. The Admins page uses a
+  two-column list + create panel with the same 8-character password floor, hashed at rest
+  and never returned. The sidebar nav is independently scrollable on desktop and in the
+  mobile drawer, with identity and Logout pinned.
 - **Performance pass:** the month reconciliation buckets each month's rows once
   instead of filtering the whole month 28–31 times, runs independent database reads
   in parallel, and keeps the same tallies (verified old-vs-new identical). Admin

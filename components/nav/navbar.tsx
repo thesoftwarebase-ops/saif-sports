@@ -598,7 +598,9 @@ export function Navbar({
       activeHref.startsWith('/orders/') ||
       activeHref === '/profile' ||
       activeHref === '/super-admin' ||
-      activeHref.startsWith('/super-admin/')
+      activeHref.startsWith('/super-admin/') ||
+      activeHref === '/admin' ||
+      activeHref.startsWith('/admin/')
     if (hidden) return
     let live = true
     getMe()
@@ -634,8 +636,12 @@ export function Navbar({
     activeHref === '/pending' ||
     activeHref.startsWith('/orders/') ||
     activeHref === '/profile'
-  // Staff console owns its own hamburger chrome — the public bar stays out.
-  const inStaff = activeHref === '/super-admin' || activeHref.startsWith('/super-admin/')
+  // Staff consoles own their own hamburger chrome - the public bar stays out.
+  const inStaff =
+    activeHref === '/super-admin' ||
+    activeHref.startsWith('/super-admin/') ||
+    activeHref === '/admin' ||
+    activeHref.startsWith('/admin/')
   if (inApp || inStaff) return null
 
   return (

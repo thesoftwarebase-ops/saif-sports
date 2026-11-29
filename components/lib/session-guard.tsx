@@ -13,15 +13,16 @@ import { usePathname } from 'next/navigation'
 import { probeSession } from '@/components/lib/me'
 
 const PLAYER_ROUTES = ['/dashboard', '/pending', '/profile']
-const STAFF_ROUTES = ['/super-admin']
+const STAFF_ROUTES = ['/super-admin', '/admin']
 
 function isAppRoute(path: string) {
-  if (path === '/super-admin/login') return false
+  if (path === '/super-admin/login' || path === '/admin/login') return false
   if (STAFF_ROUTES.some((p) => path === p || path.startsWith(`${p}/`))) return true
   return PLAYER_ROUTES.some((p) => path === p || path.startsWith(`${p}/`))
 }
 
 function loginDoor(path: string) {
+  if (path.startsWith('/admin')) return '/admin/login'
   return path.startsWith('/super-admin') ? '/super-admin/login' : '/login'
 }
 

@@ -440,7 +440,11 @@ export function Footer({
     pathname === '/pending' ||
     pathname.startsWith('/orders/') ||
     pathname === '/profile'
-  const inStaff = pathname === '/super-admin' || pathname.startsWith('/super-admin/')
+  const inStaff =
+    pathname === '/super-admin' ||
+    pathname.startsWith('/super-admin/') ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/')
   if (inApp || inStaff) return null
   return (
     <footer

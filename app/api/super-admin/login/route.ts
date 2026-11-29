@@ -2,12 +2,11 @@ import { NextResponse } from 'next/server'
 import { adminLoginInputSchema } from '@/data/schemas'
 
 /*
- * POST /api/super-admin/login — the staff door. Admins sign in with
- * phone + password; Super-Admins sign in with email + password. Accounts
- * are created inside the console, never by self-registration. Same armor
- * as the player login — IP rate limit, per-identifier lockout (5 wrong →
- * 15-min lock, 423 + Retry-After), audit, CSRF, rotating refresh cookies
- * with the staff role claim.
+ * POST /api/super-admin/login — Super-Admin door only. Email + password;
+ * admin accounts are refused here and must use /api/admin/login. Same
+ * armor as the player login — IP rate limit, per-identifier lockout (5
+ * wrong → 15-min lock, 423 + Retry-After), audit, CSRF, rotating refresh
+ * cookies with the staff role claim.
  */
 
 const WINDOW_MS = 60 * 60 * 1000
@@ -82,20 +81,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
   const identifier = parsed.data.identifier
-  const isEmail = identifier.includes('@')
-  const { normalizePhone } = await import('@/lib/phone.js')
-  const phone = isEmail ? null : normalizePhone(identifier)
-  if (!isEmail && !phone) {
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)
+  if (!isEmail) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
-  const identity = isEmail ? identifier.toLowerCase() : (phone as string)
+  const identity = identifier.toLowerCase()
 
   const { logAudit } = await import('@/lib/audit.js')
-  const { getUserByEmail, getUserByPhone } = await import('@/data/site')
-  // Admins use phone + password; Super-Admins use email + password. Players
-  // have their own door even if the identifier collides.
-  const user = isEmail ? await getUserByEmail(identity) : await getUserByPhone(identity)
-  if (!user || (user.role !== 'admin' && user.role !== 'super-admin')) {
+  const { getUserByEmail } = await import('@/data/site')
+  // This door is Super-Admin only. Admins use /admin/login with phone.
+  const user = await getUserByEmail(identity)
+  if (!user || user.role !== 'super-admin') {
     await logAudit({ actor: identity, action: 'super-admin-login.no-account' })
     return NextResponse.json({ ok: false, code: 'no-account' }, { status: 404 })
   }

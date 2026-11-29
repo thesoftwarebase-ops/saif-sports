@@ -24,7 +24,7 @@ export default async function SiteConfigPage() {
   const session =
     (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
   if (!session) redirect('/super-admin/login')
-  if (session.role !== 'super-admin') redirect('/super-admin')
+  if (session.role !== 'super-admin') redirect('/admin')
 
   const [ui, settings, integrations] = await Promise.all([
     getUi(),

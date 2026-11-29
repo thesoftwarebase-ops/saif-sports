@@ -86,8 +86,13 @@ export async function authedFetch(input: RequestInfo | URL, init: AuthedOptions 
       }
       // Session is dead (reuse/expired): hard navigation is intentional —
       // this module has no router, and the login gate must re-run server-side.
-      // Staff die to the staff door, players to the player door.
-      const door = window.location.pathname.startsWith('/super-admin') ? '/super-admin/login' : '/login'
+      // Each role returns to its own door.
+      const path = window.location.pathname
+      const door = path.startsWith('/admin')
+        ? '/admin/login'
+        : path.startsWith('/super-admin')
+          ? '/super-admin/login'
+          : '/login'
       window.location.href = door
     }
   }

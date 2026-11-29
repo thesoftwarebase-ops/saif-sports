@@ -13,7 +13,7 @@ export default async function SuperAdminsPage() {
   const session =
     (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
   if (!session) redirect('/super-admin/login')
-  if (session.role !== 'super-admin') redirect('/dashboard')
+  if (session.role !== 'super-admin') redirect('/admin')
   if (session.user.isMainSuperAdmin !== true) redirect('/super-admin')
 
   const [ui, superAdmins] = await Promise.all([getUi(), getSuperAdmins()])

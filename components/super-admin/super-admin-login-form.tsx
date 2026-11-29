@@ -42,9 +42,13 @@ export interface SuperAdminOutcomeCopy {
 export function SuperAdminLoginForm({
   form,
   outcome,
+  endpoint = '/api/super-admin/login',
+  identifierKind = 'both',
 }: {
   form: SuperAdminFormCopy
   outcome: SuperAdminOutcomeCopy
+  endpoint?: string
+  identifierKind?: 'both' | 'email' | 'phone'
 }) {
   const router = useRouter()
   const [identifier, setIdentifier] = useState('')
@@ -62,8 +66,10 @@ export function SuperAdminLoginForm({
     const next: Record<string, string> = {}
     const value = identifier.trim()
     const digits = value.replace(/\D/g, '')
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+    const phoneOk = digits.length >= 10 && digits.length <= 15
     const validIdentifier =
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || (digits.length >= 10 && digits.length <= 15)
+      identifierKind === 'email' ? emailOk : identifierKind === 'phone' ? phoneOk : emailOk || phoneOk
     if (!value) next.identifier = form.requiredLabel
     else if (!validIdentifier) next.identifier = form.invalidEmailLabel
     if (!password) next.password = form.requiredLabel
@@ -74,7 +80,7 @@ export function SuperAdminLoginForm({
     setSlow(false)
     setFailed(false)
     try {
-      const res = await authedFetch('/api/super-admin/login', {
+      const res = await authedFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: value, password }),
@@ -107,7 +113,7 @@ export function SuperAdminLoginForm({
       const data = await res.json().catch(() => null)
       setBusy(false)
       toast.show({ title: outcome.successHeading, body: outcome.successBody, tone: 'success' })
-      router.push(data?.role === 'admin' ? '/super-admin/bookings' : '/super-admin/money')
+      router.push(data?.role === 'admin' ? '/admin' : '/super-admin/money')
     } catch {
       setFailed(true)
       setBusy(false)
@@ -135,10 +141,10 @@ export function SuperAdminLoginForm({
                 {form.emailLabel}
               </span>
               <input
-                type="text"
+                type={identifierKind === 'email' ? 'email' : identifierKind === 'phone' ? 'tel' : 'text'}
                 name="identifier"
-                autoComplete="username"
-                inputMode="text"
+                autoComplete={identifierKind === 'email' ? 'username' : identifierKind === 'phone' ? 'tel' : 'username'}
+                inputMode={identifierKind === 'email' ? 'email' : identifierKind === 'phone' ? 'tel' : 'text'}
                 enterKeyHint="next"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}

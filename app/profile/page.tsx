@@ -5,6 +5,7 @@ import { AvatarPicker } from '@/components/profile/avatar-picker'
 import { ProfileDetails } from '@/components/profile/profile-details'
 import { ProfilePhone } from '@/components/profile/profile-phone'
 import { ProfileSecurity } from '@/components/profile/profile-security'
+import { ProfileLogout } from '@/components/profile/profile-logout'
 
 export const dynamic = 'force-dynamic'
 
@@ -108,6 +109,16 @@ export default async function ProfilePage() {
             securitySavingLabel: ui.profile.securitySavingLabel,
             securitySavedTitle: ui.profile.securitySavedTitle,
             securitySavedBody: ui.profile.securitySavedBody,
+          }}
+        />
+        <ProfileLogout
+          copy={{
+            heading: ui.profile.logoutHeading,
+            body: ui.profile.logoutBody,
+            logoutLabel: ui.dashboard.logoutLabel,
+            loggingOutLabel: ui.profile.loggingOutLabel,
+            toastTitle: ui.dashboard.logoutToastTitle,
+            toastBody: ui.dashboard.logoutToastBody,
           }}
         />
       </div>
