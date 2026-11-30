@@ -23,10 +23,10 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ## Current status — 2026-11-30
 
-- **Working tree:** code pushed by the owner at **`b19333c`**; this roadmap update is the
-  only pending change. **Deployment:** `https://saif-sports.vercel.app` is live and Atlas
-  is connected. It currently uses the **same `saif-sports` Atlas database** as local —
-  there is no separate staging database yet.
+- **Working tree:** code pushed at **`b31b08f`** (mobile Home nav + roadmap); this
+  docs-only update follows. **Deployment:** `https://saif-sports.vercel.app` is live and
+  Atlas is connected. It currently uses the **same `saif-sports` Atlas database** as
+  local — there is no separate staging database yet.
 - **Verified:** `tsc --noEmit` clean, `eslint` clean, **136/136 tests across 22 files**;
   Playwright checked both staff doors, role redirects, admin creation, `/admin` chrome,
   profile mobile logout, and no horizontal overflow at 320–1280px.
@@ -124,14 +124,27 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   `refund-done` bookings have no refund row (₹3,320 collected), and two order rows
   carry stale `paidPaise` (₹450 vs ₹1,170 and ₹960 vs ₹1,920); player money uses the
   booking/payment ledger, so no displayed total is wrong.
-- **Next features:** admin-specific `/admin/*` pages; Phase 6 reschedule + weekly
-  calendar; public-page content editing under Site Config; bulk payment option B.
-- **Blocked:** Live mode still needs the Razorpay **webhook secret** and Web3Forms
-  **access key** filled in `/super-admin/settings`; the saved WhatsApp token is
-  rejected by Meta (`OAuthException 200: API access blocked`) and needs a fresh
-  permanent token. Razorpay key id/secret are valid **test** keys
-  (`rzp_test_…`); real money needs `rzp_live_…` keys. The migration (indexes + the
-  24-hour `manualIdem` TTL) has **not** been run — owner must say "run migrate".
+- **Feature ownership (locked 30 Nov):**
+  - **Weekly calendar → Admin only** (rolling today + 6 days). The Super-Admin has
+    the transactions calendar and editable calendar instead; no duplicate weekly board.
+  - **Reschedule → Admin + Super-Admin**, one shared route/action and one atomic
+    free-slot check; UI lives in the booking/order detail used by both.
+  - **Transactions + editable calendars → Super-Admin.** **[BRIEF]**
+- **Feature-first plan (owner decision):** finish the functional app before live-key
+  and launch work.
+  1. Admin weekly calendar + reschedule + Admin profile.
+  2. Admin-specific `/admin/bookings`, `/admin/players`, `/admin/sports` routes.
+  3. Public-page content CRUD under Site Config + Events content.
+  4. Enquiries list + user detail view; settle the document’s password-viewing policy.
+  5. Razorpay checkout + signature verification — part of the feature-complete payment flow.
+  6. Bulk payment option B.
+  7. Then live-key configuration and Phase 8 hardening (do not skip checkout).
+- **Deferred until features are complete:** Razorpay/WhatsApp/Web3Forms live-key setup.
+  Current live blockers remain: Razorpay **webhook secret**, Web3Forms **access key**,
+  a rejected WhatsApp token (`OAuthException 200: API access blocked`), the saved webhook
+  URL still pointing at localhost, and the missing `bookings.orderId` index +
+  24-hour `manualIdem` TTL. Razorpay key id/secret are valid **test** keys
+  (`rzp_test_…`); real money needs `rzp_live_…`.
 - **Live data (29 Nov 2026):** 71 bookings, 90 payments, **5 order rows**, 7 refunds,
   9 extra charges. Test player `Anish_king@2004` (`+919488990495`): 41 bookings grouped
   into 33 sales; 6 owed / ₹7,890 (₹960 + ₹960 + ₹960 + ₹930 + ₹800 + ₹3,280), 1 paid
@@ -300,10 +313,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 ## Phase 6 — Admin dashboard **[BRIEF §7.1]**
 
 - Ongoing orders / pending payments entry. **[BRIEF]**
-- Weekly calendar: bookings + pending orders for each day, **today up to 7 days ahead**; weekly view. **[BRIEF]**
+- **Weekly calendar (Admin-only):** bookings + pending orders for each day, **today up to 7 days ahead**; weekly view. This is an Admin operations screen, **not a Super-Admin requirement** — the Super-Admin gets the transactions + editable calendars in Phase 7. **[BRIEF]**
 - **Walk-in booking:** player name + phone, **no account created**; booked slot reflected in player's dashboard. **[BRIEF]**
 - Manual payments; cancel paid no-show bookings (no refund); **reschedule into free slots only**. **[BRIEF]**
-- **Reschedule rule:** target slot must be free at that time; move is atomic (original slot released only after target secured). **[BRIEF]** (free-slot rule) + **[ENG]** (atomic ordering)
+- **Reschedule rule (shared Admin + Super-Admin):** target slot must be free at that time; move is atomic (original slot released only after target secured). One shared route/action serves both dashboards. **[BRIEF]** (free-slot rule) + **[ENG]** (atomic ordering)
 - **Walk-in payment:** created unpaid → settled via manual payment (cash recorded) or a Razorpay payment link. **[ENG]** (brief does not specify walk-in payment collection)
 - Cash-settled extra charge recorded in the player's payment record, noting it is an extra charge. **[BRIEF]**
 - Admin scope: no restriction per sport or per Admin. **[BRIEF]**
@@ -318,7 +331,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 
 - **Pending orders:** view + add additional charges; editable in pending and completed orders. **[BRIEF]**
 - **Transactions calendar (read-only "forever" history):** filters on all fields; **CSV download with all columns, filters applied to export, cursor-streamed** (never truncated). **[BRIEF]**
-- **Editable calendar (separate from transactions):** book manual slots; cancel paid no-show bookings; reschedule into free slots; **disable all slots on a day + note visible to all stakeholders**; whole-day cancel keeps bookings, manual refund, "Refund done" marking. **[BRIEF]**
+- **Editable calendar (separate from transactions; no separate weekly board):** book manual slots; cancel paid no-show bookings; reschedule into free slots (shared action with Admin); **disable all slots on a day + note visible to all stakeholders**; whole-day cancel keeps bookings, manual refund, "Refund done" marking. **[BRIEF]**
 - Create admins / additional super-admins. **[BRIEF]**
 - Settings: all §8 items. **[BRIEF]**
 - Public page CRUD (Home/About/Enquiry/Events). **[BRIEF]**
