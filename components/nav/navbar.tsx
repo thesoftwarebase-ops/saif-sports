@@ -689,7 +689,7 @@ export function Navbar({
       <MobileDrawer
         open={menuOpen}
         onClose={closeMenu}
-        links={pageLinks}
+        links={links}
         activeHref={activeHref}
         ctaHref={cta.href}
         ctaLabel={cta.label}

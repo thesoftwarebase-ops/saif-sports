@@ -21,10 +21,15 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ---
 
-## Current status — 2026-11-29
+## Current status — 2026-11-30
 
-- **Working tree:** uncommitted; nothing pushed (owner call).
-- **Verified:** `tsc --noEmit` clean, `eslint` clean, **136/136 tests across 22 files**.
+- **Working tree:** code pushed by the owner at **`b19333c`**; this roadmap update is the
+  only pending change. **Deployment:** `https://saif-sports.vercel.app` is live and Atlas
+  is connected. It currently uses the **same `saif-sports` Atlas database** as local —
+  there is no separate staging database yet.
+- **Verified:** `tsc --noEmit` clean, `eslint` clean, **136/136 tests across 22 files**;
+  Playwright checked both staff doors, role redirects, admin creation, `/admin` chrome,
+  profile mobile logout, and no horizontal overflow at 320–1280px.
 - **Done since the previous log:** smart counter search (name or phone fragment, any date);
   order-status categories (All / Active / Paid / Pending / Cancelled / Refund done with live
   counts); premium one-order cards on the staff Bookings page; truthful **"Not charged"**
@@ -98,6 +103,14 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   two-column list + create panel with the same 8-character password floor, hashed at rest
   and never returned. The sidebar nav is independently scrollable on desktop and in the
   mobile drawer, with identity and Logout pinned.
+- **Player mobile logout:** `/profile` now has a mobile-only **Session → Log out** card
+  below the security section. It clears the refresh session, access cookie, and cached
+  `saif-me`, shows the signed-out toast, and returns to `/login`; desktop keeps the
+  sidebar logout. Verified at 390px with no overflow.
+- **Admin landing:** `/admin` is a clean Admin-only console with Bookings / Players /
+  Sports cards and no public navbar/footer. Its cards currently reuse the shared staff
+  screens under `/super-admin/*`, which allow the Admin role; admin-specific URLs
+  (`/admin/bookings`, etc.) are still a later refactor.
 - **Performance pass:** the month reconciliation buckets each month's rows once
   instead of filtering the whole month 28–31 times, runs independent database reads
   in parallel, and keeps the same tallies (verified old-vs-new identical). Admin
@@ -111,7 +124,8 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   `refund-done` bookings have no refund row (₹3,320 collected), and two order rows
   carry stale `paidPaise` (₹450 vs ₹1,170 and ₹960 vs ₹1,920); player money uses the
   booking/payment ledger, so no displayed total is wrong.
-- **Next features:** bulk payment option B; Phase 6 reschedule + weekly calendar.
+- **Next features:** admin-specific `/admin/*` pages; Phase 6 reschedule + weekly
+  calendar; public-page content editing under Site Config; bulk payment option B.
 - **Blocked:** Live mode still needs the Razorpay **webhook secret** and Web3Forms
   **access key** filled in `/super-admin/settings`; the saved WhatsApp token is
   rejected by Meta (`OAuthException 200: API access blocked`) and needs a fresh
@@ -164,7 +178,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 ### 0.5 Data doorway
 - `data/site.js` — server-only, typed fetchers + zod schemas + `DATA_PROVIDER=mock|atlas` (explicit switch, never silent fallback). **[ENG]**
 - `data/mock/` — complete rows: site pages/sections, security question list, 14 avatars, 2 sports (Cricket/Football as one card + Badminton with 2 courts), courts, timings, prices, advance %, settings, users, bookings, payments, extra charges, enquiries, disabled days. **[ENG]**
-- `lib/db.js` (pool `maxPoolSize:10` / `minPoolSize:2`); `scripts/migrate.cjs` — all `STACK.md` §3 indexes + `disabledDays` + **2 seeded super-admins**; idempotent. **[BRIEF]** (2 seeded super-admins required)
+- `lib/db.js` (pool `maxPoolSize:10` / `minPoolSize:2`); `scripts/migrate.cjs` - all `STACK.md` §3 indexes + `disabledDays` + **one Main Super-Admin bootstrap** (`npm run main-admin`); idempotent. **[BRIEF]** (brief asked 2 seeded; owner superseded with Main + console-created Super-Admins)
 
 ### 0.6 Provider adapters (mock-first)
 - `lib/payments.js` — `createOrder`, `verifySignature`, `handleWebhook`; mock provider with real-shaped IDs/payloads; **dev-only test checkout panel** (success/fail/expired-hold), gated by `NODE_ENV=development` + admin flag, never deployed. **[ENG]**
@@ -212,9 +226,11 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   prefix) + **reuse detection → revoke all sessions**; RBAC claims; audit
   log; rate limits with retry-after messaging; CSRF double-submit. **[BRIEF]** (auth rules from STACK §5)
 - Rate-limit + lockout reset on restart is a known limit (in-memory, one instance). **[ENG]**
-- Super-Admin accounts seeded login-only (register can't create them);
-  the sign-in route ships with Phase 3 (owner call); password viewing via
-  encrypted vault + audit log lands with the Phase 7 users list. **[BRIEF]**
+- Super-Admin/Admin accounts are login-only (register can never create them);
+  the Main Super-Admin is bootstrapped once with `npm run main-admin`, then the
+  console creates the rest. Separate doors ship: `/super-admin/login` (email)
+  and `/admin/login` (phone). Password viewing via encrypted vault + audit log
+  remains with the Phase 7 users list. **[BRIEF]**
 
 **Exit:** auth E2E on mocks; rotation/reuse tests pass; numeric keypad attributes (`inputmode`, `enterkeyhint`) on phone/OTP.
 
@@ -266,7 +282,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - Razorpay **advance / full** via mock adapter (success/fail/expired-hold paths). **[BRIEF]**
 - Webhook verify + idempotency + fast-200 + `after()`. **[ENG]** (STACK §4)
 - Mock confirmations to **player + admin** via Meta-template-shaped messages; retry + failure-log + staff-alert. **No other WhatsApp activity** — OTP + booking confirmation only. **[BRIEF]** (confirmation to both required; two-uses-only rule; brief §6: "sent to the player and to the Admin")
-  - **Recipient rule (owner correction, brief §6 beats adapter convenience):** the admin recipient is the Admin side, not a fallback. Until Admin accounts exist (creation is Phase 7), it is a single env-configured admin/venue number; when Admin accounts land, routing extends to their phones. **[ENG]**
+  - **Recipient rule (owner correction, brief §6 beats adapter convenience):** the admin recipient is the Admin side, not a fallback. Admin accounts now exist, but confirmations still use the venue admin phone saved in Integrations; routing to every Admin phone is a later enhancement. **[ENG]**
 - Pending balances; player pays remaining from Pending Payments page. **No payment deadline** — the balance stays payable until settled or the booking is cancelled. **[BRIEF]** (§1.1 "Payment deadlines: None")
 - Extra charges: added manually by Admin/Super-Admin; **no equipment price list — every
   charge is free-entered (what, how much, who, how paid)**; **two settlement modes** — (a) pending payment the player pays online, or (b) collected in cash and recorded in the player's payment record, noting it is an extra charge. **[BRIEF]**
