@@ -251,31 +251,239 @@ export async function getSuperAdmins() {
     .map(shape)
 }
 
-// Player directory: safe fields only, never the password/security hashes.
-export async function getPlayers(limit = 300) {
-  const shape = (doc) => {
+// Player directory: registered players plus manual counter buyers. A person
+// with no account who left a name + phone at the counter belongs in Manual.
+// Safe fields only — never passwords, security answers or payment secrets.
+const DIRECTORY_KINDS = ['all', 'registered', 'manual', 'unregistered']
+const DIRECTORY_SORTS = ['newest', 'oldest', 'name', 'nameDesc', 'phone']
+
+function isoValue(value) {
+  if (value instanceof Date) return value.toISOString()
+  if (typeof value === 'string' && value) return value
+  return null
+}
+
+export async function getPlayersDirectory({
+  page = 1,
+  pageSize = 12,
+  query = '',
+  sort = 'newest',
+  kind = 'all',
+} = {}) {
+  const safePageSize = Math.min(Math.max(Number(pageSize) || 12, 6), 48)
+  const safeSort = DIRECTORY_SORTS.includes(sort) ? sort : 'newest'
+  const safeKind = DIRECTORY_KINDS.includes(kind) ? kind : 'all'
+  const term = String(query ?? '').trim().slice(0, 80)
+
+  const userShape = (doc) => {
     const plain = toPlain(doc)
     return {
       id: plain.id,
+      kind: 'registered',
       username: plain.username ?? 'Player',
       phone: plain.phone ?? '',
       email: plain.email ?? '',
       tagline: plain.tagline ?? '',
-      createdAt:
-        plain.createdAt instanceof Date ? plain.createdAt.toISOString() : (plain.createdAt ?? null),
+      avatarId: plain.avatarId ?? null,
+      avatarBg: plain.avatarBg ?? null,
+      createdAt: isoValue(plain.createdAt),
     }
   }
+
+  let userDocs = []
+  let manualDocs = []
   if (provider() === 'atlas') {
     const db = await getDb()
-    const docs = await db
-      .collection('users')
-      .find({ role: 'player' })
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .toArray()
-    return docs.map(shape)
+    const [usersRaw, bookingsRaw] = await Promise.all([
+      db.collection('users').find({ role: 'player' }).toArray(),
+      db
+        .collection('bookings')
+        .find({})
+        .project({ _id: 1, userPhone: 1, customerName: 1, orderId: 1, createdAt: 1, date: 1 })
+        .toArray(),
+    ])
+    userDocs = usersRaw.map(userShape)
+    manualDocs = bookingsRaw
+  } else {
+    userDocs = users.filter((user) => user.role === 'player').map(userShape)
+    manualDocs = bookings
   }
-  return users.filter((user) => user.role === 'player').slice(0, limit).map(shape)
+
+  // Counter rows are the source of truth for manual buyers. Older sales
+  // predate order rows, so never rely on `orders.source='counter'` alone.
+  const manualByPhone = new Map()
+  for (const booking of manualDocs) {
+    const id = String(booking._id ?? booking.id ?? '')
+    const orderId = String(booking.orderId ?? '')
+    if (!id.startsWith('bk-manual-') && !orderId.startsWith('manual-')) continue
+    const phone = String(booking.userPhone ?? '').trim()
+    if (!phone) continue
+    const at = isoValue(booking.createdAt) ?? isoValue(booking.date)
+    const previous = manualByPhone.get(phone)
+    const latest = !previous?.latestAt || (at && at > previous.latestAt) ? at : previous.latestAt
+    manualByPhone.set(phone, {
+      name: latest === at && booking.customerName ? String(booking.customerName).trim() : previous?.name ?? '',
+      count: (previous?.count ?? 0) + 1,
+      latestAt: latest,
+      lastDate:
+        !previous?.lastDate || String(booking.date ?? '') > String(previous.lastDate)
+          ? String(booking.date ?? previous?.lastDate ?? '')
+          : previous.lastDate,
+    })
+  }
+
+  const userByPhone = new Map(userDocs.filter((user) => user.phone).map((user) => [user.phone, user]))
+  const entries = userDocs.map((user) => {
+    const manual = manualByPhone.get(user.phone)
+    return {
+      ...user,
+      manualCount: manual?.count ?? 0,
+      lastManualDate: manual?.lastDate ?? null,
+      sortAt: user.createdAt,
+    }
+  })
+
+  // Manual is one bucket for every counter sale — registered or not. People
+  // with no account still get a row with the name/number noted at the counter.
+  const manualEntries = []
+  for (const [phone, manual] of manualByPhone) {
+    const user = userByPhone.get(phone)
+    if (user) {
+      manualEntries.push({
+        ...user,
+        id: `manual-${phone}`,
+        kind: 'manual',
+        username: manual.name || user.username,
+        createdAt: manual.latestAt,
+        manualCount: manual.count,
+        lastManualDate: manual.lastDate || null,
+        sortAt: manual.latestAt,
+      })
+      continue
+    }
+    const row = {
+      id: `unregistered-${phone}`,
+      kind: 'unregistered',
+      username: manual.name || 'Manual guest',
+      phone,
+      email: '',
+      tagline: '',
+      avatarId: null,
+      avatarBg: null,
+      createdAt: manual.latestAt,
+      manualCount: manual.count,
+      lastManualDate: manual.lastDate || null,
+      sortAt: manual.latestAt,
+    }
+    entries.push(row)
+    manualEntries.push({ ...row, id: `manual-${phone}`, kind: 'manual' })
+  }
+
+  const registeredTotal = entries.filter((entry) => entry.kind === 'registered').length
+  const unregisteredTotal = entries.filter((entry) => entry.kind === 'unregistered').length
+  const manualTotal = manualEntries.length
+  const allTotal = entries.length
+  const now = new Date()
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+  const newThisMonth = entries.filter((entry) => entry.sortAt && entry.sortAt >= monthStart).length
+
+  const needle = term.toLowerCase()
+  const pool = safeKind === 'manual' ? manualEntries : entries
+  const filtered = pool
+    .filter((entry) => safeKind === 'all' || entry.kind === safeKind)
+    .filter((entry) => {
+      if (!needle) return true
+      return `${entry.username} ${entry.phone} ${entry.email}`.toLowerCase().includes(needle)
+    })
+    .sort((a, b) => {
+      if (safeSort === 'oldest') return String(a.sortAt ?? '').localeCompare(String(b.sortAt ?? ''))
+      if (safeSort === 'name') {
+        return String(a.username ?? '').localeCompare(String(b.username ?? ''), 'en', { sensitivity: 'base' })
+      }
+      if (safeSort === 'nameDesc') {
+        return String(b.username ?? '').localeCompare(String(a.username ?? ''), 'en', { sensitivity: 'base' })
+      }
+      if (safeSort === 'phone') return String(a.phone ?? '').localeCompare(String(b.phone ?? ''))
+      return String(b.sortAt ?? '').localeCompare(String(a.sortAt ?? ''))
+    })
+
+  const total = filtered.length
+  const pages = Math.max(1, Math.ceil(total / safePageSize))
+  const safePage = Math.min(Math.max(Number(page) || 1, 1), pages)
+  return {
+    items: filtered.slice((safePage - 1) * safePageSize, safePage * safePageSize),
+    total,
+    allTotal,
+    registeredTotal,
+    manualTotal,
+    unregisteredTotal,
+    newThisMonth,
+    page: safePage,
+    pages,
+    pageSize: safePageSize,
+    query: term,
+    sort: safeSort,
+    kind: safeKind,
+  }
+}
+
+// One player profile: account (when registered), booking ledger, payments and
+// charges. Manual-only people have no account but still get the full history.
+export async function getPlayerAdminDetail(phone) {
+  const cleanPhone = String(phone ?? '').trim()
+  if (!/^\+?\d{10,15}$/.test(cleanPhone)) return null
+  const account = await getUserByPhone(cleanPhone)
+  const player = account?.role === 'player' ? account : null
+  const bookingRows = await getBookingsByPhone(cleanPhone)
+  const bookingIds = bookingRows.map((booking) => booking.id)
+  const [paymentRows, chargeRows, orderRows] = await Promise.all([
+    getPaymentsByBookings(bookingIds),
+    getExtraChargesByBookings(bookingIds),
+    getOrdersByPhone(cleanPhone),
+  ])
+  const manualBookings = bookingRows.filter(
+    (booking) => String(booking.id).startsWith('bk-manual-') || String(booking.orderId ?? '').startsWith('manual-'),
+  )
+  if (!player && bookingRows.length === 0) return null
+  const latest = [...bookingRows].sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')))[0]
+  const totalPaise = bookingRows.reduce((sum, booking) => sum + (booking.amountPaise ?? 0), 0)
+  const paidPaise = bookingRows.reduce((sum, booking) => sum + (booking.paidPaise ?? 0), 0)
+  const duePaise = bookingRows
+    .filter((booking) => booking.status === 'pending' || booking.status === 'paid')
+    .reduce((sum, booking) => sum + Math.max(0, (booking.amountPaise ?? 0) - (booking.paidPaise ?? 0)), 0)
+  return {
+    phone: cleanPhone,
+    player: player
+      ? {
+          id: player.id,
+          username: player.username ?? '',
+          phone: player.phone ?? '',
+          email: player.email ?? '',
+          tagline: player.tagline ?? '',
+          avatarId: player.avatarId ?? null,
+          avatarBg: player.avatarBg ?? null,
+          createdAt: isoValue(player.createdAt),
+        }
+      : null,
+    displayName: player?.username || latest?.customerName || 'Player',
+    latestBookingDate: latest?.date ?? null,
+    bookings: [...bookingRows].sort((a, b) =>
+      `${b.date ?? ''} ${b.slotStart ?? ''}`.localeCompare(`${a.date ?? ''} ${a.slotStart ?? ''}`),
+    ),
+    payments: [...paymentRows].sort((a, b) =>
+      String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')),
+    ),
+    charges: chargeRows,
+    orders: orderRows,
+    manualCount: manualBookings.length,
+    stats: {
+      bookings: bookingRows.length,
+      manualSlots: manualBookings.length,
+      totalPaise,
+      paidPaise,
+      duePaise,
+    },
+  }
 }
 
 // Admin accounts (role `admin`) — leadership above players, below Super-Admins.
@@ -1049,7 +1257,9 @@ export async function getRegisterPage() {
     const db = await getDb()
     const doc = await db.collection('siteContent').findOne({ slug: 'register-page' })
     if (!doc) throw new Error('register-page content is missing')
-    return registerPageSchema.parse(toPlain(doc).page)
+    // New form fields ship with code defaults; older content documents keep
+    // overriding the copy they already carry.
+    return registerPageSchema.parse(mergeUi(registerPage, toPlain(doc).page))
   }
   return registerPageSchema.parse(registerPage)
 }

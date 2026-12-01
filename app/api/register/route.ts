@@ -7,8 +7,8 @@ import { z } from 'zod'
  *
  * The form sends details + the OTP together; this route verifies the OTP
  * inline (same codes as /api/otp/verify: invalid | expired | no-otp),
- * refuses taken phones (409), hashes password + security answer (bcrypt 12),
- * inserts the player (mock rows now, `users` collection on Atlas), then
+ * refuses taken phones or emails (409), hashes password + security answer
+ * (bcrypt 12), inserts the player (mock rows now, `users` collection on Atlas), then
  * issues access + refresh JWTs as httpOnly cookies. Channel-blind: the OTP
  * may have arrived by mock terminal or real WhatsApp — this route never knows.
  */
@@ -76,9 +76,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: 'invalid', issues: ['phone'] }, { status: 422 })
   }
 
-  const { getUserByPhone, getSecurityQuestions } = await import('@/data/site')
-  if (await getUserByPhone(phone)) {
+  const { getUserByPhone, getUserByEmail, getSecurityQuestions } = await import('@/data/site')
+  const [phoneTaken, emailOwner] = await Promise.all([
+    getUserByPhone(phone),
+    fields.email ? getUserByEmail(fields.email) : Promise.resolve(null),
+  ])
+  if (phoneTaken) {
     return NextResponse.json({ ok: false, code: 'taken' }, { status: 409 })
+  }
+  if (emailOwner) {
+    return NextResponse.json({ ok: false, code: 'email-taken' }, { status: 409 })
   }
   const questions = await getSecurityQuestions()
   if (!questions.some((q: { id: string }) => q.id === fields.securityQuestionId)) {
@@ -108,6 +115,7 @@ export async function POST(request: Request) {
     id,
     username: fields.username.trim(),
     phone,
+    ...(fields.email ? { email: fields.email } : {}),
     passwordHash,
     tagline: (fields.tagline ?? '').trim(),
     // Null until the player picks one (avatar picker ships with profile).
@@ -145,7 +153,14 @@ export async function POST(request: Request) {
         expiresAt: new Date(refreshExpires),
         createdAt: new Date(),
       })
-    } catch {
+    } catch (error) {
+      if ((error as { code?: number })?.code === 11000) {
+        const keyPattern = (error as { keyPattern?: Record<string, number> }).keyPattern ?? {}
+        return NextResponse.json(
+          { ok: false, code: keyPattern.email ? 'email-taken' : 'taken' },
+          { status: 409 },
+        )
+      }
       return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
     }
   } else {

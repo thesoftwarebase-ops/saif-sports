@@ -1,8 +1,8 @@
 'use client'
 
 /*
- * Profile details: display name + tagline editor. Same card language as
- * the avatar picker — gradient border, red glow, gradient save pill.
+ * Profile details: display name + email + tagline editor. Same card language
+ * as the avatar picker — gradient border, red glow, gradient save pill.
  * Success merges into the `saif-me` tab cache and fires `saif-me-changed`
  * so the sidebar + mobile top bar repaint instantly, no reload.
  * Every word arrives via props — nothing hardcoded.
@@ -18,6 +18,11 @@ export interface ProfileDetailsCopy {
   body: string
   usernameLabel: string
   usernamePlaceholder: string
+  emailLabel: string
+  emailPlaceholder: string
+  emailHint: string
+  emailInvalidLabel: string
+  emailTakenLabel: string
   taglineLabel: string
   taglinePlaceholder: string
   saveLabel: string
@@ -30,25 +35,43 @@ export interface ProfileDetailsCopy {
 
 export function ProfileDetails({
   initialUsername,
+  initialEmail,
   initialTagline,
   copy,
 }: {
   initialUsername: string
+  initialEmail: string
   initialTagline: string
   copy: ProfileDetailsCopy
 }) {
   const [username, setUsername] = useState(initialUsername)
   const [savedUsername, setSavedUsername] = useState(initialUsername)
+  const [email, setEmail] = useState(initialEmail)
+  const [savedEmail, setSavedEmail] = useState(initialEmail)
   const [tagline, setTagline] = useState(initialTagline)
   const [savedTagline, setSavedTagline] = useState(initialTagline)
   const [touched, setTouched] = useState(false)
+  const [emailTaken, setEmailTaken] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const trimmed = username.trim()
+  const emailValue = email.trim()
+  const emailValid = emailValue === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)
   const nameError =
     touched && trimmed.length === 0 ? copy.requiredLabel : touched && /\s/.test(trimmed) ? copy.invalidLabel : null
-  const dirty = trimmed !== savedUsername || tagline.trim() !== savedTagline
-  const valid = trimmed.length > 0 && trimmed.length <= 100 && !/\s/.test(trimmed) && tagline.length <= 200
+  const emailError = emailTaken
+    ? copy.emailTakenLabel
+    : touched && !emailValid
+      ? copy.emailInvalidLabel
+      : null
+  const dirty = trimmed !== savedUsername || emailValue !== savedEmail || tagline.trim() !== savedTagline
+  const valid =
+    trimmed.length > 0 &&
+    trimmed.length <= 100 &&
+    !/\s/.test(trimmed) &&
+    emailValid &&
+    emailValue.length <= 200 &&
+    tagline.length <= 200
 
   const onSave = async () => {
     setTouched(true)
@@ -58,20 +81,32 @@ export function ProfileDetails({
       const res = await authedFetch('/api/profile/details', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: trimmed, tagline: tagline.trim() }),
+        body: JSON.stringify({ username: trimmed, email: emailValue, tagline: tagline.trim() }),
         session: true,
       })
+      if (res.status === 409) {
+        const data = await res.json().catch(() => null)
+        if (data?.code === 'email-taken') setEmailTaken(true)
+        return
+      }
       if (!res.ok) return
       const data = await res.json()
       setSavedUsername(data.username)
+      setSavedEmail(data.email ?? '')
       setSavedTagline(data.tagline ?? '')
+      setEmailTaken(false)
       try {
         // Merge identity into the tab cache + notify chrome (same tab).
         const raw = window.sessionStorage.getItem('saif-me')
         const cached = raw ? JSON.parse(raw) : {}
         window.sessionStorage.setItem(
           'saif-me',
-          JSON.stringify({ ...cached, username: data.username, tagline: data.tagline ?? '' }),
+          JSON.stringify({
+            ...cached,
+            username: data.username,
+            email: data.email ?? '',
+            tagline: data.tagline ?? '',
+          }),
         )
         window.dispatchEvent(new Event('saif-me-changed'))
       } catch {
@@ -115,6 +150,33 @@ export function ProfileDetails({
                 className={`${field} ${nameError ? 'ring-red' : ''}`}
               />
               {nameError && <p className="mt-1.5 text-[13px] font-bold text-red-300">{nameError}</p>}
+            </div>
+            <div>
+              <label htmlFor="profile-email" className="mb-1.5 block text-[13px] font-extrabold uppercase tracking-[0.14em] text-white/55">
+                {copy.emailLabel}
+              </label>
+              <input
+                id="profile-email"
+                type="email"
+                inputMode="email"
+                value={email}
+                maxLength={200}
+                autoComplete="email"
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  setEmailTaken(false)
+                }}
+                onBlur={() => setTouched(true)}
+                placeholder={copy.emailPlaceholder}
+                aria-invalid={emailError !== null}
+                suppressHydrationWarning
+                className={`${field} ${emailError ? 'ring-red' : ''}`}
+              />
+              {emailError ? (
+                <p className="mt-1.5 text-[13px] font-bold text-red-300">{emailError}</p>
+              ) : (
+                <p className="mt-1.5 text-xs font-semibold text-white/35">{copy.emailHint}</p>
+              )}
             </div>
             <div>
               <label htmlFor="profile-tagline" className="mb-1.5 block text-[13px] font-extrabold uppercase tracking-[0.14em] text-white/55">

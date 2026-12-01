@@ -36,6 +36,9 @@ export interface RegisterFormCopy {
   usernamePlaceholder: string
   phoneLabel: string
   phonePlaceholder: string
+  emailLabel: string
+  emailPlaceholder: string
+  emailHint: string
   passwordLabel: string
   passwordPlaceholder: string
   passwordHint: string
@@ -51,6 +54,7 @@ export interface RegisterFormCopy {
   backLabel: string
   invalidUsernameLabel: string
   invalidPhoneLabel: string
+  invalidEmailLabel: string
   invalidPasswordLabel: string
   requiredLabel: string
 }
@@ -75,6 +79,7 @@ export interface RegisterOutcomeCopy {
   failureBody: string
   slowDownLabel: string
   takenLabel: string
+  emailTakenLabel: string
   redirectLabel: string
 }
 
@@ -126,6 +131,7 @@ export function RegisterForm({
   const [step, setStep] = useState<Step>('details')
   const [username, setUsername] = useState('')
   const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
@@ -163,6 +169,8 @@ export function RegisterForm({
     else if (/\s/.test(username.trim())) next.username = form.invalidUsernameLabel
     if (!phone.trim()) next.phone = form.requiredLabel
     else if (phone.replace(/\D/g, '').length < 10) next.phone = form.invalidPhoneLabel
+    const emailValue = email.trim()
+    if (emailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) next.email = form.invalidEmailLabel
     if (!password) next.password = form.requiredLabel
     else if (password.length < 8) next.password = form.invalidPasswordLabel
     if (!questionId) next.questionId = form.requiredLabel
@@ -228,6 +236,7 @@ export function RegisterForm({
         body: JSON.stringify({
           username: username.trim(),
           phone: phone.trim(),
+          email: email.trim(),
           password,
           tagline: tagline.trim(),
           securityQuestionId: questionId,
@@ -240,8 +249,13 @@ export function RegisterForm({
         return
       }
       if (res.status === 409) {
+        const data = await res.json().catch(() => null)
         setStatus('idle')
         setStep('details')
+        if (data?.code === 'email-taken') {
+          setErrors({ email: outcome.emailTakenLabel })
+          return
+        }
         setTaken(true)
         return
       }
@@ -405,6 +419,36 @@ export function RegisterForm({
                     />
                   </span>
                   {errors.phone && <span className={errorClass()}>{errors.phone}</span>}
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className={labelClass()}>{form.emailLabel}</span>
+                  <input
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    enterKeyHint="next"
+                    suppressHydrationWarning
+                    maxLength={200}
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value)
+                      setErrors((current) => {
+                        if (!current.email) return current
+                        const next = { ...current }
+                        delete next.email
+                        return next
+                      })
+                    }}
+                    placeholder={form.emailPlaceholder}
+                    aria-invalid={Boolean(errors.email)}
+                    className={inputClass(Boolean(errors.email))}
+                  />
+                  {errors.email ? (
+                    <span className={errorClass()}>{errors.email}</span>
+                  ) : (
+                    <span className="mt-1.5 block text-[13px] text-white/40">{form.emailHint}</span>
+                  )}
                 </label>
               </div>
               <div className="mt-5 grid gap-4 border-t border-white/[0.07] pt-5 sm:grid-cols-2">

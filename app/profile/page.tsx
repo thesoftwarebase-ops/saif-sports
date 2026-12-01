@@ -26,12 +26,18 @@ export default async function ProfilePage() {
       <div className="mt-6 grid max-w-2xl gap-6">
         <ProfileDetails
           initialUsername={session.user.username ?? ''}
+          initialEmail={typeof session.user.email === 'string' ? session.user.email : ''}
           initialTagline={typeof session.user.tagline === 'string' ? session.user.tagline : ''}
           copy={{
             heading: ui.profile.detailsHeading,
             body: ui.profile.detailsBody,
             usernameLabel: ui.profile.usernameLabel,
             usernamePlaceholder: ui.profile.usernamePlaceholder,
+            emailLabel: ui.profile.emailLabel,
+            emailPlaceholder: ui.profile.emailPlaceholder,
+            emailHint: ui.profile.emailHint,
+            emailInvalidLabel: ui.profile.emailInvalidLabel,
+            emailTakenLabel: ui.profile.emailTakenLabel,
             taglineLabel: ui.profile.taglineLabel,
             taglinePlaceholder: ui.profile.taglinePlaceholder,
             saveLabel: ui.profile.detailsSaveLabel,

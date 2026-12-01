@@ -5,7 +5,8 @@ services:
     mem_limit: 512m
     cpus: 0.5
     read_only: true
-    tmpfs: [/tmp]
+    # Next writes ISR/revalidation data here; the root filesystem is read-only.
+    tmpfs: [/tmp, /app/.next/cache]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     init: true

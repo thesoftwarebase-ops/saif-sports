@@ -23,13 +23,36 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ## Current status — 2026-11-30
 
-- **Working tree:** code pushed at **`b31b08f`** (mobile Home nav + roadmap); this
-  docs-only update follows. **Deployment:** `https://saif-sports.vercel.app` is live and
-  Atlas is connected. It currently uses the **same `saif-sports` Atlas database** as
-  local — there is no separate staging database yet.
-- **Verified:** `tsc --noEmit` clean, `eslint` clean, **136/136 tests across 22 files**;
+- **Working tree:** player directory/detail, optional email, search/filter and Docker
+  build fixes are uncommitted; last pushed commit is **`e71efc7`** (admin weekly calendar
+  + shared reschedule). **Deployment:** `https://saif-sports.vercel.app` is live and Atlas
+  is connected. It currently uses the **same `saif-sports` Atlas database** as local —
+  there is no separate staging database yet.
+- **Verified:** `tsc --noEmit` clean, `eslint` clean, **148/148 tests across 24 files**,
+  and a full production `next build` (65 routes) passed both with and without `.env`.
   Playwright checked both staff doors, role redirects, admin creation, `/admin` chrome,
-  profile mobile logout, and no horizontal overflow at 320–1280px.
+  player card navigation, player CRUD, booking/payment pagination and filters, directory
+  search, profile email add/change/clear, mobile layouts, and no horizontal overflow.
+- **Docker build fixed:** the builder now copies `package-lock.json` and runs
+  `npm ci` instead of resolving the tree from scratch with bare `npm install` (npm 10's
+  Arborist crashed with `Cannot read properties of null (reading 'edgesOut')` before any
+  app code was copied). Added `.dockerignore` for local `node_modules`, `.next`, env files
+  and test output, plus `HOSTNAME=0.0.0.0` so the standalone server binds correctly in
+  the container and a writable `/app/.next/cache` tmpfs for ISR revalidation under the
+  read-only root filesystem.
+- **Player room + directory search (latest):** every directory card opens
+  `/super-admin/players/[phone]` for registered players and manual counter buyers alike.
+  The room shows account, bookings, payments and charges, with Super-Admin-only CRUD
+  (name, phone, email, tagline, password, avatar/backdrop). Changing phone rewrites the
+  player's bookings/orders, deleting the account preserves history, and manual buyers get
+  a prefilled **Create player account** action. Booking history pages 8 at a time and
+  payments 6; booking filters cover status, balance due, online/manual, sport, date range
+  and free text, while payment filters cover status and text. Status counts and
+  source/sport option counts are faceted against the other active filters, so they update
+  as filters change; **Search** submits typed text and **Clear filters** resets everything.
+  Directory search now uses a submit button (and Enter) instead of debounced typing.
+  Email is optional and record-only: captured at signup, editable by players and
+  Super-Admins, unique/lowercased, safely clearable, never used for login/OTP.
 - **Done since the previous log:** smart counter search (name or phone fragment, any date);
   order-status categories (All / Active / Paid / Pending / Cancelled / Refund done with live
   counts); premium one-order cards on the staff Bookings page; truthful **"Not charged"**

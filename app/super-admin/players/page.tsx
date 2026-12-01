@@ -1,11 +1,21 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getPlayers, getUi } from '@/data/site'
+import { getAvatars, getPlayersDirectory, getUi } from '@/data/site'
 import { PlayersDirectory } from '@/components/super-admin/players-directory'
 
 export const dynamic = 'force-dynamic'
 
-export default async function PlayersPage() {
+const PAGE_SIZE = 12
+const SORTS = ['newest', 'oldest', 'name', 'nameDesc', 'phone'] as const
+const KINDS = ['all', 'registered', 'manual', 'unregistered'] as const
+type Sort = (typeof SORTS)[number]
+type Kind = (typeof KINDS)[number]
+
+export default async function PlayersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; page?: string; sort?: string; kind?: string }>
+}) {
   const jar = await cookies()
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
   const session =
@@ -13,10 +23,44 @@ export default async function PlayersPage() {
   if (!session) redirect('/super-admin/login')
   if (session.role !== 'admin' && session.role !== 'super-admin') redirect('/dashboard')
 
-  const [ui, players] = await Promise.all([getUi(), getPlayers()])
+  const sp = await searchParams
+  const query = typeof sp.q === 'string' ? sp.q.trim().slice(0, 80) : ''
+  const sort: Sort = (SORTS as readonly string[]).includes(sp.sort ?? '') ? (sp.sort as Sort) : 'newest'
+  const kind: Kind = (KINDS as readonly string[]).includes(sp.kind ?? '') ? (sp.kind as Kind) : 'all'
+  const requestedPage = typeof sp.page === 'string' ? parseInt(sp.page, 10) : 1
+
+  const [ui, directory, avatars] = await Promise.all([
+    getUi(),
+    getPlayersDirectory({ page: requestedPage, pageSize: PAGE_SIZE, query, sort, kind }),
+    getAvatars(),
+  ])
+  const avatarPaths = new Map((avatars as Array<{ id: string; path: string }>).map((a) => [a.id, a.path]))
+  const bgSwatches = new Map(ui.profile.avatarBgOptions.map((option) => [option.id, option.swatch]))
+  const players = directory.items.map((player: { avatarId: string | null; avatarBg: string | null }) => ({
+    ...player,
+    avatarPath: player.avatarId ? (avatarPaths.get(player.avatarId) ?? null) : null,
+    avatarBgSwatch: player.avatarBg ? (bgSwatches.get(player.avatarBg) ?? null) : null,
+  }))
+
   return (
-    <section className="mx-auto max-w-5xl px-4 py-6">
-      <PlayersDirectory players={players} copy={ui.staff.players} />
+    <section className="mx-auto max-w-6xl px-4 py-6">
+      <PlayersDirectory
+        players={players}
+        copy={ui.staff.players}
+        canManage={session.role === 'super-admin'}
+        total={directory.total}
+        allTotal={directory.allTotal}
+        registeredTotal={directory.registeredTotal}
+        manualTotal={directory.manualTotal}
+        unregisteredTotal={directory.unregisteredTotal}
+        newThisMonth={directory.newThisMonth}
+        page={directory.page}
+        pages={directory.pages}
+        pageSize={directory.pageSize}
+        query={directory.query}
+        sort={directory.sort}
+        kind={directory.kind}
+      />
     </section>
   )
 }
