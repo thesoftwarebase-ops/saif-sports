@@ -23,7 +23,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ## Current status — 2026-12-03
 
-- **Working tree:** clean, pushed at **`b99eecc`** (Site Config hub + navbar editor +
+- **Working tree:** clean, pushed at **`0bfd4a3`** (Site Config hub + navbar editor +
   Saif Sports rebrand). The GitHub Docker build is green. **Deployment:**
   `https://saif-sports.vercel.app` is live and Atlas is connected. It currently uses the
   **same `saif-sports` Atlas database** as local — there is no separate staging database
