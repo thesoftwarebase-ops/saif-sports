@@ -21,20 +21,47 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ---
 
-## Current status — 2026-12-02
+## Current status — 2026-12-03
 
-- **Working tree:** admin-screen rebuild is uncommitted; last pushed commit is
-  **`a3d0440`** (player directory/detail, optional email, search/filter and Docker build
-  fixes). The GitHub Docker build is green again. **Deployment:**
+- **Working tree:** clean, pushed at **`b99eecc`** (Site Config hub + navbar editor +
+  Saif Sports rebrand). The GitHub Docker build is green. **Deployment:**
   `https://saif-sports.vercel.app` is live and Atlas is connected. It currently uses the
   **same `saif-sports` Atlas database** as local — there is no separate staging database
   yet.
-- **Verified:** `tsc --noEmit` clean, `eslint` clean, **148/148 tests across 24 files**,
-  and a full production `next build` (65 routes) passed both with and without `.env`.
+- **Verified:** `tsc --noEmit` clean, `eslint` clean, **153/153 tests across 25 files**,
+  and a full production `next build` (66 routes) passed both with and without `.env`.
   Playwright checked both staff doors, role redirects, the full admin create/read/edit/
   delete/login flow, `/admin` chrome, player card navigation, player CRUD, booking/payment
   pagination and filters, directory search, profile email add/change/clear, mobile layouts,
   and no horizontal overflow.
+- **Brand renamed to Saif Sports:** removed the old suffix from every brand string in
+  mock content, page content, testimonials, metadata, docs and the live Atlas documents;
+  the logo artwork now reads **SAIF SPORTS** and ships under a fresh
+  `saif-sports-logo.png` path so cached `/logo.png` requests cannot resurrect the old
+  wordmark. PWA icons were regenerated under fresh `saif-sports-*` names and the manifest
+  updated. Every visible “club” reference is gone; only the real external Instagram handle
+  still contains it. The navbar desktop live preview now always shows its links and CTA
+  at every editor width instead of disappearing under the responsive breakpoint.
+- **Navbar editor with full CRUD:** `/super-admin/site-config/navbar` is now a live editor
+  for brand name/area, logo, public links, CTA labels, mobile-menu labels and install
+  copy. Links support add, edit label/destination, delete and reorder; destinations are
+  restricted to valid internal paths and duplicates are rejected. The logo uploads through
+  the existing media adapter — ImageKit in live mode (`/saif-sports/brand`, resized to 512
+  WebP) and a compact data URL in mock mode — with preview, replace and reset. Saving writes
+  `settings/site` + `settings/ui` together behind CSRF, schema validation, rate limiting
+  and audit; the public navbar, mobile drawer, footer brand and metadata pick up the new
+  values immediately. Editor includes live desktop/mobile previews, dirty/reset/save state
+  and responsive fields. Playwright exercised read → logo upload → link move/remove/add →
+  save → live-page reflection, then restored the original config. Production build covers
+  the new API; **153/153 tests across 25 files**.
+- **Site Config rebuilt as a hub:** the old booking/integrations overview is gone.
+  `/super-admin/site-config` now shows six cards — Home, About, Enquiry, Events, Navbar and
+  Footer — each opening its own page under `/super-admin/site-config/*`. Public-page cards
+  open live snapshots (hero, sections, testimonials/FAQs/forms/collections) with a
+  **View live page** link; chrome cards show navigation labels/links, brand, footer
+  headings, address and socials. Pages share a gradient shell, stat strip, content
+  cards and a back link. Verified all seven routes 200, card navigation via Playwright,
+  mobile/desktop screenshots, and a full 65-route production build.
 - **Admin team screen rebuilt:** `/super-admin/admins` now has a searchable, sortable,
   paginated directory with total/new/latest stats, admin cards, a live create preview,
   show/hide password controls, and full read/edit/delete dialogs. Detail view exposes
@@ -508,7 +535,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - **Zero-hardcode audit** (owner order, scanner-written-then-deleted): every user-facing
   literal now flows from mocks — skip link, both "Public pages" nav labels, bottom-nav
   "Primary", 404 "Popular destinations", all five carousel a11y labels, testimonial
-  `@Saif Sports Club` mention (new `testimonialsMeta.mention`), manifest shortcuts
+  `@Saif Sports` mention (new `testimonialsMeta.mention`), manifest shortcuts
   (fallback literals removed, mapped from `ui.tabs`). Retained and disclosed as
   non-content: aria-hidden "LOST" watermark, `aria-roledescription` taxonomy terms,
   API/technical attributes, glyphs/symbols/numerals.

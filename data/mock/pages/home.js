@@ -5,7 +5,7 @@
 export const homeSlideSeconds = 10
 
 export const homeHero = {
-  eyebrow: 'Saif Sports Club · Thanjavur',
+  eyebrow: 'Saif Sports · Thanjavur',
   pre: 'Play under the',
   post: 'at Saif Sports',
   subheading:
@@ -60,7 +60,7 @@ export const homeSections = {
   },
   testimonialsMeta: {
     heading: 'Loved by players all around',
-    mention: '@Saif Sports Club',
+    mention: '@Saif Sports',
   },
   firstVisit: {
     eyebrow: 'First visit',

@@ -1,7 +1,7 @@
 // Mock About page content. All About copy lives here; JSX never holds literals.
 
 export const aboutHero = {
-  eyebrow: 'About the club',
+  eyebrow: 'About Saif Sports',
   pre: 'Where Thanjavur',
   post: 'every evening.',
   subheading:

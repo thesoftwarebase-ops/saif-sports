@@ -4,7 +4,7 @@
  * Saif Sports navbar — rebuilt from scratch as a single self-contained
  * navigation system. One file owns the whole top-of-page experience:
  *
- *   1. BrandBlock      — glowing logo mark, club name, venue area.
+ *   1. BrandBlock      — glowing logo mark, brand name, venue area.
  *   2. DesktopNav      — centre pill links with a sliding red indicator
  *                        that measures and follows the active route.
  *   3. LoginCta        — desktop login pill with hover arrow nudge.
@@ -42,6 +42,7 @@ export interface NavLink {
 
 interface NavbarProps {
   brandName: string
+  brandLogo: string
   links: NavLink[]
   ctaHref: string
   ctaLabel: string
@@ -62,6 +63,7 @@ interface DesktopNavProps {
 
 interface BrandBlockProps {
   brandName: string
+  brandLogo: string
 }
 
 interface BurgerButtonProps {
@@ -75,6 +77,7 @@ interface BurgerButtonProps {
 interface DrawerProps {
   open: boolean
   onClose: () => void
+  brandLogo: string
   links: NavLink[]
   activeHref: string
   ctaHref: string
@@ -172,10 +175,10 @@ function useInstallPrompt() {
 }
 
 /* ------------------------------------------------------------------ */
-/* BrandBlock — glowing logo mark + club name + venue area             */
+/* BrandBlock — glowing logo mark only                                 */
 /* ------------------------------------------------------------------ */
 
-function BrandBlock({ brandName }: BrandBlockProps) {
+function BrandBlock({ brandName, brandLogo }: BrandBlockProps) {
   return (
     <Link
       href="/"
@@ -186,7 +189,7 @@ function BrandBlock({ brandName }: BrandBlockProps) {
         <span className="block h-28 w-28 overflow-hidden rounded-full bg-white p-2 ring-2 ring-red/80 shadow-[0_0_30px_rgba(220,38,38,0.45)] transition-transform duration-300 group-hover:scale-105 group-active:scale-95">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/logo.png"
+            src={brandLogo}
             alt=""
             width={160}
             height={160}
@@ -383,6 +386,7 @@ function BurgerButton({ open, onToggle, openLabel, closeLabel, buttonRef }: Burg
 function MobileDrawer({
   open,
   onClose,
+  brandLogo,
   links,
   activeHref,
   ctaHref,
@@ -465,7 +469,7 @@ function MobileDrawer({
             <span className="block h-12 w-12 overflow-hidden rounded-full bg-white p-0.5 ring-2 ring-red/80 shadow-[0_0_20px_rgba(220,38,38,0.4)]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo.png"
+                src={brandLogo}
                 alt=""
                 width={96}
                 height={96}
@@ -563,6 +567,7 @@ function MobileDrawer({
 
 export function Navbar({
   brandName,
+  brandLogo,
   links,
   ctaHref,
   ctaLabel,
@@ -662,7 +667,7 @@ export function Navbar({
         />
 
         <div className="relative mx-auto flex h-32 max-w-5xl items-center gap-4 px-4">
-          <BrandBlock brandName={brandName} />
+          <BrandBlock brandName={brandName} brandLogo={brandLogo} />
 
           <DesktopNav links={pageLinks} activeHref={activeHref} navLabel={publicPagesLabel} />
 
@@ -689,6 +694,7 @@ export function Navbar({
       <MobileDrawer
         open={menuOpen}
         onClose={closeMenu}
+        brandLogo={brandLogo}
         links={links}
         activeHref={activeHref}
         ctaHref={cta.href}

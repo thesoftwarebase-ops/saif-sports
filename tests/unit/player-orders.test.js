@@ -68,7 +68,7 @@ describe('player order money', () => {
 })
 
 describe('player order buckets', () => {
-  it('counts orders, not slots, and keeps paid/club-shut out of owed', () => {
+  it('counts orders, not slots, and keeps paid/shut out of owed', () => {
     const view = playerOrderView(
       [
         { id: 'owed-1', date: '2099-06-03', payableDue: 136000, shutDue: 0, liveSlots: 2 },

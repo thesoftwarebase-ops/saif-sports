@@ -34,10 +34,10 @@ export async function generateMetadata(): Promise<Metadata> {
     manifest: '/manifest.webmanifest',
     icons: {
       icon: [
-        { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-        { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { url: '/icons/saif-sports-192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/icons/saif-sports-512.png', sizes: '512x512', type: 'image/png' },
       ],
-      apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+      apple: [{ url: '/apple-touch-icon-saif-sports.png', sizes: '180x180', type: 'image/png' }],
     },
     appleWebApp: {
       capable: true,
@@ -72,6 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </a>
         <Navbar
           brandName={settings.venueName}
+          brandLogo={settings.logoUrl || '/saif-sports-logo.png'}
           links={ui.navigation.links}
           ctaHref="/register"
           ctaLabel={ui.navigation.loginLabel}
@@ -135,6 +136,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </div>
         <Footer
           brandName={settings.venueName}
+          brandLogo={settings.logoUrl || '/saif-sports-logo.png'}
           area={settings.venueArea}
           links={ui.navigation.links}
           linksHeading={ui.footer.linksHeading}

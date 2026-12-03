@@ -26,7 +26,7 @@ import type { NavLink } from './navbar'
  *                       shared platform glyphs, opening in new tabs.
  *   5. FooterChrome   — signature red stroke + ambient stage washes.
  *   6. FooterDivider  — mobile-only hairlines between stacked cells.
- *   7. FooterWatermark — giant aria-hidden club-name outline anchoring
+ *   7. FooterWatermark — giant aria-hidden brand-name outline anchoring
  *                        the bottom edge.
  *   8. FooterBottom   — copyright year, brand name, rights line.
  *   9. Footer         — dark glass orchestrator with staggered reveals.
@@ -47,9 +47,11 @@ export interface FooterSocial {
 }
 
 interface FooterProps {
-  /** Club name from settings (venueName) — logo alt, watermark, copyright. */
+  /** Brand name from settings (venueName) — logo alt, watermark, copyright. */
   brandName: string
-  /** Club area from settings (venueArea) — brand-cell pin line. */
+  /** Logo URL from settings. */
+  brandLogo: string
+  /** Brand area from settings (venueArea) — brand-cell pin line. */
   area: string
   /** Destination links from ui.navigation — Explore cell. */
   links: NavLink[]
@@ -103,7 +105,15 @@ function FooterHeading({ children }: { children: string }) {
 /* mark itself, so repeating it would be noise.                        */
 /* ------------------------------------------------------------------ */
 
-function FooterBrand({ brandName, area }: { brandName: string; area: string }) {
+function FooterBrand({
+  brandName,
+  brandLogo,
+  area,
+}: {
+  brandName: string
+  brandLogo: string
+  area: string
+}) {
   return (
     <div className="min-w-0">
       <Link
@@ -113,7 +123,7 @@ function FooterBrand({ brandName, area }: { brandName: string; area: string }) {
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/logo.png"
+          src={brandLogo}
           alt={`${brandName} logo`}
           width={192}
           height={192}
@@ -381,7 +391,7 @@ function FooterDivider() {
 }
 
 /* ------------------------------------------------------------------ */
-/* FooterWatermark — giant club-name outline                           */
+/* FooterWatermark — giant brand-name outline                          */
 /*                                                                     */
 /* The brand name set at display size, near-invisible, fading into     */
 /* the base at the bottom edge — weight without noise.                 */
@@ -421,6 +431,7 @@ function FooterBottom({ brandName, rights }: { brandName: string; rights: string
 
 export function Footer({
   brandName,
+  brandLogo,
   area,
   links,
   linksHeading,
@@ -457,7 +468,7 @@ export function Footer({
         <div className="grid gap-10 md:grid-cols-12 md:gap-8">
           {/* Brand + socials */}
           <Reveal className="md:col-span-5">
-            <FooterBrand brandName={brandName} area={area} />
+            <FooterBrand brandName={brandName} brandLogo={brandLogo} area={area} />
             <FooterSocials heading={socialHeading} socials={socials} />
           </Reveal>
 

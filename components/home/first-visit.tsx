@@ -94,7 +94,7 @@ export function FirstVisit({ section }: { section: FirstVisitSection }) {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={point.image}
-                          alt={`${point.heading} at Saif Sports Club`}
+                          alt={`${point.heading} at Saif Sports`}
                           width={800}
                           height={1000}
                           loading="lazy"

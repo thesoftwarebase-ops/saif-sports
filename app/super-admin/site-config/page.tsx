@@ -1,157 +1,219 @@
 import Link from 'next/link'
-import { cookies } from 'next/headers'
-import { redirect } from 'next/navigation'
+import type { LucideIcon } from 'lucide-react'
 import {
+  ArrowUpRight,
   CalendarDays,
-  CalendarRange,
-  Clock,
-  ExternalLink,
   Globe2,
   Info,
+  LayoutDashboard,
+  LayoutPanelTop,
   Mail,
-  Settings,
-  ShieldCheck,
-  TimerReset,
+  PanelBottom,
 } from 'lucide-react'
-import { getSettings, getUi } from '@/data/site'
-import { getIntegrationAdminView } from '@/lib/integrations.js'
+import {
+  getAboutHero,
+  getEnquiryPage,
+  getEventsPage,
+  getHomeHero,
+  getSettings,
+  getTestimonials,
+  getUi,
+} from '@/data/site'
 
 export const dynamic = 'force-dynamic'
 
-export default async function SiteConfigPage() {
-  const jar = await cookies()
-  const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
-  const session =
-    (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
-  if (!session) redirect('/super-admin/login')
-  if (session.role !== 'super-admin') redirect('/admin')
+interface SiteCard {
+  href: string
+  label: string
+  body: string
+  type: string
+  meta: string
+  icon: LucideIcon
+  tone: string
+  iconTone: string
+  accent: string
+}
 
-  const [ui, settings, integrations] = await Promise.all([
+export default async function SiteConfigPage() {
+  const [ui, settings, home, about, enquiry, events, testimonials] = await Promise.all([
     getUi(),
     getSettings(),
-    getIntegrationAdminView(),
+    getHomeHero(),
+    getAboutHero(),
+    getEnquiryPage(),
+    getEventsPage(),
+    getTestimonials(),
   ])
   const copy = ui.staff.siteConfig
-  const pages = [
-    { href: '/', label: copy.homeLabel, icon: Globe2 },
-    { href: '/about', label: copy.aboutLabel, icon: Info },
-    { href: '/enquiry', label: copy.enquiryLabel, icon: Mail },
-    { href: '/events', label: copy.eventsLabel, icon: CalendarDays },
+
+  const cards: SiteCard[] = [
+    {
+      href: '/super-admin/site-config/home',
+      label: copy.homeLabel,
+      body: copy.homeBody,
+      type: copy.publicPageTypeLabel,
+      meta: `${home.hero.slides.length} ${copy.slidesLabel} · ${testimonials.length} ${copy.testimonialsLabel}`,
+      icon: Globe2,
+      tone: 'from-blue/20 via-blue/[0.05] to-transparent',
+      iconTone: 'bg-blue/15 text-blue-100 ring-blue/30',
+      accent: 'from-blue via-cyan-300 to-transparent',
+    },
+    {
+      href: '/super-admin/site-config/about',
+      label: copy.aboutLabel,
+      body: copy.aboutBody,
+      type: copy.publicPageTypeLabel,
+      meta: `${about.hero.slides.length} ${copy.slidesLabel} · ${about.faq.items.length} ${copy.faqsLabel}`,
+      icon: Info,
+      tone: 'from-amber-400/20 via-amber-400/[0.05] to-transparent',
+      iconTone: 'bg-amber-400/15 text-amber-100 ring-amber-400/30',
+      accent: 'from-amber-400 via-yellow-200 to-transparent',
+    },
+    {
+      href: '/super-admin/site-config/enquiry',
+      label: copy.enquiryLabel,
+      body: copy.enquiryBody,
+      type: copy.publicPageTypeLabel,
+      meta: `4 ${copy.fieldsLabel} · ${ui.footer.socials.length} ${copy.socialsLabel}`,
+      icon: Mail,
+      tone: 'from-red/20 via-red/[0.05] to-transparent',
+      iconTone: 'bg-red/15 text-red-100 ring-red/30',
+      accent: 'from-red via-orange-300 to-transparent',
+    },
+    {
+      href: '/super-admin/site-config/events',
+      label: copy.eventsLabel,
+      body: copy.eventsBody,
+      type: copy.publicPageTypeLabel,
+      meta: `${events.sections.length} ${copy.collectionsLabel}`,
+      icon: CalendarDays,
+      tone: 'from-violet-500/20 via-violet-500/[0.05] to-transparent',
+      iconTone: 'bg-violet-500/15 text-violet-100 ring-violet-400/30',
+      accent: 'from-violet-400 via-fuchsia-300 to-transparent',
+    },
+    {
+      href: '/super-admin/site-config/navbar',
+      label: copy.navbarLabel,
+      body: copy.navbarBody,
+      type: copy.chromeTypeLabel,
+      meta: `${ui.navigation.links.length} ${copy.linksLabel} · ${settings.venueName}`,
+      icon: LayoutPanelTop,
+      tone: 'from-emerald-400/20 via-emerald-400/[0.05] to-transparent',
+      iconTone: 'bg-emerald-400/15 text-emerald-100 ring-emerald-400/30',
+      accent: 'from-emerald-400 via-teal-300 to-transparent',
+    },
+    {
+      href: '/super-admin/site-config/footer',
+      label: copy.footerLabel,
+      body: copy.footerBody,
+      type: copy.chromeTypeLabel,
+      meta: `${ui.footer.socials.length} ${copy.socialsLabel} · ${ui.navigation.links.length} ${copy.linksLabel}`,
+      icon: PanelBottom,
+      tone: 'from-sky-400/20 via-sky-400/[0.05] to-transparent',
+      iconTone: 'bg-sky-400/15 text-sky-100 ring-sky-400/30',
+      accent: 'from-sky-400 via-indigo-300 to-transparent',
+    },
   ]
 
   return (
     <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-[26px] border border-white/[0.08] bg-gradient-to-br from-white/[0.04] via-white/[0.02] to-emerald-400/[0.05] p-5 ring-1 ring-white/[0.03] md:p-6">
+      <section className="relative overflow-hidden rounded-[30px] border border-white/[0.08] bg-gradient-to-br from-white/[0.06] via-white/[0.02] to-blue/[0.09] p-5 ring-1 ring-white/[0.03] md:p-8">
         <span
           aria-hidden
-          className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(closest-side,rgba(16,185,129,0.16),transparent)] blur-2xl"
+          className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-[radial-gradient(closest-side,rgba(31,58,147,0.4),transparent)] blur-2xl"
         />
-        <div className="relative flex items-start gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-400/10 text-emerald-200 ring-1 ring-emerald-400/25">
-            <Settings aria-hidden className="h-6 w-6" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-white md:text-3xl">{copy.heading}</h1>
-            <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-white/55">{copy.body}</p>
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -bottom-28 -left-24 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgba(220,38,38,0.16),transparent)] blur-2xl"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
+        />
+        <div className="relative flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-4">
+            <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue/15 text-blue-100 ring-1 ring-blue/30">
+              <LayoutDashboard aria-hidden className="h-7 w-7" />
+              <span aria-hidden className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-[#0d162e]" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-blue-200/60">
+                {ui.staffTabs.find((tab) => tab.href === '/super-admin/site-config')?.label ?? copy.heading}
+              </p>
+              <h1 className="mt-1 text-3xl font-black tracking-tight text-white md:text-4xl">{copy.heading}</h1>
+              <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-white/55 md:text-[14px]">{copy.hubBody}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-3 py-1 text-[9px] font-extrabold uppercase tracking-[0.12em] text-white/50 ring-1 ring-white/10">
+                  6 {copy.areasLabel}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/[0.08] px-3 py-1 text-[9px] font-extrabold uppercase tracking-[0.12em] text-emerald-200/70 ring-1 ring-emerald-400/20">
+                  <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                  {copy.snapshotLabel}
+                </span>
+              </div>
+            </div>
           </div>
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-white/[0.05] px-4 text-[11px] font-extrabold text-white/65 ring-1 ring-white/10 transition-all hover:bg-white/[0.08] hover:text-white"
+          >
+            {copy.livePageLabel}
+            <ArrowUpRight aria-hidden className="h-3.5 w-3.5" />
+          </a>
         </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-[26px] border border-white/[0.08] bg-white/[0.02] p-5 ring-1 ring-white/[0.03] md:p-6">
-          <h2 className="text-lg font-extrabold tracking-tight text-white">{copy.bookingHeading}</h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-white/55">{copy.bookingBody}</p>
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <div className="rounded-2xl bg-black/20 px-3 py-3 ring-1 ring-white/[0.07]">
-              <CalendarRange aria-hidden className="h-4 w-4 text-blue-200/70" />
-              <p className="mt-2 text-[9px] font-extrabold uppercase tracking-[0.1em] text-white/35">{copy.windowLabel}</p>
-              <p className="mt-0.5 text-lg font-black tabular-nums text-white">
-                {settings.bookingWindowDays}
-                <span className="ml-1 text-[10px] font-bold text-white/35">{copy.daysLabel}</span>
-              </p>
-            </div>
-            <div className="rounded-2xl bg-black/20 px-3 py-3 ring-1 ring-white/[0.07]">
-              <Clock aria-hidden className="h-4 w-4 text-amber-200/70" />
-              <p className="mt-2 text-[9px] font-extrabold uppercase tracking-[0.1em] text-white/35">{copy.holdLabel}</p>
-              <p className="mt-0.5 text-lg font-black tabular-nums text-white">
-                {settings.holdMinutes}
-                <span className="ml-1 text-[10px] font-bold text-white/35">{copy.minutesLabel}</span>
-              </p>
-            </div>
-            <div className="rounded-2xl bg-black/20 px-3 py-3 ring-1 ring-white/[0.07]">
-              <TimerReset aria-hidden className="h-4 w-4 text-red-200/70" />
-              <p className="mt-2 text-[9px] font-extrabold uppercase tracking-[0.1em] text-white/35">{copy.unpaidLabel}</p>
-              <p className="mt-0.5 text-lg font-black tabular-nums text-white">
-                {settings.unpaidExpiryMinutes ?? 30}
-                <span className="ml-1 text-[10px] font-bold text-white/35">{copy.minutesLabel}</span>
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/super-admin/settings"
-            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/[0.04] px-4 text-[12px] font-extrabold text-white/65 ring-1 ring-white/10 transition-all hover:bg-white/[0.07] hover:text-white"
-          >
-            <Settings aria-hidden className="h-3.5 w-3.5" />
-            {copy.editSettingsLabel}
-          </Link>
-        </section>
+      <section className="rounded-[26px] border border-white/[0.08] bg-white/[0.02] p-4 ring-1 ring-white/[0.03] md:p-5">
+        <div className="mb-4 px-1">
+          <h2 className="text-xl font-extrabold tracking-tight text-white">{copy.cardsHeading}</h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-white/50">{copy.cardsBody}</p>
+        </div>
 
-        <section className="rounded-[26px] border border-white/[0.08] bg-white/[0.02] p-5 ring-1 ring-white/[0.03] md:p-6">
-          <h2 className="text-lg font-extrabold tracking-tight text-white">{copy.integrationsHeading}</h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-white/55">{copy.integrationsBody}</p>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.1em] ring-1 ${
-                integrations.mode === 'live'
-                  ? 'bg-emerald-400/10 text-emerald-200 ring-emerald-400/25'
-                  : 'bg-amber-400/10 text-amber-200 ring-amber-400/25'
-              }`}
-            >
-              {copy.modeLabel}: {integrations.mode === 'live' ? copy.liveLabel : copy.mockLabel}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.1em] ring-1 ${
-                integrations.vaultReady
-                  ? 'bg-emerald-400/10 text-emerald-200 ring-emerald-400/25'
-                  : 'bg-red/10 text-red-200 ring-red/30'
-              }`}
-            >
-              <ShieldCheck aria-hidden className="h-3 w-3" />
-              {copy.vaultLabel}: {integrations.vaultReady ? copy.readyLabel : copy.missingLabel}
-            </span>
-          </div>
-          <Link
-            href="/super-admin/settings"
-            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/[0.04] px-4 text-[12px] font-extrabold text-white/65 ring-1 ring-white/10 transition-all hover:bg-white/[0.07] hover:text-white"
-          >
-            <ShieldCheck aria-hidden className="h-3.5 w-3.5" />
-            {copy.editIntegrationsLabel}
-          </Link>
-        </section>
-      </div>
-
-      <section className="rounded-[26px] border border-white/[0.08] bg-white/[0.02] p-5 ring-1 ring-white/[0.03] md:p-6">
-        <h2 className="text-lg font-extrabold tracking-tight text-white">{copy.publicHeading}</h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-white/55">{copy.publicBody}</p>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {pages.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className="group flex min-h-[76px] items-center gap-3 rounded-2xl bg-black/20 px-4 py-3 ring-1 ring-white/[0.07] transition-all hover:bg-white/[0.05] hover:ring-white/15"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-white/60 ring-1 ring-white/10 transition-colors group-hover:text-white">
-                <Icon aria-hidden className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-extrabold text-white">{label}</span>
-                <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-white/35 group-hover:text-white/55">
-                  {copy.openLabel}
-                  <ExternalLink aria-hidden className="h-2.5 w-2.5" />
-                </span>
-              </span>
-            </Link>
-          ))}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {cards.map((card, index) => {
+            const Icon = card.icon
+            return (
+              <Link
+                key={card.href}
+                href={card.href}
+                className={`group relative flex min-h-[250px] flex-col overflow-hidden rounded-[24px] border border-white/[0.08] bg-gradient-to-br ${card.tone} p-5 ring-1 ring-white/[0.02] transition-all duration-300 hover:-translate-y-1 hover:border-white/15 hover:ring-white/10`}
+              >
+                <span
+                  aria-hidden
+                  className={`absolute inset-x-5 top-0 h-[2px] rounded-full bg-gradient-to-r ${card.accent} opacity-60 transition-opacity duration-300 group-hover:opacity-100`}
+                />
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -right-14 -top-16 h-40 w-40 rounded-full bg-white/[0.06] blur-2xl transition-all duration-300 group-hover:bg-white/[0.1]"
+                />
+                <div className="relative flex items-start justify-between gap-3">
+                  <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ring-1 ${card.iconTone}`}>
+                    <Icon aria-hidden className="h-6 w-6" />
+                  </span>
+                  <span className="text-[10px] font-extrabold tabular-nums tracking-[0.16em] text-white/20">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                </div>
+                <p className="relative mt-4 text-[9px] font-extrabold uppercase tracking-[0.16em] text-white/35">
+                  {card.type}
+                </p>
+                <h3 className="relative mt-1 text-xl font-black tracking-tight text-white">{card.label}</h3>
+                <p className="relative mt-1.5 text-[12px] font-semibold leading-relaxed text-white/50">{card.body}</p>
+                <div className="relative mt-auto flex items-center justify-between gap-3 border-t border-white/[0.08] pt-3">
+                  <span className="truncate text-[10px] font-bold text-white/35">{card.meta}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-white/45 transition-colors group-hover:text-white">
+                    {copy.openCardLabel}
+                    <ArrowUpRight
+                      aria-hidden
+                      className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    />
+                  </span>
+                </div>
+              </Link>
+            )
+          })}
         </div>
       </section>
     </div>

@@ -1,6 +1,6 @@
 # Saif Sports — Tech Stack & Optimization Playbook
 
-> Turf booking PWA for Saif Sports Club, Thanjavur.  
+> Turf booking PWA for Saif Sports, Thanjavur.  
 > Brief: `resources/project-features.pdf` · Palette: `resources/palette-font.pdf` · Logo: `public/logo.jpeg`
 
 ## 1. Core stack

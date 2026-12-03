@@ -16,11 +16,11 @@ async function icon(size, name) {
   console.log('wrote', name)
 }
 
-await icon(192, 'icon-192.png')
-await icon(512, 'icon-512.png')
-await icon(512, 'icon-512-maskable.png')
+await icon(192, 'saif-sports-192.png')
+await icon(512, 'saif-sports-512.png')
+await icon(512, 'saif-sports-512-maskable.png')
 await sharp(logo)
   .resize(180, 180, { fit: 'contain' })
   .png()
-  .toFile(path.join(root, 'public', 'apple-touch-icon.png'))
-console.log('wrote apple-touch-icon.png')
+  .toFile(path.join(root, 'public', 'apple-touch-icon-saif-sports.png'))
+console.log('wrote apple-touch-icon-saif-sports.png')

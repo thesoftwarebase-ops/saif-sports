@@ -95,6 +95,7 @@ export const slotPriceWriteInputSchema = z.object({
 export const settingsSchema = z.object({
   venueName: z.string().max(200),
   venueArea: z.string().max(200),
+  logoUrl: z.string().max(1_000_000).optional(),
   bookingWindowDays: z.number().int().min(1).max(30),
   defaultSlotLengthMinutes: z.number().int().min(15).max(240),
   defaultAdvancePercent: z.number().min(0).max(100),
@@ -1167,12 +1168,104 @@ export const uiSchema = z.object({
     siteConfig: z.object({
       heading: z.string().max(100),
       body: z.string().max(300),
+      hubBody: z.string().max(300),
+      cardsHeading: z.string().max(100),
+      cardsBody: z.string().max(300),
+      areasLabel: z.string().max(50),
+      publicPageTypeLabel: z.string().max(50),
+      chromeTypeLabel: z.string().max(50),
+      openCardLabel: z.string().max(50),
+      backLabel: z.string().max(100),
+      livePageLabel: z.string().max(50),
+      snapshotLabel: z.string().max(100),
+      homeBody: z.string().max(300),
+      aboutBody: z.string().max(300),
+      enquiryBody: z.string().max(300),
+      eventsBody: z.string().max(300),
+      navbarBody: z.string().max(300),
+      footerBody: z.string().max(300),
+      slidesLabel: z.string().max(50),
+      faqsLabel: z.string().max(50),
+      fieldsLabel: z.string().max(50),
+      collectionsLabel: z.string().max(50),
+      photosLabel: z.string().max(50),
+      linksLabel: z.string().max(50),
+      socialsLabel: z.string().max(50),
+      stepsLabel: z.string().max(50),
+      testimonialsLabel: z.string().max(50),
+      heroLabel: z.string().max(100),
+      experienceLabel: z.string().max(100),
+      bookingStepsLabel: z.string().max(100),
+      firstVisitLabel: z.string().max(100),
+      ownerLabel: z.string().max(100),
+      videoLabel: z.string().max(100),
+      formLabel: z.string().max(100),
+      hireLabel: z.string().max(100),
+      closerLabel: z.string().max(100),
+      publicLinksLabel: z.string().max(100),
+      labelsLabel: z.string().max(100),
+      brandLabel: z.string().max(100),
+      headingsLabel: z.string().max(100),
+      addressLabel: z.string().max(100),
+      rightsLabel: z.string().max(100),
+      navbarSaveLabel: z.string().max(100),
+      navbarSavingLabel: z.string().max(100),
+      navbarSavedTitle: z.string().max(100),
+      navbarSavedBody: z.string().max(200),
+      navbarSaveFailedLabel: z.string().max(200),
+      navbarInvalidLabel: z.string().max(200),
+      navbarDuplicateHrefLabel: z.string().max(200),
+      navbarUnsavedLabel: z.string().max(100),
+      navbarCleanLabel: z.string().max(100),
+      navbarResetLabel: z.string().max(100),
+      brandNameLabel: z.string().max(100),
+      brandNamePlaceholder: z.string().max(100),
+      brandAreaLabel: z.string().max(100),
+      brandAreaPlaceholder: z.string().max(100),
+      logoLabel: z.string().max(100),
+      logoHint: z.string().max(300),
+      logoUploadLabel: z.string().max(100),
+      logoUploadingLabel: z.string().max(100),
+      logoReplaceLabel: z.string().max(100),
+      logoRemoveLabel: z.string().max(100),
+      logoUploadFailedLabel: z.string().max(200),
+      logoInvalidLabel: z.string().max(200),
+      logoTooLargeLabel: z.string().max(200),
+      linksBody: z.string().max(300),
+      addLinkLabel: z.string().max(100),
+      linkLabelLabel: z.string().max(100),
+      linkHrefLabel: z.string().max(100),
+      linkMoveUpLabel: z.string().max(100),
+      linkMoveDownLabel: z.string().max(100),
+      linkRemoveLabel: z.string().max(100),
+      linksAllUsedLabel: z.string().max(200),
+      ctaHeading: z.string().max(100),
+      ctaBody: z.string().max(300),
+      loginLabel: z.string().max(100),
+      dashboardLabel: z.string().max(100),
+      menuHeading: z.string().max(100),
+      menuBody: z.string().max(300),
+      menuOpenLabel: z.string().max(100),
+      menuCloseLabel: z.string().max(100),
+      publicPagesLabel: z.string().max(100),
+      skipLabel: z.string().max(100),
+      primaryLabel: z.string().max(100),
+      installHeading: z.string().max(100),
+      installBody: z.string().max(300),
+      installTitleLabel: z.string().max(100),
+      installCaptionLabel: z.string().max(100),
+      previewHeading: z.string().max(100),
+      previewBody: z.string().max(300),
+      previewDesktopLabel: z.string().max(100),
+      previewMobileLabel: z.string().max(100),
       publicHeading: z.string().max(100),
       publicBody: z.string().max(300),
       homeLabel: z.string().max(50),
       aboutLabel: z.string().max(50),
       enquiryLabel: z.string().max(50),
       eventsLabel: z.string().max(50),
+      navbarLabel: z.string().max(50),
+      footerLabel: z.string().max(50),
       openLabel: z.string().max(50),
       bookingHeading: z.string().max(100),
       bookingBody: z.string().max(300),
@@ -1842,6 +1935,62 @@ export const adminCreateInputSchema = z.object({
   phone: phoneSchema,
   password: z.string().min(8).max(128),
 })
+
+const navigationHrefSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((value) => value.startsWith('/') && !value.startsWith('//') && !/\s/.test(value), 'internal-path')
+
+export const navbarConfigInputSchema = z
+  .object({
+    venueName: z.string().trim().min(1).max(200),
+    venueArea: z.string().trim().max(200),
+    logoUrl: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1_000_000)
+      .refine(
+        (value) =>
+          value.startsWith('/') ||
+          value.startsWith('https://') ||
+          value.startsWith('data:image/'),
+        'invalid-logo',
+      ),
+    links: z
+      .array(
+        z.object({
+          href: navigationHrefSchema,
+          label: z.string().trim().min(1).max(50),
+        }),
+      )
+      .min(1)
+      .max(8),
+    loginLabel: z.string().trim().min(1).max(50),
+    dashboardLabel: z.string().trim().min(1).max(50),
+    menuOpenLabel: z.string().trim().min(1).max(50),
+    menuCloseLabel: z.string().trim().min(1).max(50),
+    skipLabel: z.string().trim().min(1).max(50),
+    publicPagesLabel: z.string().trim().min(1).max(100),
+    primaryLabel: z.string().trim().min(1).max(50),
+    installTitle: z.string().trim().min(1).max(50),
+    installCaption: z.string().trim().min(1).max(100),
+  })
+  .superRefine((value, ctx) => {
+    const seen = new Set()
+    value.links.forEach((link, index) => {
+      if (seen.has(link.href)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['links', index, 'href'],
+          message: 'duplicate-href',
+        })
+      }
+      seen.add(link.href)
+    })
+  })
 
 export const playerCreateInputSchema = z.object({
   username: z.string().trim().min(1).max(100),

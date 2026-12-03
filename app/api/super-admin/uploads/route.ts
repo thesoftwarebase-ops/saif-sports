@@ -68,10 +68,13 @@ export async function POST(request: Request) {
   }
 
   // Sequential placement: sport covers join the /saif-sports/sports
-  // sequence under the next catalog number.
+  // sequence under the next catalog number. Brand logos get their own folder
+  // and are squared down so the navbar never downloads a full-resolution file.
+  const kind = String(form.get('kind') ?? '')
+  const isBrandLogo = kind === 'brand-logo'
   let folder = '/saif-sports/misc'
   let base: string | null = null
-  if (form.get('kind') === 'sport-cover') {
+  if (kind === 'sport-cover') {
     folder = '/saif-sports/sports'
     try {
       const { getDb } = await import('@/lib/db')
@@ -81,15 +84,37 @@ export async function POST(request: Request) {
     } catch {
       return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
     }
+  } else if (isBrandLogo) {
+    folder = '/saif-sports/brand'
+    base = 'brand-logo'
   }
 
   try {
+    let bytes = Buffer.from(await f.arrayBuffer())
+    let mime = f.type
+    if (isBrandLogo) {
+      const sharp = (await import('sharp')).default
+      bytes = await sharp(bytes)
+        .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 88 })
+        .toBuffer()
+      mime = 'image/webp'
+    }
     const { uploadMedia } = await import('@/lib/media.js')
-    const bytes = Buffer.from(await f.arrayBuffer())
-    const saved = await uploadMedia({ bytes, mime: f.type, name: f.name, folder, base })
+    const saved = await uploadMedia({ bytes, mime, name: f.name, folder, base })
+    // Mock mode has no CDN: keep a compact data URL so local previews and the
+    // public navbar still show the uploaded mark. Live mode uses ImageKit.
+    const url =
+      isBrandLogo && saved.url.startsWith('/media/')
+        ? `data:${mime};base64,${bytes.toString('base64')}`
+        : saved.url
     const { logAudit } = await import('@/lib/audit.js')
-    await logAudit({ actor: session.id, action: 'sports.cover-upload', target: saved.fileId })
-    return NextResponse.json({ ok: true, url: saved.url, fileId: saved.fileId, path: saved.path })
+    await logAudit({
+      actor: session.id,
+      action: isBrandLogo ? 'site-config.logo-upload' : 'sports.cover-upload',
+      target: saved.fileId,
+    })
+    return NextResponse.json({ ok: true, url, fileId: saved.fileId, path: saved.path })
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }

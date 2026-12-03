@@ -6,7 +6,7 @@
 export const testimonials = [
   {
     id: 't1',
-    quote: 'Booking on @Saif Sports Club takes less than a minute. I play twice a week now.',
+    quote: 'Booking on @Saif Sports takes less than a minute. I play twice a week now.',
     name: 'Karthik',
     handle: 'Weekend regular',
   },
@@ -24,7 +24,7 @@ export const testimonials = [
   },
   {
     id: 't4',
-    quote: 'Indoor courts, quick booking, instant confirmation on @Saif Sports Club. Flawless routine.',
+    quote: 'Indoor courts, quick booking, instant confirmation on @Saif Sports. Flawless routine.',
     name: 'Aisha',
     handle: 'Badminton player',
   },
@@ -36,7 +36,7 @@ export const testimonials = [
   },
   {
     id: 't6',
-    quote: 'Walked in curious on @Saif Sports Club, walked out a regular. The ground sells itself.',
+    quote: 'Walked in curious on @Saif Sports, walked out a regular. The ground sells itself.',
     name: 'Sneha',
     handle: 'Cricket convert',
   },
