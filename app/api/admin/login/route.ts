@@ -112,6 +112,22 @@ export async function POST(request: Request) {
   }
   locks.delete(phone)
 
+  // Activity metadata for the Super-Admin team screen. Best-effort: a failed
+  // timestamp write must never block a valid console login.
+  try {
+    if (process.env.DATA_PROVIDER === 'atlas') {
+      const { getDb } = await import('@/lib/db.js')
+      const db = await getDb()
+      await db.collection('admins').updateOne({ _id: user.id }, { $set: { lastLoginAt: new Date() } })
+    } else {
+      const { admins } = await import('@/data/mock/people/users.js')
+      const row = admins.find((admin) => admin.id === user.id)
+      if (row) (row as { lastLoginAt?: string }).lastLoginAt = new Date().toISOString()
+    }
+  } catch {
+    // Login still succeeds; the next visit will try again.
+  }
+
   const {
     signAccessToken,
     signRefreshToken,

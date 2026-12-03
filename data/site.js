@@ -494,8 +494,9 @@ export async function getAdmins() {
       id: plain.id,
       username: plain.username ?? '',
       phone: plain.phone ?? '',
-      createdAt:
-        plain.createdAt instanceof Date ? plain.createdAt.toISOString() : (plain.createdAt ?? null),
+      createdAt: isoValue(plain.createdAt),
+      updatedAt: isoValue(plain.updatedAt),
+      lastLoginAt: isoValue(plain.lastLoginAt),
     }
   }
   if (provider() === 'atlas') {

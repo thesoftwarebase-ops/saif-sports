@@ -118,6 +118,8 @@ export async function POST(request: Request) {
           username: admin.username,
           phone,
           createdAt: now.toISOString(),
+          updatedAt: now.toISOString(),
+          lastLoginAt: null,
         },
       },
       { status: 201 },
@@ -199,6 +201,11 @@ export async function PATCH(request: Request) {
             target.createdAt instanceof Date
               ? target.createdAt.toISOString()
               : (target.createdAt ?? null),
+          updatedAt: now.toISOString(),
+          lastLoginAt:
+            target.lastLoginAt instanceof Date
+              ? target.lastLoginAt.toISOString()
+              : (target.lastLoginAt ?? null),
         },
       },
       { status: 200 },

@@ -15,7 +15,7 @@ export default async function AdminsPage() {
 
   const [ui, admins] = await Promise.all([getUi(), getAdmins()])
   return (
-    <section className="mx-auto max-w-5xl px-4 py-6">
+    <section className="mx-auto max-w-6xl px-4 py-6">
       <AdminsManager initial={admins} copy={ui.staff.admins} />
     </section>
   )

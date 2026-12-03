@@ -21,18 +21,27 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ---
 
-## Current status — 2026-11-30
+## Current status — 2026-12-02
 
-- **Working tree:** player directory/detail, optional email, search/filter and Docker
-  build fixes are uncommitted; last pushed commit is **`e71efc7`** (admin weekly calendar
-  + shared reschedule). **Deployment:** `https://saif-sports.vercel.app` is live and Atlas
-  is connected. It currently uses the **same `saif-sports` Atlas database** as local —
-  there is no separate staging database yet.
+- **Working tree:** admin-screen rebuild is uncommitted; last pushed commit is
+  **`a3d0440`** (player directory/detail, optional email, search/filter and Docker build
+  fixes). The GitHub Docker build is green again. **Deployment:**
+  `https://saif-sports.vercel.app` is live and Atlas is connected. It currently uses the
+  **same `saif-sports` Atlas database** as local — there is no separate staging database
+  yet.
 - **Verified:** `tsc --noEmit` clean, `eslint` clean, **148/148 tests across 24 files**,
   and a full production `next build` (65 routes) passed both with and without `.env`.
-  Playwright checked both staff doors, role redirects, admin creation, `/admin` chrome,
-  player card navigation, player CRUD, booking/payment pagination and filters, directory
-  search, profile email add/change/clear, mobile layouts, and no horizontal overflow.
+  Playwright checked both staff doors, role redirects, the full admin create/read/edit/
+  delete/login flow, `/admin` chrome, player card navigation, player CRUD, booking/payment
+  pagination and filters, directory search, profile email add/change/clear, mobile layouts,
+  and no horizontal overflow.
+- **Admin team screen rebuilt:** `/super-admin/admins` now has a searchable, sortable,
+  paginated directory with total/new/latest stats, admin cards, a live create preview,
+  show/hide password controls, and full read/edit/delete dialogs. Detail view exposes
+  account ID, role, added date, last update and last sign-in. The admin login route now
+  records `lastLoginAt` best-effort, and create/update responses carry timestamps.
+  Playwright ran the complete create → read → search → edit (name, phone, password) →
+  admin login/read-only gate → delete flow; temporary accounts were cleaned up.
 - **Docker build fixed:** the builder now copies `package-lock.json` and runs
   `npm ci` instead of resolving the tree from scratch with bare `npm install` (npm 10's
   Arborist crashed with `Cannot read properties of null (reading 'edgesOut')` before any
