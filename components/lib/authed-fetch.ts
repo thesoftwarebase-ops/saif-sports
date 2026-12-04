@@ -71,29 +71,47 @@ export async function authedFetch(input: RequestInfo | URL, init: AuthedOptions 
   if (token) headers['x-csrf-token'] = token
   // No call hangs forever: file saves recompile the dev server and the
   // network can stall — default 25s cap unless the caller sets its own.
-  const withTimeout: RequestInit =
-    rest.signal != null ? rest : { ...rest, signal: AbortSignal.timeout(25000) }
-  let res = await fetch(input, { ...withTimeout, headers })
+  // Each attempt gets a fresh signal so a retry is not tied to the first
+  // attempt's deadline.
+  const doFetch = () =>
+    fetch(input, {
+      ...rest,
+      headers,
+      signal: rest.signal ?? AbortSignal.timeout(25000),
+    })
+  const signOut = () => {
+    if (typeof window === 'undefined') return
+    try {
+      window.sessionStorage.removeItem('saif-me')
+    } catch {
+      // Private mode: nothing cached.
+    }
+    // Session is dead: hard navigation is intentional — this module has no
+    // router, and the login gate must re-run server-side. Each role returns
+    // to its own door.
+    const path = window.location.pathname
+    const door = path.startsWith('/admin')
+      ? '/admin/login'
+      : path.startsWith('/super-admin')
+        ? '/super-admin/login'
+        : '/login'
+    window.location.href = door
+  }
+
+  let res = await doFetch()
   if (session && res.status === 401) {
     const outcome = await queuedRefresh(token)
     if (outcome.ok) {
-      res = await fetch(input, { ...withTimeout, headers })
-    } else if (typeof window !== 'undefined' && outcome.code && ['reuse', 'expired', 'no-session', 'no-account'].includes(outcome.code)) {
-      try {
-        window.sessionStorage.removeItem('saif-me')
-      } catch {
-        // Private mode: nothing cached.
-      }
-      // Session is dead (reuse/expired): hard navigation is intentional —
-      // this module has no router, and the login gate must re-run server-side.
-      // Each role returns to its own door.
-      const path = window.location.pathname
-      const door = path.startsWith('/admin')
-        ? '/admin/login'
-        : path.startsWith('/super-admin')
-          ? '/super-admin/login'
-          : '/login'
-      window.location.href = door
+      res = await doFetch()
+    } else if (outcome.code === 'expired') {
+      // A parallel /api/me (or another tab) may have just rotated the pair.
+      // Retry once with the cookies the browser now holds before declaring
+      // the session dead — this is the access-expiry race that otherwise
+      // bounces a live user to login.
+      res = await doFetch()
+      if (res.status === 401) signOut()
+    } else if (outcome.code && ['reuse', 'no-session', 'no-account'].includes(outcome.code)) {
+      signOut()
     }
   }
   return res

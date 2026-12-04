@@ -25,6 +25,7 @@ export interface SecretState {
 
 export interface IntegrationView {
   mode: 'mock' | 'live'
+  modes: Record<IntegrationSection, 'mock' | 'live'>
   vaultReady: boolean
   vaultDedicated: boolean
   updatedAtLabel: string | null
@@ -98,6 +99,9 @@ export interface IntegrationsCopy {
   liveLabel: string
   modeMockHint: string
   modeLiveHint: string
+  modeSectionMockHint: string
+  modeSectionLiveHint: string
+  liveOnlyHint: string
   modeBlockedLabel: string
   adapterPendingLabel: string
   webhookUrlLabel: string
@@ -450,19 +454,32 @@ export function IntegrationsForm({
       })
       const data = await res.json().catch(() => null)
       if (res.ok && data?.ok) {
-        setNotice({ section, tone: 'ok', text: copy.testOkTitle })
+        const detail = typeof data?.message === 'string' ? data.message.trim() : ''
+        setNotice({
+          section,
+          tone: 'ok',
+          text: detail ? `${copy.testOkTitle} ${detail}` : copy.testOkBody,
+        })
       } else {
         const code = typeof data?.code === 'string' ? data.code : ''
-        const text =
-          code === 'missing-keys'
-            ? copy.testMissingLabel
-            : code === 'network'
-              ? copy.testNetworkLabel
-              : code.startsWith('http-')
-                ? `${copy.testRejectedLabel} (${code}).`
-                : code
-                  ? `${copy.testFailedTitle} (${code})`
-                  : copy.testFailedTitle
+        const detail = typeof data?.message === 'string' ? data.message.trim() : ''
+        let text = ''
+        if (detail && code === 'missing-keys') {
+          text = detail
+        } else if (detail) {
+          const prefix = code.startsWith('http-') ? copy.testRejectedLabel : copy.testFailedTitle
+          text = `${prefix}${code ? ` (${code})` : ''}. ${detail}`
+        } else if (code === 'missing-keys') {
+          text = copy.testMissingLabel
+        } else if (code === 'network') {
+          text = copy.testNetworkLabel
+        } else if (code.startsWith('http-')) {
+          text = `${copy.testRejectedLabel} (${code}).`
+        } else if (code) {
+          text = `${copy.testFailedTitle} (${code})`
+        } else {
+          text = copy.testFailedTitle
+        }
         setNotice({ section, tone: 'bad', text })
       }
     } catch {
@@ -472,15 +489,15 @@ export function IntegrationsForm({
     }
   }
 
-  const setMode = async (mode: 'mock' | 'live') => {
-    if (modeBusy || mode === view.mode) return
+  const setMode = async (section: IntegrationSection, mode: 'mock' | 'live') => {
+    if (modeBusy || mode === view.modes[section]) return
     setModeBusy(true)
     setNotice(null)
     try {
       const res = await authedFetch('/api/super-admin/integrations/mode', {
         method: 'POST',
         session: true,
-        body: JSON.stringify({ mode }),
+        body: JSON.stringify({ section, mode }),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok || !data?.view) {
@@ -513,7 +530,6 @@ export function IntegrationsForm({
   const media = forms.media
   const email = forms.email
   const savedAt = view.updatedAtLabel ?? copy.never
-  const testable = active !== 'email'
   const secretState = (key: 'keySecret' | 'webhookSecret' | 'token' | 'privateKey' | 'accessKey') => {
     if (key === 'keySecret') return view.payments.keySecret
     if (key === 'webhookSecret') return view.payments.webhookSecret
@@ -540,22 +556,36 @@ export function IntegrationsForm({
         </div>
         <div className="mt-4 rounded-2xl bg-black/20 p-3 ring-1 ring-white/[0.08]">
           <div className="flex items-center justify-between gap-2">
-            <span className={labelClass}>{copy.providerLabel}</span>
+            <span className={labelClass}>
+              {copy.tabs[active]} · {copy.providerLabel}
+            </span>
             {modeBusy && <Loader2 aria-hidden className="h-4 w-4 animate-spin text-white/40" />}
           </div>
-          <div className="flex gap-1.5">
-            <ProviderButton active={view.mode === 'mock'} onClick={() => setMode('mock')}>
-              {copy.mockLabel}
-            </ProviderButton>
-            <ProviderButton active={view.mode === 'live'} onClick={() => setMode('live')}>
-              {copy.liveLabel}
-            </ProviderButton>
-          </div>
-          <p className="mt-2 text-[10px] font-semibold leading-snug text-white/35">
-            {view.mode === 'mock' ? copy.modeMockHint : copy.modeLiveHint}
-          </p>
-          {view.mode === 'live' && (
-            <p className="mt-1 text-[10px] font-semibold leading-snug text-amber-200/60">{copy.adapterPendingLabel}</p>
+          {active === 'media' || active === 'email' ? (
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.08em] text-emerald-200 ring-1 ring-emerald-400/30">
+                <ShieldCheck aria-hidden className="h-3 w-3" />
+                {copy.liveLabel}
+              </span>
+              <span className="text-[10px] font-semibold leading-snug text-white/35">{copy.liveOnlyHint}</span>
+            </div>
+          ) : (
+            <>
+              <div className="flex gap-1.5">
+                <ProviderButton active={view.modes[active] === 'mock'} onClick={() => setMode(active, 'mock')}>
+                  {copy.mockLabel}
+                </ProviderButton>
+                <ProviderButton active={view.modes[active] === 'live'} onClick={() => setMode(active, 'live')}>
+                  {copy.liveLabel}
+                </ProviderButton>
+              </div>
+              <p className="mt-2 text-[10px] font-semibold leading-snug text-white/35">
+                {view.modes[active] === 'mock' ? copy.modeSectionMockHint : copy.modeSectionLiveHint}
+              </p>
+              {view.modes[active] === 'live' && active === 'payments' && (
+                <p className="mt-1 text-[10px] font-semibold leading-snug text-amber-200/60">{copy.adapterPendingLabel}</p>
+              )}
+            </>
           )}
         </div>
         {!view.vaultDedicated && (
@@ -738,13 +768,12 @@ export function IntegrationsForm({
               onChange={(value) => setForm('email', { toEmail: value })}
               autoComplete="email"
             />
-            <p className="text-[10px] font-semibold leading-snug text-white/35 sm:col-span-2">{copy.noTestLabel}</p>
           </div>
         )}
 
         {notice && (notice.section === undefined || notice.section === active) && (
           <p
-            role="status"
+            role={notice.tone === 'ok' ? 'status' : 'alert'}
             className={`mt-4 rounded-xl px-3.5 py-2.5 text-[12px] font-bold ring-1 ${
               notice.tone === 'ok'
                 ? 'bg-emerald-400/10 text-emerald-200 ring-emerald-400/25'
@@ -765,21 +794,17 @@ export function IntegrationsForm({
             {busy === active && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
             {busy === active ? copy.savingLabel : copy.saveLabel}
           </button>
-          {testable && (
-            <button
-              type="button"
-              onClick={() => test(active)}
-              disabled={testing !== null}
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-white/[0.04] px-4 text-[12px] font-extrabold text-white/65 ring-1 ring-white/10 transition-all hover:bg-white/[0.07] hover:text-white active:scale-[0.99] disabled:opacity-50"
-            >
-              {testing === active && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
-              {testing === active ? copy.testingLabel : copy.testLabel}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => test(active)}
+            disabled={testing !== null}
+            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-white/[0.04] px-4 text-[12px] font-extrabold text-white/65 ring-1 ring-white/10 transition-all hover:bg-white/[0.07] hover:text-white active:scale-[0.99] disabled:opacity-50"
+          >
+            {testing === active && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+            {testing === active ? copy.testingLabel : copy.testLabel}
+          </button>
         </div>
-        {testable && (
-          <p className="mt-2 text-[10px] font-semibold leading-snug text-white/35">{copy.testHint}</p>
-        )}
+        <p className="mt-2 text-[10px] font-semibold leading-snug text-white/35">{copy.testHint}</p>
       </div>
     </section>
   )

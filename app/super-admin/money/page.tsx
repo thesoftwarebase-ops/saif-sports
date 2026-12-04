@@ -47,6 +47,7 @@ export default async function SuperAdminMoneyPage() {
           nextMonthLabel: m.nextMonthLabel,
           prevYearLabel: m.prevYearLabel,
           nextYearLabel: m.nextYearLabel,
+          yearLabel: m.yearLabel,
           todayLabel: m.todayLabel,
           legendMatchedLabel: m.legendMatchedLabel,
           legendOwedLabel: m.legendOwedLabel,

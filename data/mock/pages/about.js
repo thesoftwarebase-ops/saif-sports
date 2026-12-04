@@ -6,6 +6,7 @@ export const aboutHero = {
   post: 'every evening.',
   subheading:
     'A full-size turf for cricket and football off Railway Station Road, plus indoor badminton courts. Walk in any evening and you will find a game.',
+  slideSeconds: 7,
   slides: [
     {
       id: 'turf-evening',

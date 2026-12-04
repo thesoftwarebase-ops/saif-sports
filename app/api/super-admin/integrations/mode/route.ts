@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
-import { saveIntegrationMode } from '@/lib/integration-mode.js'
+import { saveIntegrationMode, saveIntegrationSectionMode } from '@/lib/integration-mode.js'
 
 /*
  * POST /api/super-admin/integrations/mode — one global switch.
  *
- * Mock mode uses the mock adapters for every integration. Live mode uses
- * Razorpay / WhatsApp / ImageKit / Web3Forms and is refused until every
- * required live key is present. There is no mixed mode.
+ * With `section`, switches just that service (payments / notifications /
+ * media / email). Without it, switches every service together. Live is
+ * refused per service until that service's required keys exist.
  */
 
 const WINDOW_MS = 60 * 60 * 1000
@@ -55,17 +55,31 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: false, code: 'bad-body' }, { status: 400 })
   }
-  const mode = (body as { mode?: unknown })?.mode
+  const payload = body as { mode?: unknown; section?: unknown }
+  const mode = payload.mode
   if (mode !== 'mock' && mode !== 'live') {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
+  const section =
+    payload.section === 'payments' ||
+    payload.section === 'notifications' ||
+    payload.section === 'media' ||
+    payload.section === 'email'
+      ? payload.section
+      : null
 
   try {
     const actor = session.user.email ?? session.user.username ?? session.id
-    const result = await saveIntegrationMode({ mode, actor })
+    const result = section
+      ? await saveIntegrationSectionMode({ section, mode, actor })
+      : await saveIntegrationMode({ mode, actor })
     if (!result.ok) return NextResponse.json(result, { status: 422 })
     const { logAudit } = await import('@/lib/audit.js')
-    await logAudit({ actor, action: 'integrations.mode', target: mode })
+    await logAudit({
+      actor,
+      action: section ? 'integrations.section-mode' : 'integrations.mode',
+      target: section ? `${section}:${mode}` : mode,
+    })
     return NextResponse.json({ ok: true, view: result.view }, { status: 200 })
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })

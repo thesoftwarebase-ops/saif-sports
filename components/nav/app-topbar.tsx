@@ -28,9 +28,19 @@ export function AppTopBar({ copy }: { copy: AppTopBarCopy }) {
   const router = useRouter()
   const [me, setMe] = useState<{ username: string; avatarPath: string | null; avatarBg: string | null } | null>(null)
   const [spinning, setSpinning] = useState(false)
+  const inApp =
+    pathname === '/dashboard' ||
+    pathname.startsWith('/dashboard/') ||
+    pathname === '/pending' ||
+    pathname.startsWith('/orders/') ||
+    pathname === '/profile'
 
   // Cache paints post-hydration so server + first client render match.
+  // Probe only on app routes: the persistent root layout mounted this on
+  // the login page, where a mount-only fetch would cache the signed-out
+  // state and leave the mobile identity skeleton after login.
   useEffect(() => {
+    if (!inApp) return
     let live = true
     const readCache = () => {
       try {
@@ -58,7 +68,9 @@ export function AppTopBar({ copy }: { copy: AppTopBarCopy }) {
       if (next) setMe(next)
     }
     window.addEventListener('saif-me-changed', onChanged)
-    getMe()
+    // Force the probe when an app route becomes active: login just set new
+    // cookies, and the 30s cache may still hold the signed-out state.
+    getMe(true)
       .then((me) => {
         if (!live || !me) return
         const next = { username: me.username, avatarPath: me.avatarPath, avatarBg: me.bgSwatch }
@@ -75,14 +87,8 @@ export function AppTopBar({ copy }: { copy: AppTopBarCopy }) {
       live = false
       window.removeEventListener('saif-me-changed', onChanged)
     }
-  }, [])
+  }, [inApp])
 
-  const inApp =
-    pathname === '/dashboard' ||
-    pathname.startsWith('/dashboard/') ||
-    pathname === '/pending' ||
-    pathname.startsWith('/orders/') ||
-    pathname === '/profile'
   if (!inApp) return null
 
   const onRefresh = () => {

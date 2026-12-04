@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   // only the Razorpay checkout + webhook may move money.
   const { getIntegrationConfig } = await import('@/lib/integrations.js')
   const integration = await getIntegrationConfig()
-  if (integration.mode !== 'mock') {
+  if (integration.payments.provider !== 'mock') {
     return NextResponse.json({ ok: false, code: 'mock-only' }, { status: 404 })
   }
 

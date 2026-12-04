@@ -121,16 +121,20 @@ function FooterBrand({
         aria-label={`${brandName} home`}
         className="group inline-block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={brandLogo}
-          alt={`${brandName} logo`}
-          width={192}
-          height={192}
-          loading="lazy"
-          decoding="async"
-          className="h-32 w-32 rounded-full bg-white object-contain p-2 ring-2 ring-red/80 shadow-[0_0_28px_rgba(220,38,38,0.4)] transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-95 md:h-36 md:w-36"
-        />
+        {/* The circular clip lives on the wrapper: clipping the padded
+            <img> itself shaves the right edge of the "Be Healthy" line. */}
+        <span className="inline-flex h-36 w-36 items-center justify-center overflow-hidden rounded-full bg-white p-4 ring-2 ring-red/80 shadow-[0_0_28px_rgba(220,38,38,0.4)] transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-95 md:h-40 md:w-40 md:p-5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={brandLogo}
+            alt={`${brandName} logo`}
+            width={192}
+            height={192}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-contain"
+          />
+        </span>
       </Link>
       <p className="mt-4 flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-white/45">
         <MapPin aria-hidden className="h-3.5 w-3.5 text-red" />

@@ -1,3 +1,4 @@
+import { CalendarDays, Images, Video } from 'lucide-react'
 import { getEventsPage } from '@/data/site'
 import { EventsSections } from '@/components/events/events-sections'
 import { CloserCta } from '@/components/closer-cta'
@@ -10,6 +11,9 @@ export const revalidate = 3600
 
 export default async function EventsPage() {
   const page = await getEventsPage()
+  const events = page.sections.flatMap((section) => section.items)
+  const videoCount = events.reduce((count, event) => count + event.videos.length, 0)
+  const photoCount = events.reduce((count, event) => count + event.photos.length, 0)
 
   return (
     <div>
@@ -47,10 +51,24 @@ export default async function EventsPage() {
               aria-hidden
               className="mt-7 block h-[3px] w-32 rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red"
             />
+            <div className="mt-5 flex flex-wrap gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-extrabold text-white/55 ring-1 ring-white/10">
+                <CalendarDays aria-hidden className="h-3.5 w-3.5 text-red" />
+                {events.length} {page.eyebrow}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-extrabold text-white/55 ring-1 ring-white/10">
+                <Video aria-hidden className="h-3.5 w-3.5 text-red" />
+                {videoCount} {page.gallery.videosLabel}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-extrabold text-white/55 ring-1 ring-white/10">
+                <Images aria-hidden className="h-3.5 w-3.5" />
+                {photoCount} {page.gallery.photosLabel}
+              </span>
+            </div>
           </Reveal>
         </div>
       </section>
-      <div className="mx-auto max-w-5xl space-y-12 px-4 pb-4 md:space-y-16">
+      <div className="mx-auto max-w-5xl space-y-14 px-4 pb-4 md:space-y-20">
         <EventsSections
           emptyLabel={page.emptyLabel}
           hire={page.hire}

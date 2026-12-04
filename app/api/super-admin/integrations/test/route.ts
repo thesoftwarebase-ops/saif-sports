@@ -4,10 +4,10 @@ import { cookies } from 'next/headers'
 /*
  * POST /api/super-admin/integrations/test — test the SAVED credentials.
  *
- * No secret crosses back to the browser. The provider error is reduced to
- * a code (`http-401`, `missing-keys`, `network`). The saved live credentials
- * are tested even while Mock is selected, so the owner can verify them before
- * switching Live; no payment is taken and no message is sent.
+ * No secret crosses back to the browser. The response carries a code plus
+ * a short provider message (`http-401`, `missing-keys`, `network`). Payments,
+ * WhatsApp and Media are read-only checks; Email sends one test message
+ * through Web3Forms so the saved access key can be verified end-to-end.
  */
 
 const WINDOW_MS = 60 * 60 * 1000

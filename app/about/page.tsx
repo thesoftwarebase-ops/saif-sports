@@ -22,6 +22,7 @@ export default async function AboutPage() {
         post={hero.post}
         subheading={hero.subheading}
         slides={hero.slides}
+        slideSeconds={hero.slideSeconds}
         carouselLabel={ui.about.carouselLabel}
         slidesLabel={ui.about.slidesLabel}
         showLabel={ui.about.showLabel}

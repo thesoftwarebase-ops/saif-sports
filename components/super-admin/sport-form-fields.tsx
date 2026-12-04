@@ -174,7 +174,7 @@ export function SportFormFields({
             <input
               id="sport-cover-file"
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/avif"
+              accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/svg+xml,image/heic,image/heif,image/tiff,image/bmp"
               disabled={uploading || busy}
               onChange={(e) => {
                 void onPickCover(e.target.files?.[0])

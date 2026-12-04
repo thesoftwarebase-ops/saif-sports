@@ -110,7 +110,9 @@ export interface NavbarConfigCopy {
 }
 
 const MAX_LOGO_BYTES = 5 * 1024 * 1024
-const ALLOWED_LOGO = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif'])
+const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif|svg|heic|heif|tiff?|bmp)$/i
+const IMAGE_ACCEPT =
+  'image/jpeg,image/png,image/webp,image/avif,image/gif,image/svg+xml,image/heic,image/heif,image/tiff,image/bmp'
 
 const field =
   'min-h-[48px] w-full rounded-xl bg-black/30 px-3.5 text-[14px] font-bold text-white ring-1 ring-white/10 transition-all placeholder:font-normal placeholder:text-white/25 focus:bg-black/40 focus:outline-none focus:ring-2 focus:ring-red aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red'
@@ -123,21 +125,27 @@ function logoSource(value: string | null | undefined) {
 }
 
 async function shrinkLogo(file: File) {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height))
-  const width = Math.max(1, Math.round(bitmap.width * scale))
-  const height = Math.max(1, Math.round(bitmap.height * scale))
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('canvas')
-  context.drawImage(bitmap, 0, 0, width, height)
-  bitmap.close()
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((next) => (next ? resolve(next) : reject(new Error('blob'))), 'image/webp', 0.9)
-  })
-  return { blob, name: 'brand-logo.webp' }
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height))
+    const width = Math.max(1, Math.round(bitmap.width * scale))
+    const height = Math.max(1, Math.round(bitmap.height * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('canvas')
+    context.drawImage(bitmap, 0, 0, width, height)
+    bitmap.close()
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((next) => (next ? resolve(next) : reject(new Error('blob'))), 'image/webp', 0.9)
+    })
+    return { blob, name: 'brand-logo.webp' }
+  } catch {
+    // Browser cannot decode this format (HEIC, TIFF…): send the original
+    // bytes and let sharp/ImageKit handle it.
+    return { blob: file, name: file.name }
+  }
 }
 
 export function NavbarConfigEditor({
@@ -221,7 +229,7 @@ export function NavbarConfigEditor({
   const pickLogo = async (file: File | undefined) => {
     if (!file || uploading || busy) return
     setLogoError('')
-    if (!ALLOWED_LOGO.has(file.type)) {
+    if (!file.type.startsWith('image/') && !IMAGE_EXT.test(file.name)) {
       setLogoError(copy.logoInvalidLabel)
       return
     }
@@ -403,7 +411,7 @@ export function NavbarConfigEditor({
                 <input
                   ref={fileRef}
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/avif"
+                  accept={IMAGE_ACCEPT}
                   className="sr-only"
                   onChange={(event) => pickLogo(event.target.files?.[0])}
                 />

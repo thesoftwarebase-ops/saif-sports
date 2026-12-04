@@ -21,19 +21,75 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ---
 
-## Current status — 2026-12-03
+## Current status — 2026-12-04
 
-- **Working tree:** clean, pushed at **`0bfd4a3`** (Site Config hub + navbar editor +
-  Saif Sports rebrand). The GitHub Docker build is green. **Deployment:**
-  `https://saif-sports.vercel.app` is live and Atlas is connected. It currently uses the
-  **same `saif-sports` Atlas database** as local — there is no separate staging database
+- **Working tree:** **uncommitted** on top of **`1bbe8ba`** (last pushed commit). This pass
+  adds Site Config page CRUD for Home/About/Enquiry/Footer/Events, the Events media system,
+  and cross-cutting auth/chrome/money/ImageKit fixes. Nothing was pushed. The dev server is
+  running at `http://localhost:3000` after a restart cleared stale SSR HTML (Next may
+  respawn the listener, so treat the PID as ephemeral).
+  **Deployment:** `https://saif-sports.vercel.app` is live and Atlas is connected; it uses
+  the **same `saif-sports` Atlas database** as local — there is no separate staging database
   yet.
-- **Verified:** `tsc --noEmit` clean, `eslint` clean, **153/153 tests across 25 files**,
-  and a full production `next build` (66 routes) passed both with and without `.env`.
-  Playwright checked both staff doors, role redirects, the full admin create/read/edit/
-  delete/login flow, `/admin` chrome, player card navigation, player CRUD, booking/payment
-  pagination and filters, directory search, profile email add/change/clear, mobile layouts,
-  and no horizontal overflow.
+- **Verified (2026-12-04):** `tsc --noEmit` clean, `eslint .` clean, **175/175 tests across
+  29 files**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
+  restore), event uploads + image compression on/off + the 6-photo cap + 3 reels/10s, an
+  88-second source paused at exactly 10s, public carousel controls/inert slides, progressive
+  asset loading (0 video tags and only covers on first paint), the silent 401/refresh retry,
+  the money decade calendar/report date sync, and clean hydration after a dev-server restart.
+  Earlier Playwright coverage was green in prior passes: both staff doors, role redirects,
+  admin/player CRUD, booking/payment pagination + filters, directory search, profile
+  email/phone/password, mobile layouts and no horizontal overflow. The last full
+  `next build` was green **before** this pass; rerun it before deploy.
+- **Site Config page CRUD complete (2026-12-04):** Home, About, Enquiry, Footer and Events
+  are now real editors, not snapshots. Each has page-copy fields, live preview, dirty/reset/
+  sticky save, required validation, toast feedback, CSRF/rate-limited/audited
+  `GET|PATCH /api/super-admin/site-config/<page>` routes, mock + Atlas persistence and
+  `revalidatePath` on save. Home editor exports the shared field/card/media components reused
+  by the other editors. Enquiry schema rejects empty critical copy. Footer links are shared
+  with the navbar; footer logo clipping/size is fixed; ImageKit brand-logo uploads now
+  overwrite one stable `brand-logo` file instead of piling up copies.
+- **Events media system complete (2026-12-04):** every event carries exactly **3 reels
+  (10s max)** and exactly **6 photos**; the schema enforces unique ids and non-empty copy.
+  Admin supports page-copy editing, section/event CRUD + reorder, auto-open new events,
+  three fixed video slots with browser duration probing (uploads and pasted URLs), a visual
+  six-photo grid, per-photo replace/clear/reorder, bulk multi-image upload, default media for
+  new events, an on/off image-compression switch, cover badge, live preview and
+  `event-photo`/`event-video` ImageKit folders. Public `/events` now has full-width feature
+  cards, a multi-event carousel (arrows, counter, dots, touch swipe, inert off-screen slides),
+  a cinematic reel mosaic built from the existing cover, and a Videos/Photos viewer with
+  10-second playback cap, captions, keyboard controls and progressive thumbnails. Asset
+  loading is on demand: no video tags on the page, covers lazy-load, the carousel fetches only
+  active +/- one cover and the mosaic reuses that cover. The old gate-sign default reel
+  (`landscape-video-1.mp4`, visible "SAIF SPORTS CLUB" board) was replaced with the on-brand
+  player clip (`landscape-video-2.mp4`) in mock and Atlas. A stale-SSR hydration error after
+  the carousel change was fixed by restarting the dev server; a fresh-context check reports
+  zero hydration/console/page errors.
+- **Cross-cutting fixes (2026-12-04):** silent 401/refresh race fixed (`authedFetch` retries
+  once after an expired refresh; `refreshBoost` rejects expired stored refresh tokens);
+  staff/player chrome refreshes identity/tabs immediately after login; Money calendar is a
+  professional decade year-grid (1900–2100) and the report Day/Month/Year fields follow the
+  calendar-picked date; ImageKit accepts broad image/video formats with one tidy folder tree
+  (branding, home hero/posters/videos, home experience/first-visit, about hero/owner/videos,
+  sports covers, events photos/videos, site); Payments and Notifications keep independent
+  Mock/Live switches while Media (ImageKit) and Email (Web3Forms) are live-only. Integration
+  test results: Payments OK, Media OK, **WhatsApp HTTP 400 "API access blocked."**, Email
+  missing the Web3Forms access key.
+- **Current data (2026-12-04):** the Atlas `events-page` document is migrated to 6 photos +
+  3 videos per event; it currently holds **4 events**, including the owner-created
+  **"LOL Events 2"** (left untouched). All event reels now point at the on-brand player clip;
+  no mock/Atlas event or mock home data references `landscape-video-1` (the unused MP4 still
+  sits in `public/videos/` and can be deleted on owner order), and no E2E test content
+  remains. Home/About/Enquiry/Footer test edits were restored. `tsc`, ESLint and
+  **175/175 tests** are green.
+- **Still open (2026-12-04):** commit the working tree (owner must ask; no push yet); rerun
+  the full production build (last green build predates this pass); event **video** compression
+  is not implemented (images only; videos keep the 10-second cap and upload as-is); owner
+  should replace the default sample reels/photos with real event media. Older roadmap items
+  still open: holes #10/#11, the five 22 Nov refund-done rows with no refund record, two stale
+  order-row paid totals, `npm run migrate` for the `bookings.orderId` index + 24h `manualIdem`
+  TTL, bulk payment option B, Razorpay test-key E2E/live keys, WhatsApp/Web3Forms live keys,
+  Phase 6 reschedule + weekly calendar, Phase 1 robots/sitemap/JSON-LD and Lighthouse/axe.
 - **Brand renamed to Saif Sports:** removed the old suffix from every brand string in
   mock content, page content, testimonials, metadata, docs and the live Atlas documents;
   the logo artwork now reads **SAIF SPORTS** and ships under a fresh
@@ -54,11 +110,13 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   and responsive fields. Playwright exercised read → logo upload → link move/remove/add →
   save → live-page reflection, then restored the original config. Production build covers
   the new API; **153/153 tests across 25 files**.
-- **Site Config rebuilt as a hub:** the old booking/integrations overview is gone.
-  `/super-admin/site-config` now shows six cards — Home, About, Enquiry, Events, Navbar and
-  Footer — each opening its own page under `/super-admin/site-config/*`. Public-page cards
-  open live snapshots (hero, sections, testimonials/FAQs/forms/collections) with a
-  **View live page** link; chrome cards show navigation labels/links, brand, footer
+- **Site Config rebuilt as a hub (upgraded 2026-12-04):** the old booking/integrations
+  overview is gone. `/super-admin/site-config` now shows six cards - Home, About, Enquiry,
+  Events, Navbar and Footer - each opening its own page under
+  `/super-admin/site-config/*`. Public-page cards originally opened read-only snapshots
+  (hero, sections, testimonials/FAQs/forms/collections) with a **View live page** link;
+  the **2026-12-04 pass replaced every public-page snapshot with a full editor** (see
+  current status + build log). Chrome cards show navigation labels/links, brand, footer
   headings, address and socials. Pages share a gradient shell, stat strip, content
   cards and a back link. Verified all seven routes 200, card navigation via Playwright,
   mobile/desktop screenshots, and a full 65-route production build.
@@ -193,8 +251,8 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   and launch work.
   1. Admin weekly calendar + reschedule + Admin profile.
   2. Admin-specific `/admin/bookings`, `/admin/players`, `/admin/sports` routes.
-  3. Public-page content CRUD under Site Config + Events content.
-  4. Enquiries list + user detail view; settle the document’s password-viewing policy.
+  3. ~~Public-page content CRUD under Site Config + Events content.~~ **Done 2026-12-04** — Home/About/Enquiry/Footer/Events editors with live previews, APIs, schema validation, audit and mock + Atlas persistence.
+  4. Enquiries list + user detail view (Enquiry page copy CRUD is done; submissions list still open); settle the document’s password-viewing policy.
   5. Razorpay checkout + signature verification — part of the feature-complete payment flow.
   6. Bulk payment option B.
   7. Then live-key configuration and Phase 8 hardening (do not skip checkout).
@@ -274,7 +332,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 - Shared `CloserCta` component (`components/closer-cta.tsx`) closes every public page **except Enquiry** (form pages end in the form, not a CTA). Each page passes its own copy.
 
-- **Home** (brand advertising only: hero, venue showcase, sports showcase, how-it-works, CTA → login/dashboard — no booking interaction), **About**, **Enquiry** (Name, Email ID, Phone, Question → mock store), **Events** (placeholder content from mocks; no booking action; excluded from availability logic). **[BRIEF]**
+- **Home** (brand advertising only: hero, venue showcase, sports showcase, how-it-works, CTA → login/dashboard — no booking interaction), **About**, **Enquiry** (Name, Email ID, Phone, Question → mock store), **Events** (Super-Admin-managed public page with full CRUD; no booking action; excluded from availability logic). **[BRIEF]**
 - All copy via `getSiteContent()`; Enquiry POST with zod + error states. **[ENG]**
 - **Language: English only** — all UI, content, and messages are English; no i18n layer. **[BRIEF]** (§1.1, §3)
 - ISR + `revalidateTag`; metadata/sitemap/robots/JSON-LD; contrast fixes. **[BRIEF]** (SEO/a11y from STACK §11)
@@ -393,10 +451,16 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - **Editable calendar (separate from transactions; no separate weekly board):** book manual slots; cancel paid no-show bookings; reschedule into free slots (shared action with Admin); **disable all slots on a day + note visible to all stakeholders**; whole-day cancel keeps bookings, manual refund, "Refund done" marking. **[BRIEF]**
 - Create admins / additional super-admins. **[BRIEF]**
 - Settings: all §8 items. **[BRIEF]**
-- Public page CRUD (Home/About/Enquiry/Events). **[BRIEF]**
-- Enquiries: submissions listed. **[BRIEF]**
+- ~~Public page CRUD (Home/About/Enquiry/Events).~~ **Done 2026-12-04** — Home/About/
+  Enquiry/Footer/Events editors with live previews, APIs, schema validation, audit and
+  mock + Atlas persistence. **[BRIEF]**
+- Enquiries: submissions listed. **[BRIEF]** *(Enquiry page copy CRUD is done; the
+  submissions list/user detail view is still open.)*
 - Users list: all players + admins; Super-Admin can view any user's details including passwords via encrypted vault + audit log. **[BRIEF]** (password viewing required; vault is the secure implementation)
-- Events page content managed here (placeholder now, changed later). **[BRIEF]**
+- ~~Events page content managed here (placeholder now, changed later).~~ **Done
+  2026-12-04** — sections/events CRUD, exactly 3 reels (10s max), exactly 6 photos,
+  duration probing, bulk image upload, image compression, default media and live preview.
+  **[BRIEF]**
 
 **Exit:** CSV completeness + filter-application check; RBAC tests prove admins can't reach super-admin routes; every mutation audit-logged.
 
@@ -442,9 +506,9 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 ## Build log
 
 > The 2026-11-11 header below covers the first build run; later entries were
-> appended under it as the build moved through Phases 4–7 (last live work
-> 2026-11-28). The **2026-11-29** section at the end is the current pass and
-> supersedes any earlier claim it contradicts.
+> appended under it as the build moved through Phases 4–7. The **2026-11-29**
+> and **2026-12-04** sections at the end are the current passes and supersede
+> any earlier claim they contradict. The **2026-12-04** entry is the latest.
 
 ### 2026-11-11 — Home page complete + site chrome overhauled (owner-directed, section-by-section)
 
@@ -1759,3 +1823,268 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   5. Razorpay test keys → Phase 5 exit E2E; live-key swap stays pre-launch.
   6. Say "run migrate" to apply the indexes + `manualIdem` TTL.
   7. Phase 6 reschedule + weekly calendar.
+
+---
+
+### 2026-12-04 - Site Config page CRUD, Events media system, cross-cutting fixes
+
+> Owner-directed pass. This entry supersedes any earlier "read-only Site Config
+> snapshot", "6-7 event photos", "placeholder Events", "153/153 tests" or
+> "working tree clean" claim it contradicts. Everything below is **uncommitted
+> on top of `1bbe8ba`**; nothing was pushed.
+
+#### Site Config page CRUD (Home / About / Enquiry / Footer / Events)
+
+- **Hub is now a real editor hub.** `/super-admin/site-config` still lists Home,
+  About, Enquiry, Events, Navbar and Footer, but every public-page card now opens
+  a working editor instead of a read-only snapshot. Navbar was already editable.
+- **Shared editor system.** `components/super-admin/home-config-editor.tsx` now
+  exports the reusable field, card, item-action, image and video components used
+  by the other editors: `TextField`, `TextAreaField`, `ImageField`,
+  `VideoUploadButton`, `SectionCard`, `MiniSection`, `ItemActions`, `AddButton`,
+  `AccentLine`, `MAX_IMAGE_BYTES`, `MAX_VIDEO_BYTES`, `isImageFile`, `isVideoFile`,
+  image/video accept lists. Editors share sticky save bars, dirty/reset state,
+  character counters, required-field validation, live previews, toast feedback,
+  loading spinners and upload gating.
+- **Footer editor - `/super-admin/site-config/footer`.** Full CRUD for Explore/
+  Follow/Find-us headings, social links (add/edit/remove/reorder; one per
+  network), address, directions label and rights line. Brand name, venue area,
+  logo and Explore links are shared with the Navbar editor (not duplicated). New
+  API: `GET|PATCH /api/super-admin/site-config/footer`
+  (`app/api/super-admin/site-config/footer/route.ts`). Created
+  `components/super-admin/footer-config-editor.tsx`. The footer preview reuses
+  the real footer language. Fixed the circular logo clipping and reduced the
+  displayed logo to 144px mobile / 160px desktop. Test edits were restored.
+- **Footer ImageKit de-duplication.** Brand-logo uploads now use the stable
+  ImageKit filename `brand-logo` so replacing the logo overwrites the one CDN
+  asset instead of creating `brand-logo-<stamp>` copies. Orphan test assets from
+  earlier uploads were deleted. The live logo still uses the same URL path.
+- **Home editor - `/super-admin/site-config/home`.** Full CRUD for the hero
+  carousel (slides, captions, accents, posters, WebM/MP4 sources, labels,
+  `slideSeconds`), experience band (image, eyebrow, heading, accent, body,
+  points, CTA), booking steps + Visit card, testimonials (quote/name/handle,
+  add/remove/reorder) and the closer. API:
+  `GET|PATCH /api/super-admin/site-config/home`
+  (`app/api/super-admin/site-config/home/route.ts`). Editor:
+  `components/super-admin/home-config-editor.tsx`. Playwright edited every
+  section, saved, verified the public page, then restored.
+- **About editor - `/super-admin/site-config/about`.** Full CRUD for the hero
+  image carousel (up to 6 slides, `slideSeconds`, labels), brand film
+  (source/description, play/pause/mute/unmute/seek labels), owner spotlight
+  (name/quote/image/alt), FAQs (up to 10, add/remove/reorder) and closer.
+  API: `GET|PATCH /api/super-admin/site-config/about`; writes `about-hero`
+  fields plus `settings.ui.about` labels. Editor:
+  `components/super-admin/about-config-editor.tsx`. Tested and restored.
+- **Enquiry editor - `/super-admin/site-config/enquiry`.** Full CRUD for the
+  intro (eyebrow/heading/subheading), form field labels and placeholders for
+  Name/Email/Phone/Question, submit/sending/send-another copy, required/invalid
+  email/invalid phone messages, success/failure bodies, slow-down message and
+  outcomes. Social links and venue address are shown as shared footer content
+  with a direct link to Footer settings. API:
+  `GET|PATCH /api/super-admin/site-config/enquiry`; editor:
+  `components/super-admin/enquiry-config-editor.tsx`. `enquiryPageSchema` now
+  requires non-empty critical copy. Tested and restored.
+- **All Site Config APIs** use the same security envelope: Super-Admin session,
+  CSRF verification, 30/hour per-IP limiter with `Retry-After`, Zod validation,
+  audit log, Atlas `siteContent`/`settings` writes (mock fallback) and
+  `revalidatePath` for the public page. `enquiry` and `events` are new API
+  directories; `about`, `home` and `footer` complete the set.
+
+#### Events admin, schema and data
+
+- **Data model changed to a strict media contract.** Every event now has exactly
+  **3 videos** and exactly **6 photos** (owner changed the old 6-7 photo rule to
+  "6 assets max"). `data/schemas.js` enforces:
+  - `videos`: exactly 3; each `{id, src, caption, duration}`; `duration` >0 and
+    <=10 seconds; unique video ids within an event.
+  - `photos`: exactly 6; each `{image, caption}`; non-empty image/caption.
+  - Unique section ids and globally unique event ids; non-empty event copy;
+    at least one section; gallery labels include `prevEventLabel`/
+    `nextEventLabel` with defaults so older documents still parse.
+- **DB migrations.** Migrated Atlas `siteContent/events-page` before tightening
+  the schema: preserved existing names/dates/details/photos, appended seed photos
+  to 6 and added 3 short reels per event. A second migration replaced every
+  `/videos/landscape-video-1.mp4` reel (the old gate sign visibly reading
+  "SAIF SPORTS CLUB") with `/videos/landscape-video-2.mp4`, the on-brand player
+  clip, and set duration to 5.26s. Seven reels were updated across live events.
+- **Default media for new events.** `data/mock/pages/events.js` exports
+  `eventsDefaultVideos` + `eventsDefaultPhotos`; the server page passes them to
+  the editor. A new event starts with 3 default reels and 6 default photos, so it
+  is complete and save-ready; the owner can replace any slot.
+- **Events editor - `/super-admin/site-config/events`.** New
+  `components/super-admin/events-config-editor.tsx`:
+  - Page copy: eyebrow, heading, subheading, empty-state line, hire banner
+    (heading/body/CTA), gallery labels (close, photo/video previous/next,
+    play/limit, seconds suffix, view, close, carousel previous/next event) and
+    closer.
+  - Sections: add/remove/reorder (min 1, max 8), heading CRUD.
+  - Events: add/remove/reorder within a section (max 20), auto-open new events,
+    name/date/details CRUD.
+  - Videos: exactly 3 fixed slots; caption + source; per-slot upload; browser
+    duration probing on upload and on pasted URL; >10s rejected with a toast;
+    `Length not checked`, `Length unavailable` and `Check length` states; reorder
+    up/down; player hard-caps playback at 10s.
+  - Photos: exactly 6 visual cards; photo 01 is the Cover; caption + source URL;
+    replace/upload, clear, reorder; multi-file **Upload images** (up to 6 files)
+    fills empty slots first, then replaces from photo 01; captions derived from
+    file names; empty-slot warning blocks save until all six are filled.
+  - Compression: **Compress images** switch (On/Off, default On). The editor
+    sends `compress=1|0`; `/api/super-admin/uploads` honors `0` for
+    `event-photo` and keeps the original bytes. Other site uploads keep their
+    automatic optimisation.
+  - Live preview: hero/hire copy, first event card, reel mosaic, carousel labels
+    and closer.
+  - Sticky Save/Reset/Dirty bar, toast feedback, required-field validation and
+    media validation before PATCH.
+  - Save route: `GET|PATCH /api/super-admin/site-config/events`; Super-Admin +
+    CSRF + 30/hour + audit + `revalidatePath('/events')`; Atlas page write or
+    mock `Object.assign`.
+  - Labels `Previous event` / `Next event` are editable in the gallery-label
+    section (defaults from schema).
+- **Uploads.** `POST /api/super-admin/uploads` now accepts `event-photo` and
+  `event-video`. Images go to `/saif-sports/events/photos`; videos to
+  `/saif-sports/events/videos`. Event videos remain live-only (ImageKit); mock
+  event photos return a compact data URL like other site images. ImageKit accepts
+  the broad MIME + extension set already added to `lib/media.js` (JPG/PNG/WebP/
+  AVIF/GIF/SVG/HEIC/TIFF/BMP + MP4/WebM/MOV/AVI/MKV/M4V/OGV/3GP/MPEG).
+- **Tests.** New `tests/unit/events-config.test.js` covers the exact 6-photo and
+  3-video rules, duration >0/<=10, unique ids, blank copy and carousel-label
+  defaults. Playwright covered the full editor: save/restore, 6->7->6 photo
+  boundary, 7-photo API 422, bulk upload, compression on/off request flags,
+  new-event defaults, video duration probing (>10s rejection + 5.26s accept),
+  and playback cap (an 88.53s source paused at exactly 10s). Test data restored.
+
+#### Public `/events`
+
+- **Page shell.** Hero still carries the eyebrow/heading/subheading and now shows
+  live totals (events/videos/photos). The hire banner is a full-width gradient
+  card with the Enquire CTA. Sections always render; empty sections show the
+  honest empty line.
+- **Wide event features.** `components/events/events-sections.tsx` replaces the
+  old half-width cards with full-width event panels: large cover, date and media
+  chips, title, details, a cinematic video mosaic, and a Photos CTA. The first
+  photo remains the cover by contract.
+- **Carousel for multi-event sections.** Arrows, `1 / 2` counter, clickable dots
+  and touch swipe. Off-screen slides are `aria-hidden` + `inert`; single-event
+  sections render the panel directly. The carousel only renders cover images for
+  the active slide and its immediate neighbours (`loadCover`); other slides stay
+  as gradient placeholders. No autoplay.
+- **Professional video mosaic.** The old blank gradient tiles are gone. Each
+  event shows one large lead reel plus two supporting reels built from different
+  crops/tints of the already-loaded cover, with index (`01`/`02`/`03`), duration,
+  play control and caption. It adds **zero extra network requests**. The lead
+  tile carries the caption; small tiles get blue/red gradient treatments.
+- **Videos/Photos viewer.** Tabs with counts; only the active video or active
+  photo is mounted. Videos autoplay only after a reel is opened, are keyed per
+  source, and are hard-capped at 10 seconds (`onTimeUpdate`/`onPlay` pause and
+  seek to 10). Photos use a progressive thumbnail rail: only the current photo
+  and immediate neighbours load images; the rest are numbered placeholders until
+  navigated to. Arrows, keyboard left/right, Escape, backdrop close, scroll lock
+  and focus management remain. The "10 seconds max" badge only shows on the
+  Videos tab.
+- **Asset-loading result.** First paint has **0 `<video>` tags** and only lazy
+  cover images; the reel mosaic reuses covers; opening Photos added one new image
+  beyond the cover; opening Videos loaded exactly one video. Verified with
+  `performance.getEntriesByType('resource')` in a fresh browser.
+- **Hydration fix.** A dev-server stale SSR snapshot (old section-count badge)
+  hydrated against the new carousel client bundle and raised the React hydration
+  error. Restarted the dev server so server and client rebuilt from the same code;
+  a fresh-context check reports zero hydration/console/page errors. If an already
+  open tab still has the old bundle, hard-refresh once.
+
+#### Cross-cutting fixes recorded in this pass
+
+- **Silent 401/refresh race.** `components/lib/authed-fetch.ts` retries a request
+  once after an expired access token is refreshed; `refreshBoost` rejects expired
+  stored refresh tokens instead of extending a dead session. This stopped the
+  login/dashboard 401 ping-pong.
+- **Identity/tab chrome.** Staff and player dashboard chrome now refresh
+  identity/tabs immediately after login (cache/event path), rather than waiting
+  for a reload.
+- **Money calendar + report.** `components/super-admin/money-calendar.tsx` now
+  uses a professional decade year-grid with a 1900-2100 range;
+  `components/super-admin/money-browser.tsx` keeps the report Day/Month/Year
+  fields in sync with the calendar-picked date.
+- **ImageKit organization.** One tidy folder tree: `/saif-sports/branding`,
+  `/home/hero/posters`, `/home/hero/videos`, `/home/experience`,
+  `/home/first-visit`, `/about/hero`, `/about/owner`, `/about/videos`,
+  `/sports/covers`, `/events/photos`, `/events/videos`, `/site`. New uploads
+  land in the surface they belong to.
+- **Integration modes.** Payments and Notifications keep independent Mock/Live
+  switches. Media (ImageKit) and Email (Web3Forms) are live-only; the API rejects
+  a Mock mode for those two. Settings now shows provider details in the test
+  results: Payments OK, Media OK, WhatsApp HTTP 400 `"API access blocked."`,
+  Email missing the Web3Forms access key.
+- **Footer/logo polish.** Circular footer logo clipping fixed; logo display
+  reduced to 144px mobile / 160px desktop; brand-logo CDN duplicate fix described
+  above.
+
+#### Verification and current state
+
+- `npx tsc --noEmit` clean; full `npx eslint .` clean; **175/175 unit tests
+  across 29 files**.
+- New/updated unit coverage: `tests/unit/home-config.test.js`,
+  `about-config.test.js`, `enquiry-config.test.js`, `events-config.test.js` and
+  `integrations.test.js`.
+- New editors tested with Playwright against the live dev server; every test
+  mutated data then restored it. No `E2E` content remains.
+- The last full `next build` was green **before** this pass; production build was
+  not rerun after these changes.
+- Atlas `siteContent/events-page` currently holds **4 events**: Floodlit League
+  Nights, the owner-created **"LOL Events 2"**, Monsoon Turf Cup and Floodlit
+  Friendly Cup. Each has 6 photos and 3 videos; all reels use
+  `/videos/landscape-video-2.mp4`; no old gate-sign clip remains in mock/Atlas
+  data. The unused `public/videos/landscape-video-1.mp4` file still sits on disk
+  and can be deleted on owner order. The mock Home hero fallback also moved from
+  video-1 to video-2; the live Atlas home hero already uses custom ImageKit
+  uploads. The owner's event was left untouched.
+- Home/About/Enquiry/Footer test edits were restored. The only data additions
+  from this pass are the migrated Events documents and the owner's event.
+- Latest commit is **`1bbe8ba`**; the full working tree is uncommitted/untracked
+  and **not pushed**. Dev server is running at `http://localhost:3000`
+  (after the hydration restart; Next may respawn the listener, so the PID is not
+  a stable identity).
+
+#### Decisions locked in this pass
+
+- Exactly **3 videos** and exactly **6 photos** per event; 10-second video cap;
+  `photos[0]` is the cover (no separate cover field).
+- New events start with 3 default reels + 6 default photos; all slots are
+  replaceable. The sample reels repeat because no real event footage exists yet.
+- Event image compression is an On/Off editor switch (default On) and is honored
+  by the upload API. Event videos are uploaded as-is with the 10-second rule;
+  no video compression/transcoding without `ffprobe`/`ffmpeg`.
+- Media (ImageKit) and Email (Web3Forms) are live-only; Payments and
+  Notifications keep independent Mock/Live switches.
+- Public Events loads only the current/neighbour assets: lazy covers, one active
+  video, one active photo, progressive thumbnails; the reel mosaic reuses the
+  event cover.
+- The old gate-sign clip is retired from mock/Atlas event and mock Home data; the
+  owner-created "LOL Events 2" event is preserved.
+
+#### Still open / next actions
+
+1. Commit the working tree when the owner asks; do not push without an explicit
+   order.
+2. Run the full production `next build` before deploy (last green build predates
+   this pass) and re-run the Playwright/a11y/mobile checks on the built app.
+3. Event **video** compression/transcoding is not implemented. Images have the
+   On/Off compression switch; videos keep the 10-second cap and upload as-is
+   because the environment has no `ffprobe`/`ffmpeg`. Adding video compression
+   would require a deliberate dependency/tooling decision.
+4. Replace the repeated default sample reels and sample photos with real event
+   media; the current clips repeat because only the player clip remains in use
+   (the old gate-sign clip is retired). Delete the unused
+   `public/videos/landscape-video-1.mp4` on owner approval if the raw file should
+   disappear too.
+5. Keep the owner-created **"LOL Events 2"** event unless the owner says
+   otherwise; it is live owner content, not test data.
+6. Older roadmap items still open: holes #10/#11, five 22 Nov `refund-done`
+   bookings with no refund row (Rs 3,320 collected), two stale order-row
+   `paidPaise` values, `npm run migrate` for the `bookings.orderId` index + 24h
+   `manualIdem` TTL, bulk payment option B, Razorpay test-key exit E2E/live keys,
+   WhatsApp/Web3Forms live keys, Phase 6 reschedule + weekly calendar, and the
+   Phase 1 robots/sitemap/JSON-LD + Lighthouse/axe exits.
+7. If an open browser tab still shows the old hydration error after this pass,
+   hard-refresh once; the dev-server restart fixed the stale SSR/client bundle
+   mismatch and fresh loads are clean.

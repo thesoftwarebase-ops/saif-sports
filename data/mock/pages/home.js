@@ -31,7 +31,7 @@ export const homeHero = {
       accent: 'glory',
       poster: null,
       videoWebm: null,
-      videoMp4: '/videos/landscape-video-1.mp4',
+      videoMp4: '/videos/landscape-video-2.mp4',
     },
   ],
 }

@@ -285,6 +285,7 @@ export const aboutHeroSchema = z.object({
   pre: z.string().max(200),
   post: z.string().max(200),
   subheading: z.string().max(300),
+  slideSeconds: z.number().int().min(3).max(60).default(7),
   slides: z.array(aboutSlideSchema).min(1).max(6),
 })
 
@@ -333,34 +334,66 @@ export const aboutOwnerSchema = z.object({
   imageAlt: z.string().max(200),
 })
 
+export const aboutConfigInputSchema = z
+  .object({
+    hero: aboutHeroSchema,
+    video: aboutVideoSchema,
+    owner: aboutOwnerSchema,
+    faq: aboutFaqSchema,
+    closer: aboutCloserSchema,
+    labels: z.object({
+      carouselLabel: z.string().max(100),
+      slidesLabel: z.string().max(50),
+      showLabel: z.string().max(50),
+      prevLabel: z.string().max(50),
+      nextLabel: z.string().max(50),
+    }),
+  })
+  .superRefine((value, ctx) => {
+    const seen = new Set()
+    value.hero.slides.forEach((slide, index) => {
+      if (seen.has(slide.id)) {
+        ctx.addIssue({ code: 'custom', message: 'duplicate-id', path: ['hero', 'slides', index, 'id'] })
+      }
+      seen.add(slide.id)
+    })
+    const faqIds = new Set()
+    value.faq.items.forEach((item, index) => {
+      if (faqIds.has(item.id)) {
+        ctx.addIssue({ code: 'custom', message: 'duplicate-id', path: ['faq', 'items', index, 'id'] })
+      }
+      faqIds.add(item.id)
+    })
+  })
+
 // Enquiry page (submissions saved for the Super-Admin dashboard).
 
 export const enquiryFormSchema = z.object({
-  nameLabel: z.string().max(50),
-  namePlaceholder: z.string().max(100),
-  emailLabel: z.string().max(50),
-  emailPlaceholder: z.string().max(100),
-  phoneLabel: z.string().max(50),
-  phonePlaceholder: z.string().max(100),
-  questionLabel: z.string().max(50),
-  questionPlaceholder: z.string().max(200),
-  submitLabel: z.string().max(50),
-  sendingLabel: z.string().max(50),
-  sendAnotherLabel: z.string().max(50),
-  requiredLabel: z.string().max(50),
-  invalidEmailLabel: z.string().max(100),
-  invalidPhoneLabel: z.string().max(100),
-  successHeading: z.string().max(200),
-  successBody: z.string().max(500),
-  failureHeading: z.string().max(200),
-  failureBody: z.string().max(500),
-  slowDownLabel: z.string().max(200),
+  nameLabel: z.string().min(1).max(50),
+  namePlaceholder: z.string().min(1).max(100),
+  emailLabel: z.string().min(1).max(50),
+  emailPlaceholder: z.string().min(1).max(100),
+  phoneLabel: z.string().min(1).max(50),
+  phonePlaceholder: z.string().min(1).max(100),
+  questionLabel: z.string().min(1).max(50),
+  questionPlaceholder: z.string().min(1).max(200),
+  submitLabel: z.string().min(1).max(50),
+  sendingLabel: z.string().min(1).max(50),
+  sendAnotherLabel: z.string().min(1).max(50),
+  requiredLabel: z.string().min(1).max(50),
+  invalidEmailLabel: z.string().min(1).max(100),
+  invalidPhoneLabel: z.string().min(1).max(100),
+  successHeading: z.string().min(1).max(200),
+  successBody: z.string().min(1).max(500),
+  failureHeading: z.string().min(1).max(200),
+  failureBody: z.string().min(1).max(500),
+  slowDownLabel: z.string().min(1).max(200),
 })
 
 export const enquiryPageSchema = z.object({
-  eyebrow: z.string().max(100),
-  heading: z.string().max(200),
-  subheading: z.string().max(500),
+  eyebrow: z.string().min(1).max(100),
+  heading: z.string().min(1).max(200),
+  subheading: z.string().min(1).max(500),
   form: enquiryFormSchema,
 })
 
@@ -532,51 +565,106 @@ export const registerPageSchema = z.object({
 
 // Events page (sections render only when they hold items).
 
+export const eventsVideoSchema = z.object({
+  id: z.string().min(1).max(120),
+  src: z.string().min(1),
+  // A short caption is shown on the reel tile and under the player.
+  caption: z.string().min(1).max(300),
+  // Enforced again by the player: these are 10-second event reels, not films.
+  duration: z.number().positive().max(10),
+})
+
 export const eventsPhotoSchema = z.object({
   image: z.string().min(1),
-  caption: z.string().max(300),
+  caption: z.string().min(1).max(300),
 })
 
 export const eventsItemSchema = z.object({
-  id: z.string(),
-  name: z.string().max(200),
+  id: z.string().min(1),
+  name: z.string().min(1).max(200),
   // Display range only ('Dec 20' or 'Dec 20 – 21') — never a Date type.
-  date: z.string().max(100),
-  details: z.string().max(1000),
-  // Title image = photos[0] by contract (min 1). No separate cover field —
-  // a second source would drift from the gallery.
-  photos: z.array(eventsPhotoSchema).min(1).max(12),
+  date: z.string().min(1).max(100),
+  details: z.string().min(1).max(1000),
+  // Exactly three reels per event, then six photo assets. Title image =
+  // photos[0] by contract; a second cover source would drift from the gallery.
+  videos: z.array(eventsVideoSchema).length(3),
+  photos: z.array(eventsPhotoSchema).length(6),
 })
 
 export const eventsSectionSchema = z.object({
-  id: z.string(),
-  heading: z.string().max(200),
+  id: z.string().min(1),
+  heading: z.string().min(1).max(200),
   items: z.array(eventsItemSchema),
 })
 
-export const eventsPageSchema = z.object({
-  eyebrow: z.string().max(100),
-  heading: z.string().max(200),
-  subheading: z.string().max(500),
-  emptyLabel: z.string().max(200),
-  hire: z.object({
-    heading: z.string().max(200),
-    body: z.string().max(1000),
-    ctaLabel: z.string().max(100),
-  }),
-  gallery: z.object({
-    closeLabel: z.string().max(50),
-    prevLabel: z.string().max(50),
-    nextLabel: z.string().max(50),
-    viewLabel: z.string().max(50),
-  }),
-  sections: z.array(eventsSectionSchema),
-  closer: z.object({
-    heading: z.string().max(200),
-    body: z.string().max(500),
-    ctaLabel: z.string().max(100),
-  }),
-})
+export const eventsPageSchema = z
+  .object({
+    eyebrow: z.string().min(1).max(100),
+    heading: z.string().min(1).max(200),
+    subheading: z.string().min(1).max(500),
+    emptyLabel: z.string().min(1).max(200),
+    hire: z.object({
+      heading: z.string().min(1).max(200),
+      body: z.string().min(1).max(1000),
+      ctaLabel: z.string().min(1).max(100),
+    }),
+    gallery: z.object({
+      closeLabel: z.string().min(1).max(50),
+      prevLabel: z.string().min(1).max(50),
+      nextLabel: z.string().min(1).max(50),
+      viewLabel: z.string().min(1).max(50),
+      videosLabel: z.string().min(1).max(50),
+      photosLabel: z.string().min(1).max(50),
+      playLabel: z.string().min(1).max(50),
+      videoLimitLabel: z.string().min(1).max(50),
+      prevVideoLabel: z.string().min(1).max(50),
+      nextVideoLabel: z.string().min(1).max(50),
+      prevEventLabel: z.string().min(1).max(50).default('Previous event'),
+      nextEventLabel: z.string().min(1).max(50).default('Next event'),
+      secondsLabel: z.string().min(1).max(10),
+    }),
+    sections: z.array(eventsSectionSchema).min(1),
+    closer: z.object({
+      heading: z.string().min(1).max(200),
+      body: z.string().min(1).max(500),
+      ctaLabel: z.string().min(1).max(100),
+    }),
+  })
+  .superRefine((page, ctx) => {
+    const sectionIds = new Set()
+    const eventIds = new Set()
+    page.sections.forEach((section, sectionIndex) => {
+      if (sectionIds.has(section.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Section ids must be unique.',
+          path: ['sections', sectionIndex, 'id'],
+        })
+      }
+      sectionIds.add(section.id)
+      section.items.forEach((event, eventIndex) => {
+        if (eventIds.has(event.id)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Event ids must be unique across the page.',
+            path: ['sections', sectionIndex, 'items', eventIndex, 'id'],
+          })
+        }
+        eventIds.add(event.id)
+        const videoIds = new Set()
+        event.videos.forEach((video, videoIndex) => {
+          if (videoIds.has(video.id)) {
+            ctx.addIssue({
+              code: 'custom',
+              message: 'Video ids must be unique within an event.',
+              path: ['sections', sectionIndex, 'items', eventIndex, 'videos', videoIndex, 'id'],
+            })
+          }
+          videoIds.add(video.id)
+        })
+      })
+    })
+  })
 
 // Home hero + testimonials.
 
@@ -600,6 +688,7 @@ export const homeHeroSchema = z.object({
   showLabel: z.string().max(50),
   prevLabel: z.string().max(50),
   nextLabel: z.string().max(50),
+  slideSeconds: z.number().int().min(3).max(60).default(10),
   slides: z.array(heroSlideSchema).min(1).max(4),
 })
 
@@ -671,6 +760,29 @@ export const homeSectionsSchema = z.object({
     ctaLabel: z.string().max(100),
   }),
 })
+
+export const homeConfigInputSchema = z
+  .object({
+    hero: homeHeroSchema,
+    sections: homeSectionsSchema,
+    testimonials: z.array(testimonialSchema).max(100),
+  })
+  .superRefine((value, ctx) => {
+    const check = (items, path) => {
+      const seen = new Set()
+      items.forEach((item, index) => {
+        if (!item?.id) return
+        if (seen.has(item.id)) {
+          ctx.addIssue({ code: 'custom', message: 'duplicate-id', path: [...path, index, 'id'] })
+        }
+        seen.add(item.id)
+      })
+    }
+    check(value.hero.slides, ['hero', 'slides'])
+    check(value.sections.steps, ['sections', 'steps'])
+    check(value.sections.firstVisit.points, ['sections', 'firstVisit', 'points'])
+    check(value.testimonials, ['testimonials'])
+  })
 
 export const disabledDaySchema = z.object({
   date: isoDate,
@@ -1189,6 +1301,7 @@ export const uiSchema = z.object({
       fieldsLabel: z.string().max(50),
       collectionsLabel: z.string().max(50),
       photosLabel: z.string().max(50),
+      videosLabel: z.string().max(50),
       linksLabel: z.string().max(50),
       socialsLabel: z.string().max(50),
       stepsLabel: z.string().max(50),
@@ -1258,6 +1371,35 @@ export const uiSchema = z.object({
       previewBody: z.string().max(300),
       previewDesktopLabel: z.string().max(100),
       previewMobileLabel: z.string().max(100),
+      footerSaveLabel: z.string().max(100),
+      footerSavingLabel: z.string().max(100),
+      footerSavedTitle: z.string().max(100),
+      footerSavedBody: z.string().max(200),
+      footerSaveFailedLabel: z.string().max(200),
+      footerInvalidLabel: z.string().max(200),
+      footerDuplicateSocialLabel: z.string().max(200),
+      footerUnsavedLabel: z.string().max(100),
+      footerCleanLabel: z.string().max(100),
+      footerResetLabel: z.string().max(100),
+      footerPreviewLabel: z.string().max(100),
+      footerBrandSharedLabel: z.string().max(300),
+      footerLinksSharedLabel: z.string().max(300),
+      footerHeadingsBody: z.string().max(300),
+      footerSocialsBody: z.string().max(300),
+      footerAddressBody: z.string().max(300),
+      linksHeadingLabel: z.string().max(100),
+      contactHeadingLabel: z.string().max(100),
+      socialHeadingLabel: z.string().max(100),
+      directionsLabelLabel: z.string().max(100),
+      rightsLineLabel: z.string().max(100),
+      socialNetworkLabel: z.string().max(100),
+      socialUrlLabel: z.string().max(100),
+      addSocialLabel: z.string().max(100),
+      removeSocialLabel: z.string().max(100),
+      socialsAllUsedLabel: z.string().max(200),
+      instagramLabel: z.string().max(50),
+      youtubeLabel: z.string().max(50),
+      facebookLabel: z.string().max(50),
       publicHeading: z.string().max(100),
       publicBody: z.string().max(300),
       homeLabel: z.string().max(50),
@@ -1284,6 +1426,220 @@ export const uiSchema = z.object({
       readyLabel: z.string().max(50),
       missingLabel: z.string().max(50),
       editIntegrationsLabel: z.string().max(100),
+      home: z.object({
+        saveLabel: z.string().max(100),
+        savingLabel: z.string().max(100),
+        savedTitle: z.string().max(100),
+        savedBody: z.string().max(200),
+        saveFailedLabel: z.string().max(200),
+        invalidLabel: z.string().max(200),
+        unsavedLabel: z.string().max(100),
+        cleanLabel: z.string().max(100),
+        resetLabel: z.string().max(100),
+        outlineLabel: z.string().max(100),
+        heroBody: z.string().max(300),
+        experienceBody: z.string().max(300),
+        stepsBody: z.string().max(300),
+        testimonialsBody: z.string().max(300),
+        firstVisitBody: z.string().max(300),
+        closerBody: z.string().max(300),
+        eyebrowLabel: z.string().max(100),
+        headingLabel: z.string().max(100),
+        accentLabel: z.string().max(100),
+        bodyLabel: z.string().max(100),
+        labelLabel: z.string().max(100),
+        ctaLabel: z.string().max(100),
+        imageLabel: z.string().max(100),
+        captionLabel: z.string().max(100),
+        urlLabel: z.string().max(100),
+        urlHint: z.string().max(300),
+        quoteLabel: z.string().max(100),
+        nameLabel: z.string().max(100),
+        handleLabel: z.string().max(100),
+        secondsLabel: z.string().max(100),
+        secondsHint: z.string().max(300),
+        addLabel: z.string().max(100),
+        removeLabel: z.string().max(100),
+        moveUpLabel: z.string().max(100),
+        moveDownLabel: z.string().max(100),
+        uploadLabel: z.string().max(100),
+        uploadingLabel: z.string().max(100),
+        uploadFailedLabel: z.string().max(200),
+        uploadInvalidLabel: z.string().max(200),
+        uploadTooLargeLabel: z.string().max(200),
+        videoUploadLabel: z.string().max(100),
+        videoHint: z.string().max(200),
+        videoInvalidLabel: z.string().max(200),
+        videoTooLargeLabel: z.string().max(200),
+        videoLiveOnlyLabel: z.string().max(200),
+        noItemsLabel: z.string().max(100),
+        quoteLimitLabel: z.string().max(100),
+        slidesHint: z.string().max(300),
+        preLabel: z.string().max(100),
+        postLabel: z.string().max(100),
+        subheadingLabel: z.string().max(100),
+        carouselLabelLabel: z.string().max(100),
+        highlightsLabelLabel: z.string().max(100),
+        showLabelLabel: z.string().max(100),
+        previousLabel: z.string().max(100),
+        nextLabel: z.string().max(100),
+        posterLabel: z.string().max(100),
+        webmLabel: z.string().max(100),
+        mp4Label: z.string().max(100),
+        pointsLabel: z.string().max(100),
+        stepsListLabel: z.string().max(100),
+        visitCardLabel: z.string().max(100),
+        mentionLabel: z.string().max(100),
+        addSlideLabel: z.string().max(100),
+        addStepLabel: z.string().max(100),
+        addPointLabel: z.string().max(100),
+        addTestimonialLabel: z.string().max(100),
+        slideLabel: z.string().max(100),
+        stepLabel: z.string().max(100),
+        pointLabel: z.string().max(100),
+        testimonialLabel: z.string().max(100),
+        slideLimitLabel: z.string().max(100),
+      }),
+      about: z.object({
+        saveLabel: z.string().max(100),
+        savingLabel: z.string().max(100),
+        savedTitle: z.string().max(100),
+        savedBody: z.string().max(200),
+        saveFailedLabel: z.string().max(200),
+        invalidLabel: z.string().max(200),
+        unsavedLabel: z.string().max(100),
+        cleanLabel: z.string().max(100),
+        resetLabel: z.string().max(100),
+        outlineLabel: z.string().max(100),
+        heroBody: z.string().max(300),
+        videoBody: z.string().max(300),
+        ownerBody: z.string().max(300),
+        faqBody: z.string().max(300),
+        closerBody: z.string().max(300),
+        imageAltLabel: z.string().max(100),
+        videoSrcLabel: z.string().max(100),
+        videoLabelLabel: z.string().max(100),
+        carouselLabelLabel: z.string().max(100),
+        slidesLabelLabel: z.string().max(100),
+        showLabelLabel: z.string().max(100),
+        previousLabel: z.string().max(100),
+        nextLabel: z.string().max(100),
+        playLabel: z.string().max(50),
+        pauseLabel: z.string().max(50),
+        muteLabel: z.string().max(50),
+        unmuteLabel: z.string().max(50),
+        seekLabel: z.string().max(50),
+        faqLabel: z.string().max(100),
+        questionLabel: z.string().max(100),
+        answerLabel: z.string().max(100),
+        addFaqLabel: z.string().max(100),
+      }),
+      enquiry: z.object({
+        saveLabel: z.string().max(100),
+        savingLabel: z.string().max(100),
+        savedTitle: z.string().max(100),
+        savedBody: z.string().max(200),
+        saveFailedLabel: z.string().max(200),
+        invalidLabel: z.string().max(200),
+        unsavedLabel: z.string().max(100),
+        cleanLabel: z.string().max(100),
+        resetLabel: z.string().max(100),
+        outlineLabel: z.string().max(100),
+        introBody: z.string().max(300),
+        formBody: z.string().max(300),
+        validationBody: z.string().max(300),
+        outcomeBody: z.string().max(300),
+        placeholderLabel: z.string().max(100),
+        formFieldsHeading: z.string().max(100),
+        submitHeading: z.string().max(100),
+        validationHeading: z.string().max(100),
+        outcomeHeading: z.string().max(100),
+        sharedRailNote: z.string().max(300),
+        submitLabelField: z.string().max(100),
+        sendingLabelField: z.string().max(100),
+        sendAnotherField: z.string().max(100),
+        requiredMessageLabel: z.string().max(100),
+        invalidEmailMessageLabel: z.string().max(100),
+        invalidPhoneMessageLabel: z.string().max(100),
+        successHeadingLabel: z.string().max(100),
+        successBodyLabel: z.string().max(100),
+        failureHeadingLabel: z.string().max(100),
+        failureBodyLabel: z.string().max(100),
+        slowDownMessageLabel: z.string().max(100),
+      }),
+      events: z.object({
+        saveLabel: z.string().max(100),
+        savingLabel: z.string().max(100),
+        savedTitle: z.string().max(100),
+        savedBody: z.string().max(200),
+        saveFailedLabel: z.string().max(200),
+        invalidLabel: z.string().max(200),
+        unsavedLabel: z.string().max(100),
+        cleanLabel: z.string().max(100),
+        resetLabel: z.string().max(100),
+        outlineLabel: z.string().max(100),
+        heroBody: z.string().max(300),
+        hireBody: z.string().max(300),
+        collectionsBody: z.string().max(300),
+        galleryBody: z.string().max(300),
+        closerBody: z.string().max(300),
+        eventBody: z.string().max(300),
+        videosBody: z.string().max(300),
+        photosBody: z.string().max(300),
+        addSectionLabel: z.string().max(100),
+        addEventLabel: z.string().max(100),
+        sectionLabel: z.string().max(100),
+        eventLabel: z.string().max(100),
+        eventNameLabel: z.string().max(100),
+        dateLabel: z.string().max(100),
+        detailsLabel: z.string().max(100),
+        emptyLabelLabel: z.string().max(100),
+        galleryLabelsHeading: z.string().max(100),
+        videosTabLabel: z.string().max(100),
+        photosTabLabel: z.string().max(100),
+        playLabel: z.string().max(100),
+        videoLimitLabel: z.string().max(100),
+        viewLabelLabel: z.string().max(100),
+        closeLabelLabel: z.string().max(100),
+        previousPhotoLabel: z.string().max(100),
+        nextPhotoLabel: z.string().max(100),
+        previousVideoLabel: z.string().max(100),
+        nextVideoLabel: z.string().max(100),
+        previousEventLabel: z.string().max(100),
+        nextEventLabel: z.string().max(100),
+        secondsLabel: z.string().max(100),
+        videoSourceLabel: z.string().max(100),
+        videoLengthLabel: z.string().max(100),
+        videoRetryLabel: z.string().max(100),
+        videoPendingLabel: z.string().max(100),
+        videoUnavailableLabel: z.string().max(100),
+        videoFailedLabel: z.string().max(300),
+        videoTooLongLabel: z.string().max(200),
+        videoMissingLabel: z.string().max(200),
+        videoHint: z.string().max(300),
+        addPhotoLabel: z.string().max(100),
+        photoMinimumLabel: z.string().max(200),
+        photoMaximumLabel: z.string().max(200),
+        videoCountLabel: z.string().max(100),
+        photoCountLabel: z.string().max(100),
+        assetsMaxLabel: z.string().max(100),
+        compressLabel: z.string().max(100),
+        compressOnLabel: z.string().max(50),
+        compressOffLabel: z.string().max(50),
+        compressHint: z.string().max(300),
+        uploadImagesLabel: z.string().max(100),
+        uploadImagesHint: z.string().max(300),
+        emptyPhotoLabel: z.string().max(100),
+        coverPhotoLabel: z.string().max(100),
+        clearPhotoLabel: z.string().max(100),
+        replacePhotoLabel: z.string().max(100),
+        imagesUploadedTitle: z.string().max(100),
+        imagesUploadedBody: z.string().max(200),
+        defaultPhotoCaption: z.string().max(100),
+        noSectionsLabel: z.string().max(200),
+        noEventsLabel: z.string().max(200),
+        addSectionFirstLabel: z.string().max(200),
+      }),
     }),
     sportsOpenLabel: z.string().max(100),
     sportsCloseLabel: z.string().max(100),
@@ -1508,6 +1864,9 @@ export const uiSchema = z.object({
       liveLabel: z.string().max(50),
       modeMockHint: z.string().max(200),
       modeLiveHint: z.string().max(200),
+      modeSectionMockHint: z.string().max(300),
+      modeSectionLiveHint: z.string().max(300),
+      liveOnlyHint: z.string().max(300),
       modeBlockedLabel: z.string().max(200),
       adapterPendingLabel: z.string().max(200),
       webhookUrlLabel: z.string().max(50),
@@ -1560,6 +1919,7 @@ export const uiSchema = z.object({
     nextMonthLabel: z.string().max(50),
     prevYearLabel: z.string().max(50),
     nextYearLabel: z.string().max(50),
+    yearLabel: z.string().max(50),
     todayLabel: z.string().max(50),
     legendMatchedLabel: z.string().max(50),
     legendOwedLabel: z.string().max(50),
@@ -1989,6 +2349,67 @@ export const navbarConfigInputSchema = z
         })
       }
       seen.add(link.href)
+    })
+  })
+
+const socialIdSchema = z.enum(['instagram', 'youtube', 'facebook'])
+
+export const footerConfigInputSchema = z
+  .object({
+    venueName: z.string().trim().min(1).max(200),
+    venueArea: z.string().trim().max(200),
+    logoUrl: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1_000_000)
+      .refine(
+        (value) =>
+          value.startsWith('/') ||
+          value.startsWith('https://') ||
+          value.startsWith('data:image/'),
+        'invalid-logo',
+      ),
+    links: z
+      .array(
+        z.object({
+          href: navigationHrefSchema,
+          label: z.string().trim().min(1).max(50),
+        }),
+      )
+      .min(1)
+      .max(8),
+    linksHeading: z.string().trim().min(1).max(50),
+    contactHeading: z.string().trim().min(1).max(50),
+    socialHeading: z.string().trim().min(1).max(50),
+    directionsLabel: z.string().trim().min(1).max(50),
+    rightsLabel: z.string().trim().min(1).max(50),
+    address: z.string().trim().min(1).max(300),
+    socials: z
+      .array(
+        z.object({
+          id: socialIdSchema,
+          label: z.string().trim().min(1).max(50),
+          href: z.string().trim().url().max(500),
+        }),
+      )
+      .min(1)
+      .max(3),
+  })
+  .superRefine((value, ctx) => {
+    const hrefs = new Set()
+    value.links.forEach((link, index) => {
+      if (hrefs.has(link.href)) {
+        ctx.addIssue({ code: 'custom', path: ['links', index, 'href'], message: 'duplicate-href' })
+      }
+      hrefs.add(link.href)
+    })
+    const socials = new Set()
+    value.socials.forEach((social, index) => {
+      if (socials.has(social.id)) {
+        ctx.addIssue({ code: 'custom', path: ['socials', index, 'id'], message: 'duplicate-social' })
+      }
+      socials.add(social.id)
     })
   })
 

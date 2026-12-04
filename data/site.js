@@ -21,7 +21,7 @@ import 'server-only'
 //   settings.js, ui.js — globals (site config, chrome strings).
 // Nothing outside this doorway imports mock files directly.
 import { siteContent } from './mock/pages/site-content.js'
-import { homeHero, homeSlideSeconds, homeSections } from './mock/pages/home.js'
+import { homeHero, homeSections } from './mock/pages/home.js'
 import { aboutHero, aboutCloser, aboutVideo, aboutFaq, aboutOwner } from './mock/pages/about.js'
 import { enquiryPage } from './mock/pages/enquiry.js'
 import { eventsPage } from './mock/pages/events.js'
@@ -1148,15 +1148,17 @@ export async function getHomeHero() {
     const doc = await db.collection('siteContent').findOne({ slug: 'home-hero' })
     if (!doc) throw new Error('home-hero content is missing')
     const plain = toPlain(doc)
+    const hero = homeHeroSchema.parse(plain.hero)
     return {
-      hero: homeHeroSchema.parse(plain.hero),
-      slideSeconds: homeSlideSeconds,
+      hero,
+      slideSeconds: hero.slideSeconds,
       sections: homeSectionsSchema.parse(plain.sections),
     }
   }
+  const hero = homeHeroSchema.parse(homeHero)
   return {
-    hero: homeHeroSchema.parse(homeHero),
-    slideSeconds: homeSlideSeconds,
+    hero,
+    slideSeconds: hero.slideSeconds,
     sections: homeSectionsSchema.parse(homeSections),
   }
 }
@@ -1164,7 +1166,11 @@ export async function getHomeHero() {
 export async function getTestimonials() {
   if (provider() === 'atlas') {
     const db = await getDb()
-    const docs = await db.collection('testimonials').find({}).toArray()
+    const docs = await db
+      .collection('testimonials')
+      .find({})
+      .sort({ order: 1, _id: 1 })
+      .toArray()
     return docs.map((d) => testimonialSchema.parse(toPlain(d)))
   }
   return testimonials.map((t) => testimonialSchema.parse(t))

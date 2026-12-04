@@ -5,7 +5,7 @@ import {
   getIntegrationConfig,
   saveIntegrationSection,
 } from '@/lib/integrations.js'
-import { saveIntegrationMode } from '@/lib/integration-mode.js'
+import { saveIntegrationMode, saveIntegrationSectionMode } from '@/lib/integration-mode.js'
 import { integrationSettings } from '@/data/mock/integrations.js'
 
 /**
@@ -20,6 +20,7 @@ process.env.INTEGRATIONS_ENCRYPTION_KEY = 'test-vault-key'
 
 function resetStore() {
   integrationSettings.mode = 'mock'
+  delete integrationSettings.modes
   integrationSettings.payments = {}
   integrationSettings.notifications = {}
   integrationSettings.media = {}
@@ -203,6 +204,12 @@ describe('global mode', () => {
     expect(result.ok).toBe(true)
     const view = await getIntegrationAdminView()
     expect(view.mode).toBe('live')
+    expect(view.modes).toEqual({
+      payments: 'live',
+      notifications: 'live',
+      media: 'live',
+      email: 'live',
+    })
     expect(view.payments.provider).toBe('razorpay')
     expect(view.notifications.provider).toBe('whatsapp')
     expect(view.media.provider).toBe('imagekit')
@@ -210,6 +217,50 @@ describe('global mode', () => {
 
     const back = await saveIntegrationMode({ mode: 'mock', actor: 'test' })
     expect(back.ok).toBe(true)
+    const after = await getIntegrationAdminView()
+    expect(after.payments.provider).toBe('mock')
+    expect(after.modes).toEqual({
+      payments: 'mock',
+      notifications: 'mock',
+      media: 'live',
+      email: 'live',
+    })
+    expect(after.media.provider).toBe('imagekit')
+    expect(after.email.provider).toBe('web3forms')
+  })
+
+  it('keeps ImageKit and Web3Forms live while payments stay mock', async () => {
+    await fillLiveKeys()
+    const result = await saveIntegrationSectionMode({ section: 'media', mode: 'live', actor: 'test' })
+    expect(result.ok).toBe(true)
+    const view = await getIntegrationAdminView()
+    expect(view.modes).toEqual({
+      payments: 'mock',
+      notifications: 'mock',
+      media: 'live',
+      email: 'live',
+    })
+    expect(view.media.provider).toBe('imagekit')
+    expect(view.email.provider).toBe('web3forms')
+    expect(view.payments.provider).toBe('mock')
+    expect(view.notifications.provider).toBe('mock')
+  })
+
+  it('refuses to put ImageKit or Web3Forms back on mock', async () => {
+    const media = await saveIntegrationSectionMode({ section: 'media', mode: 'mock', actor: 'test' })
+    expect(media).toEqual({ ok: false, code: 'live-only' })
+    const email = await saveIntegrationSectionMode({ section: 'email', mode: 'mock', actor: 'test' })
+    expect(email).toEqual({ ok: false, code: 'live-only' })
+    const view = await getIntegrationAdminView()
+    expect(view.modes.media).toBe('live')
+    expect(view.modes.email).toBe('live')
+  })
+
+  it('blocks a switchable section from going live until it has its keys', async () => {
+    const result = await saveIntegrationSectionMode({ section: 'payments', mode: 'live', actor: 'test' })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('mode-blocked')
+    expect(result.fields).toEqual(['keyId', 'keySecret', 'webhookSecret'])
     expect((await getIntegrationAdminView()).payments.provider).toBe('mock')
   })
 })

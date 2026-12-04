@@ -27,12 +27,22 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [me, setMe] = useState<{ username: string; tagline: string; avatarPath: string | null; avatarBg: string | null } | null>(null)
+  const inApp =
+    pathname === '/dashboard' ||
+    pathname.startsWith('/dashboard/') ||
+    pathname === '/pending' ||
+    pathname.startsWith('/orders/') ||
+    pathname === '/profile'
 
   // Identity comes from the session probe. App routes are gated, so a
   // missing identity here only ever means "still loading" — never logged out.
+  // Probe only while an app route is active: the login page mounts this
+  // same persistent layout, and a mount-only fetch would keep the signed-out
+  // identity after a client-side login until the next full reload.
   // Cache paints inside the effect (never in the initializer) so the first
   // client render matches the server skeleton — no hydration mismatch.
   useEffect(() => {
+    if (!inApp) return
     let live = true
     const readCache = () => {
       try {
@@ -66,7 +76,9 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
       if (next) setMe(next)
     }
     window.addEventListener('saif-me-changed', onChanged)
-    getMe()
+    // Force the probe when an app route becomes active: login just set new
+    // cookies, and the 30s cache may still hold the signed-out state.
+    getMe(true)
       .then((me) => {
         if (!live || !me) return
         const next = {
@@ -87,16 +99,10 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
       live = false
       window.removeEventListener('saif-me-changed', onChanged)
     }
-  }, [])
+  }, [inApp])
 
   // Mounted by the layout on app routes only; self-hides everywhere else
   // so client navigations never leak the sidebar onto public pages.
-  const inApp =
-    pathname === '/dashboard' ||
-    pathname.startsWith('/dashboard/') ||
-    pathname === '/pending' ||
-    pathname.startsWith('/orders/') ||
-    pathname === '/profile'
   if (!inApp) return null
 
   // Tap-active-tab refresh: same-href taps revalidate + scroll to top

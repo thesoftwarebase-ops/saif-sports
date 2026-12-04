@@ -147,6 +147,11 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }
 
+  // The navbar lives in the root layout, so every public page's cached
+  // HTML must be rebuilt before the next visitor sees the new copy.
+  const { revalidatePath } = await import('next/cache')
+  revalidatePath('/', 'layout')
+
   const { logAudit } = await import('@/lib/audit.js')
   await logAudit({ actor: session.id, action: 'site-config.navbar', target: 'navbar' })
   return NextResponse.json({ ok: true }, { status: 200 })

@@ -25,6 +25,7 @@ export interface MoneyBrowserCopy extends MoneyDayCopy {
   calendarLabel: string
   prevYearLabel: string
   nextYearLabel: string
+  yearLabel: string
   prevMonthLabel: string
   nextMonthLabel: string
   todayLabel: string
@@ -450,6 +451,7 @@ export function MoneyBrowser({
                 nextMonthLabel: copy.nextMonthLabel,
                 prevYearLabel: copy.prevYearLabel,
                 nextYearLabel: copy.nextYearLabel,
+                yearLabel: copy.yearLabel,
                 todayLabel: copy.todayLabel,
                 calendarLabel: copy.calendarLabel,
               }}
@@ -475,7 +477,9 @@ export function MoneyBrowser({
         )}
       </div>
 
-      <MoneyCsvExport currentDate={date} copy={copy} />
+      {/* Remount on a calendar pick so the report's day/month/year always
+          start on the newly selected date. */}
+      <MoneyCsvExport key={date} currentDate={date} copy={copy} />
 
       <div className="mt-5 min-w-0">
         {loading ? (

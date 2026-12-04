@@ -69,11 +69,15 @@ interface StaffMe {
   main: boolean
 }
 
-function useStaffMe() {
+function useStaffMe(active: boolean) {
   const [me, setMe] = useState<StaffMe | null>(null)
 
   // Cache paints post-hydration so server + first client render match.
+  // The hook only probes while a staff route is on screen: the login page
+  // mounts the same persistent root layout, so a mount-only fetch would
+  // cache the logged-out state and hide every super-admin tab until reload.
   useEffect(() => {
+    if (!active) return
     let live = true
     const readCache = () => {
       try {
@@ -104,7 +108,9 @@ function useStaffMe() {
       if (next) setMe(next)
     }
     window.addEventListener('saif-me-changed', onChanged)
-    getMe()
+    // Force the probe when a staff route becomes active: login just set
+    // new cookies, and the 30s cache may still hold the signed-out state.
+    getMe(true)
       .then((me) => {
         if (!live || !me) return
         const next = { username: me.username, role: me.role, main: me.main }
@@ -121,7 +127,7 @@ function useStaffMe() {
       live = false
       window.removeEventListener('saif-me-changed', onChanged)
     }
-  }, [])
+  }, [active])
 
   return me
 }
@@ -278,8 +284,6 @@ function roleLabelFor(me: StaffMe | null, copy: StaffChromeCopy) {
  */
 export function StaffSidebar({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChromeCopy }) {
   const pathname = usePathname()
-  const me = useStaffMe()
-  const { onLogout, busy } = useStaffLogout(copy)
 
   // The staff door (/super-admin/login) is chrome-free — focused entry.
   const inStaff =
@@ -287,6 +291,9 @@ export function StaffSidebar({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChro
     (pathname.startsWith('/super-admin/') && pathname !== '/super-admin/login') ||
     pathname === '/admin' ||
     (pathname.startsWith('/admin/') && pathname !== '/admin/login')
+
+  const me = useStaffMe(inStaff)
+  const { onLogout, busy } = useStaffLogout(copy)
 
   if (!inStaff) return null
 
@@ -336,9 +343,6 @@ export function StaffSidebar({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChro
  */
 export function StaffChrome({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChromeCopy }) {
   const pathname = usePathname()
-  const me = useStaffMe()
-  const { onLogout, busy } = useStaffLogout(copy)
-  const [open, setOpen] = useState(false)
 
   // The staff door (/super-admin/login) is chrome-free — focused entry.
   const inStaff =
@@ -346,6 +350,10 @@ export function StaffChrome({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChrom
     (pathname.startsWith('/super-admin/') && pathname !== '/super-admin/login') ||
     pathname === '/admin' ||
     (pathname.startsWith('/admin/') && pathname !== '/admin/login')
+
+  const me = useStaffMe(inStaff)
+  const { onLogout, busy } = useStaffLogout(copy)
+  const [open, setOpen] = useState(false)
 
   // Drawer hygiene: Escape/backdrop close, scroll-lock, route-change close.
   useEffect(() => {

@@ -52,15 +52,36 @@ export function MoneyCalendar({
   todayIso: string
   onPick: (iso: string) => void
   onMonth: (year: number, monthIdx: number) => void
-  copy: { prevMonthLabel: string; nextMonthLabel: string; prevYearLabel: string; nextYearLabel: string; todayLabel: string; calendarLabel: string }
+  copy: {
+    prevMonthLabel: string
+    nextMonthLabel: string
+    prevYearLabel: string
+    nextYearLabel: string
+    yearLabel: string
+    todayLabel: string
+    calendarLabel: string
+  }
 }) {
-  const [view, setView] = useState<'days' | 'months'>('days')
+  const [view, setView] = useState<'days' | 'months' | 'years'>('days')
   const title = new Date(year, monthIdx, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
   const cells = monthDays(year, monthIdx)
   const monthShort = (i: number) => new Date(2000, i, 1).toLocaleDateString('en-GB', { month: 'short' })
   const monthLong = (i: number) => new Date(2000, i, 1).toLocaleDateString('en-GB', { month: 'long' })
   const selectedMonth = selected.slice(0, 7)
+  const decadeStart = year - (((year % 10) + 10) % 10)
+  const pickToday = () => {
+    const t = new Date()
+    onMonth(t.getFullYear(), t.getMonth())
+    onPick(todayIso)
+    setView('days')
+  }
   const go = (delta: number) => {
+    if (view === 'years') {
+      // Decade pages: reaching a distant tally takes a few flights, not
+      // dozens of one-year arrow taps.
+      onMonth(year + delta * 10, monthIdx)
+      return
+    }
     if (view === 'months') {
       onMonth(year + delta, monthIdx)
       return
@@ -69,7 +90,7 @@ export function MoneyCalendar({
     onMonth(t.getFullYear(), t.getMonth())
   }
   const goLabel = (delta: number) => {
-    if (view === 'months') return delta < 0 ? copy.prevYearLabel : copy.nextYearLabel
+    if (view === 'years' || view === 'months') return delta < 0 ? copy.prevYearLabel : copy.nextYearLabel
     return delta < 0 ? copy.prevMonthLabel : copy.nextMonthLabel
   }
   return (
@@ -82,18 +103,18 @@ export function MoneyCalendar({
           aria-label={goLabel(-1)}
           className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/65 ring-1 ring-white/10 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.97]"
         >
-          <span aria-hidden className="text-lg font-black leading-none">‹</span>
+          <span aria-hidden className="text-lg font-black leading-none">{view === 'years' ? '«' : '‹'}</span>
         </button>
         <button
           suppressHydrationWarning
           type="button"
-          onClick={() => setView((v) => (v === 'days' ? 'months' : 'days'))}
-          aria-expanded={view === 'months'}
-          aria-label={view === 'months' ? String(year) : title}
+          onClick={() => setView((v) => (v === 'days' ? 'months' : v === 'months' ? 'years' : 'months'))}
+          aria-expanded={view !== 'days'}
+          aria-label={view === 'days' ? title : String(year)}
           className="flex min-h-[44px] items-center gap-2 rounded-2xl px-4 text-[15px] font-extrabold text-white tabular-nums transition-all hover:bg-white/[0.05] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
         >
-          {view === 'months' ? year : title}
-          <span aria-hidden className={`text-[11px] font-black text-white/40 transition-transform duration-200 ${view === 'months' ? 'rotate-180' : ''}`}>
+          {view === 'days' ? title : year}
+          <span aria-hidden className={`text-[11px] font-black text-white/40 transition-transform duration-200 ${view !== 'days' ? 'rotate-180' : ''}`}>
             ▾
           </span>
         </button>
@@ -104,10 +125,53 @@ export function MoneyCalendar({
           aria-label={goLabel(1)}
           className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/65 ring-1 ring-white/10 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.97]"
         >
-          <span aria-hidden className="text-lg font-black leading-none">›</span>
+          <span aria-hidden className="text-lg font-black leading-none">{view === 'years' ? '»' : '›'}</span>
         </button>
       </div>
-      {view === 'months' ? (
+      {view === 'years' ? (
+        <div className="p-3">
+          <p className="mb-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/35">
+            <span>{copy.yearLabel}</span>
+            <span className="tabular-nums tracking-normal text-white/25">
+              {decadeStart}–{decadeStart + 9}
+            </span>
+          </p>
+          <div className="grid grid-cols-5 gap-1.5" role="listbox" aria-label={copy.yearLabel}>
+            {Array.from({ length: 10 }, (_, i) => decadeStart + i).map((y) => {
+              const on = y === year
+              const current = y === new Date().getFullYear()
+              return (
+                <button
+                  suppressHydrationWarning
+                  key={y}
+                  type="button"
+                  role="option"
+                  aria-selected={on}
+                  onClick={() => {
+                    onMonth(y, monthIdx)
+                    setView('months')
+                  }}
+                  className={`flex min-h-[48px] items-center justify-center rounded-xl text-[14px] font-extrabold tabular-nums transition-all active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+                    on
+                      ? 'bg-gradient-to-b from-red to-[#a31212] text-white shadow-[0_8px_24px_rgba(220,38,38,0.45)]'
+                      : 'bg-white/[0.03] text-white/70 ring-1 ring-white/10 hover:bg-white/[0.06] hover:text-white'
+                  } ${current && !on ? 'ring-1 ring-red/50 text-red-200' : ''}`}
+                >
+                  {y}
+                </button>
+              )
+            })}
+          </div>
+          <button
+            suppressHydrationWarning
+            type="button"
+            onClick={pickToday}
+            className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-2xl text-[12px] font-extrabold text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
+          >
+            {copy.todayLabel}
+          </button>
+        </div>
+      ) : view === 'months' ? (
         <div className="p-3">
           <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={copy.calendarLabel}>
             {Array.from({ length: 12 }, (_, i) => i).map((i) => {
@@ -137,12 +201,7 @@ export function MoneyCalendar({
           <button
             suppressHydrationWarning
             type="button"
-            onClick={() => {
-              const t = new Date()
-              onMonth(t.getFullYear(), t.getMonth())
-              onPick(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`)
-              setView('days')
-            }}
+            onClick={pickToday}
             className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-2xl text-[12px] font-extrabold text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
           >
             {copy.todayLabel}
@@ -196,11 +255,7 @@ export function MoneyCalendar({
         <button
           suppressHydrationWarning
           type="button"
-          onClick={() => {
-            const t = new Date()
-            onMonth(t.getFullYear(), t.getMonth())
-            onPick(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`)
-          }}
+          onClick={pickToday}
           className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-2xl text-[12px] font-extrabold text-white/60 ring-1 ring-white/10 transition-all hover:bg-white/[0.05] hover:text-white active:scale-[0.99]"
         >
           {copy.todayLabel}
