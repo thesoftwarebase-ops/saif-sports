@@ -35,6 +35,8 @@ export default async function PendingPage({
     : 'to-pay'
 
   const ui = await getUi()
+  const { getCheckoutConfig } = await import('@/lib/payments.js')
+  const payment = await getCheckoutConfig()
   const { listOrdersForStaff } = await import('@/lib/order-list.js')
   const { playerOrderView } = await import('@/lib/player-orders.js')
   // Last 10 digits so old 10-digit and +91 booking rows both match.
@@ -101,7 +103,7 @@ export default async function PendingPage({
       history: p.emptyHistoryLabel,
     },
   }
-  const dev = process.env.NODE_ENV !== 'production'
+  const dev = process.env.NODE_ENV !== 'production' && payment.provider === 'mock'
   const owedSlotCount = view.owed.reduce((n, o) => n + o.liveSlots, 0)
   const nothingAtAll =
     view.owed.length === 0 &&
@@ -161,6 +163,9 @@ export default async function PendingPage({
           copy={cardCopy}
           labels={browserCopy}
           dev={dev}
+          payment={payment}
+          checkoutName={ui.app.name}
+          player={{ name: session.user.username, phone: session.user.phone }}
           today={today}
         />
       )}

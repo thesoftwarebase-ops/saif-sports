@@ -55,6 +55,8 @@ export default async function OrderPage({
   const backHref = backFilter ? `/pending?filter=${backFilter}` : '/pending'
   const { getSettings } = await import('@/data/site')
   const [ui, sports, receipt, settings] = await Promise.all([getUi(), getSports(), getOrderReceipt(orderId), getSettings()])
+  const { getCheckoutConfig } = await import('@/lib/payments.js')
+  const payment = await getCheckoutConfig()
   const unpaidMinutes = settings.unpaidExpiryMinutes ?? 30
   if (!receipt || receipt.bookings.length === 0) notFound()
   if (receipt.bookings.some((b: { userPhone: string }) => b.userPhone !== session.user.phone)) notFound()
@@ -368,7 +370,10 @@ export default async function OrderPage({
               <PendingPayButton
                 orderId={orderId}
                 amountPaise={payableDue}
-                dev={process.env.NODE_ENV !== 'production'}
+                dev={process.env.NODE_ENV !== 'production' && payment.provider === 'mock'}
+                payment={payment}
+                checkoutName={ui.app.name}
+                player={{ name: session.user.username, phone: session.user.phone }}
                 copy={{
                   payNowLabel: ui.dashboard.payNowLabel,
                   payOrderLabel: ui.dashboard.payOrderLabel,

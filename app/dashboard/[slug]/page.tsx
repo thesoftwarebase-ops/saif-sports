@@ -23,6 +23,8 @@ export default async function DashboardSportPage({ params }: { params: Promise<{
   const [sports, settings, closures, ui] = await Promise.all([getSports(), getSettings(), getClosures(), getUi()])
   const sport = sports.find((s: { slug: string }) => s.slug === slug) ?? null
   if (!sport) redirect('/dashboard')
+  const { getCheckoutConfig } = await import('@/lib/payments.js')
+  const payment = await getCheckoutConfig()
 
   const days = []
   const start = new Date()
@@ -92,7 +94,10 @@ export default async function DashboardSportPage({ params }: { params: Promise<{
           payHoldExpiredBody: d.payHoldExpiredBody,
           expiryMinutes: settings.holdMinutes ?? 5,
         }}
-        dev={process.env.NODE_ENV !== 'production'}
+        dev={process.env.NODE_ENV !== 'production' && payment.provider === 'mock'}
+        payment={payment}
+        checkoutName={ui.app.name}
+        player={{ name: session.user.username, phone: session.user.phone }}
       />
     </section>
   )

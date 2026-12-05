@@ -23,16 +23,26 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ## Current status — 2026-12-05
 
-- **Working tree:** this pass is committed and pushed on top of **`1bbe8ba`**. It adds the
-  Super-Admin Enquiries inbox and browser-side Web3Forms delivery on top of the Site Config
+- **Working tree:** the Razorpay Checkout pass is on top of **`858bf44`** (the Super-Admin
+  Enquiries inbox + browser-side Web3Forms delivery), which itself sits on the Site Config
   page CRUD, Events media system, and cross-cutting auth/chrome/money/ImageKit fixes. The
-  dev server is running at `http://localhost:3000` after a restart cleared stale SSR HTML
-  (Next may respawn the listener, so treat the PID as ephemeral).
+  dev server is running at `http://localhost:3000` after a restart cleared a stale Turbopack
+  module namespace (Next may respawn the listener, so treat the PID as ephemeral).
   **Deployment:** `https://saif-sports.vercel.app` is live and Atlas is connected; it uses
   the **same `saif-sports` Atlas database** as local — there is no separate staging database
   yet.
-- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **178/178 tests across
-  30 files**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
+- **Razorpay Checkout complete (2026-12-05):** both payment surfaces now open
+  Razorpay Checkout — the booking sheet auto-opens it after reserve, and the Pending/receipt
+  Pay buttons open it on tap. `POST /api/payments/verify` is CSRF/session/ownership-guarded,
+  verifies the `order_id|payment_id` HMAC with the server-side Key Secret, and applies the
+  capture through the same idempotent `applyCapture()` as the webhook. Only the public Key ID
+  reaches the browser. A live `payment.failed` webhook is now retryable and does not cancel the
+  order mid-Checkout; mock-capture stays Mock+dev-only. Test-key E2E passed: full payment,
+  duplicate verify, duplicate webhook, advance + balance payment, browser Checkout
+  open/dismiss, and the Mock booking/Pending flows. Every temporary user/order/booking/payment
+  row was removed and Payments was restored to Mock.
+- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **188/188 tests across
+  33 files**, and a green production build with **73 routes**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
   restore), event uploads + image compression on/off + the 6-photo cap + 3 reels/10s, an
   88-second source paused at exactly 10s, public carousel controls/inert slides, progressive
   asset loading (0 video tags and only covers on first paint), the silent 401/refresh retry,
@@ -42,8 +52,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   `name`, `email`, `phone` and `question` fields. Earlier Playwright coverage was green in
   prior passes: both staff doors, role redirects, admin/player CRUD, booking/payment
   pagination + filters, directory search, profile email/phone/password, mobile layouts and
-  no horizontal overflow. The last full `next build` was green **before** this pass; rerun
-  it before deploy.
+  no horizontal overflow. The production build now passes with **73 routes**.
 - **Site Config page CRUD complete (2026-12-04):** Home, About, Enquiry, Footer and Events
   are now real editors, not snapshots. Each has page-copy fields, live preview, dirty/reset/
   sticky save, required validation, toast feedback, CSRF/rate-limited/audited
@@ -95,16 +104,16 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   no mock/Atlas event or mock home data references `landscape-video-1` (the unused MP4 still
   sits in `public/videos/` and can be deleted on owner order), and no E2E test content
   remains. Home/About/Enquiry/Footer test edits were restored. A live public enquiry is in
-  the inbox and was left untouched. `tsc`, ESLint and **178/178 tests** are green.
-- **Still open (2026-12-05):** rerun the full production build (last green build predates
-  this pass); event **video** compression is not implemented (images only; videos keep the
-  10-second cap and upload as-is); owner should replace the default sample reels/photos with
-  real event media. Password-viewing policy is still unresolved: the brief asked for
-  encrypted-vault viewing, while the console currently supports set/reset only. Older
-  roadmap items still open: holes #10/#11, the five 22 Nov refund-done rows with no refund
-  record, two stale order-row paid totals, `npm run migrate` for the `bookings.orderId` index
-  + 24h `manualIdem` TTL, bulk payment option B, Razorpay test-key E2E/live keys, WhatsApp
-  live key, Phase 6 weekly calendar, Phase 1 robots/sitemap/JSON-LD and Lighthouse/axe.
+  the inbox and was left untouched. `tsc`, ESLint and **188/188 tests** are green.
+- **Still open (2026-12-05):** event **video** compression is not implemented (images only;
+  videos keep the 10-second cap and upload as-is); owner should replace the default sample
+  reels/photos with real event media. Password-viewing policy is still unresolved: the brief
+  asked for encrypted-vault viewing, while the console currently supports set/reset only.
+  Older roadmap items still open: holes #10/#11, the five 22 Nov refund-done rows with no
+  refund record, two stale order-row paid totals, `npm run migrate` for the
+  `bookings.orderId` index + 24h `manualIdem` TTL, bulk payment option B, Razorpay **live**
+  keys (test-key checkout is verified), WhatsApp live key, Phase 6 weekly calendar, Phase 1
+  robots/sitemap/JSON-LD and Lighthouse/axe.
 - **Brand renamed to Saif Sports:** removed the old suffix from every brand string in
   mock content, page content, testimonials, metadata, docs and the live Atlas documents;
   the logo artwork now reads **SAIF SPORTS** and ships under a fresh
@@ -267,15 +276,15 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   3. ~~Public-page content CRUD under Site Config + Events content.~~ **Done 2026-12-04** — Home/About/Enquiry/Footer/Events editors with live previews, APIs, schema validation, audit and mock + Atlas persistence.
   4. ~~Enquiries list~~ **Done 2026-12-05** (`/super-admin/enquiries` with statuses,
      read/archive and detail sheet). Player/admin password-viewing policy still open.
-  5. Razorpay checkout + signature verification — part of the feature-complete payment flow.
+  5. ~~Razorpay checkout + signature verification~~ **Done 2026-12-05** — Checkout on both
+     payment surfaces, `/api/payments/verify`, retry-safe failed webhooks, test-key E2E.
   6. Bulk payment option B.
-  7. Then live-key configuration and Phase 8 hardening (do not skip checkout).
+  7. Then live-key configuration and Phase 8 hardening.
 - **Deferred until features are complete:** Razorpay/WhatsApp/Web3Forms live-key setup.
-  Current live blockers remain: Razorpay **webhook secret**, Web3Forms **access key**,
-  a rejected WhatsApp token (`OAuthException 200: API access blocked`), the saved webhook
-  URL still pointing at localhost, and the missing `bookings.orderId` index +
-  24-hour `manualIdem` TTL. Razorpay key id/secret are valid **test** keys
-  (`rzp_test_…`); real money needs `rzp_live_…`.
+  Current live blockers remain: a rejected WhatsApp token (`OAuthException 200: API access
+  blocked`) and the missing `bookings.orderId` index + 24-hour `manualIdem` TTL. The Razorpay
+  **webhook secret** and public webhook URL are now saved, and Web3Forms is configured.
+  Razorpay key id/secret are valid **test** keys (`rzp_test_…`); real money needs `rzp_live_…`.
 - **Live data (29 Nov 2026):** 71 bookings, 90 payments, **5 order rows**, 7 refunds,
   9 extra charges. Test player `Anish_king@2004` (`+919488990495`): 41 bookings grouped
   into 33 sales; 6 owed / ₹7,890 (₹960 + ₹960 + ₹960 + ₹930 + ₹800 + ₹3,280), 1 paid
@@ -325,7 +334,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 - `lib/db.js` (pool `maxPoolSize:10` / `minPoolSize:2`); `scripts/migrate.cjs` - all `STACK.md` §3 indexes + `disabledDays` + **one Main Super-Admin bootstrap** (`npm run main-admin`); idempotent. **[BRIEF]** (brief asked 2 seeded; owner superseded with Main + console-created Super-Admins)
 
 ### 0.6 Provider adapters (mock-first)
-- `lib/payments.js` — `createOrder`, `verifySignature`, `handleWebhook`; mock provider with real-shaped IDs/payloads; **dev-only test checkout panel** (success/fail/expired-hold), gated by `NODE_ENV=development` + admin flag, never deployed. **[ENG]**
+- `lib/payments.js` — `createOrder`, `verifyCheckoutSignature`, `orderOwnerPhone`, `getCheckoutConfig`, `verifyWebhookSignature`, `normalizeWebhookEvent`, `applyCapture`; mock provider with real-shaped IDs/payloads; Razorpay Checkout in Live mode; **dev-only mock capture panel** (success/fail/expired-hold) in Mock mode, never available with Razorpay. **[ENG]**
 - `lib/notify.js` — `sendOtp`, `verifyOtp`, `sendBookingConfirmation` (player + admin); **mock inbox page** (dev-only route), rate-limited, template-shaped. **[ENG]**
 - `lib/media.js` — `uploadMedia`, `mediaUrl`; ImageKit (Phase 1) / local+Caddy (Phase 2). **[ENG]**
 
@@ -2148,3 +2157,33 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   flow, captured the browser-side Web3Forms request (including the `name` field),
   and cleaned only its own test row. A live public enquiry was already in the
   inbox and was left untouched. No console or hydration errors.
+
+---
+
+### 2026-12-05 - Razorpay Checkout + signed verification
+
+- **Player checkout shipped.** The booking sheet auto-opens Razorpay Checkout
+  after the reserve step; the Pending card and receipt Pay buttons open it on
+  tap. Both send `order_id`, amount, currency and the player's name/phone
+  prefill. The browser only receives the public `rzp_…` Key ID.
+- **Independent verification route.** New `POST /api/payments/verify` checks the
+  player session, CSRF token, order ownership and the Razorpay
+  `order_id|payment_id` HMAC with the server-side Key Secret. A valid handoff
+  runs the same `applyCapture()` as the webhook, so a client/server race or a
+  duplicate webhook can never double-book or double-charge. If the webhook
+  already applied the capture, the route returns a no-op success.
+- **Retry-safe failures.** A `payment.failed` webhook is logged but no longer
+  cancels the Checkout order; the player can retry another method inside the
+  same Razorpay order. The order's holds still expire normally. Mock-capture
+  keeps the old terminal failure path and stays Mock+dev-only.
+- **Copy/UX.** Payment mode is locked once an order exists. Dismissing Checkout
+  keeps the order and shows a Pay retry; a network drop after a successful
+  payment retries verification only, never a second Checkout. A captured
+  payment whose slot was lost is marked for manual refund and hides the pay
+  button.
+- **Proof.** Test-key E2E against Atlas passed: Razorpay order creation, full
+  payment, duplicate verify, duplicate webhook, advance + balance payment,
+  browser Checkout open/dismiss, and the Mock booking + Pending flows. All
+  temporary users/orders/bookings/payments were deleted and Payments was
+  restored to Mock. **188/188 unit tests across 33 files**, `tsc`, ESLint and
+  `next build` (**73 routes**) are green.

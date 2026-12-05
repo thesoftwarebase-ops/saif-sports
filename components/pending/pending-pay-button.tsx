@@ -1,17 +1,23 @@
 'use client'
 
 /*
- * Pending pay button: settles one booking's remaining balance.
- * One tap mints a balance order; in dev the same tap settles it through
- * mock-capture (same applyCapture path as the sheet). Outside dev the
- * order waits for the gateway webhook. No new copy — every word is a
- * reused dashboard string passed in from the server page.
+ * Pending pay button: settles one order's remaining balance.
+ * One tap mints a balance order. Mock mode settles it through
+ * mock-capture in dev; Razorpay mode opens Checkout and verifies the
+ * signed handoff. A network drop after payment retries verification,
+ * never a second charge.
  */
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
+import {
+  openRazorpayCheckout,
+  verifyRazorpayCheckout,
+  type PaymentCheckoutConfig,
+  type RazorpaySuccessResponse,
+} from '@/components/lib/razorpay-checkout'
 
 interface PendingPayCopy {
   payNowLabel: string
@@ -27,18 +33,68 @@ export function PendingPayButton({
   orderId,
   amountPaise,
   dev,
+  payment,
+  checkoutName,
+  player,
   copy,
 }: {
   bookingId?: string
   orderId?: string
   amountPaise: number
   dev: boolean
+  payment: PaymentCheckoutConfig
+  checkoutName: string
+  player?: { name?: string; phone?: string }
   copy: PendingPayCopy
 }) {
   const router = useRouter()
   const [state, setState] = useState<'idle' | 'working' | 'ordered' | 'failed' | 'payfailed'>('idle')
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null)
+  const [pendingVerify, setPendingVerify] = useState<RazorpaySuccessResponse | null>(null)
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+
+  const verify = async (response: RazorpaySuccessResponse) => {
+    setState('working')
+    try {
+      const result = await verifyRazorpayCheckout(response)
+      if (!result.ok || result.code) {
+        // A coded success means money was captured but the order could not
+        // be confirmed; keep verification, never re-open Checkout.
+        setPendingVerify(response)
+        setState('failed')
+        return
+      }
+      setPendingVerify(null)
+      router.refresh()
+    } catch {
+      setPendingVerify(response)
+      setState('failed')
+    }
+  }
+
+  const launch = async (order: { id: string; amount: number; currency: string }) => {
+    setState('working')
+    try {
+      await openRazorpayCheckout({
+        keyId: payment.keyId,
+        brandName: checkoutName,
+        order,
+        description: copy.payNowLabel,
+        player,
+        onSuccess: (response) => {
+          void verify(response)
+        },
+        onFailure: () => {
+          setState('idle')
+        },
+        onDismiss: () => {
+          setState('idle')
+        },
+      })
+    } catch {
+      setState('failed')
+    }
+  }
 
   const pay = async () => {
     if (state === 'working') return
@@ -56,6 +112,17 @@ export function PendingPayButton({
       }
       const id = data.order.id as string
       setCreatedOrderId(id)
+      if (payment.provider === 'razorpay') {
+        const amount =
+          typeof data.order.amount === 'number'
+            ? data.order.amount
+            : typeof data.due === 'number'
+              ? data.due
+              : amountPaise
+        const currency = typeof data.order.currency === 'string' ? data.order.currency : 'INR'
+        await launch({ id, amount, currency })
+        return
+      }
       if (!dev) {
         setState('ordered')
         return
@@ -73,6 +140,14 @@ export function PendingPayButton({
     } catch {
       setState('failed')
     }
+  }
+
+  const retry = () => {
+    if (pendingVerify) {
+      void verify(pendingVerify)
+      return
+    }
+    setState('idle')
   }
 
   if (state === 'ordered') {
@@ -94,7 +169,7 @@ export function PendingPayButton({
           <button
             suppressHydrationWarning
             type="button"
-            onClick={() => setState('idle')}
+            onClick={retry}
             className="underline underline-offset-2"
           >
             {copy.retryLabel}
@@ -105,7 +180,7 @@ export function PendingPayButton({
         <button
           suppressHydrationWarning
           type="button"
-          onClick={pay}
+          onClick={pendingVerify ? retry : pay}
           disabled={state === 'working'}
           aria-disabled={state === 'working'}
           aria-busy={state === 'working'}

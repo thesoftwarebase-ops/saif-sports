@@ -13,6 +13,11 @@ import { NextResponse, after } from 'next/server'
  * stops retrying. Anything unverifiable is 403 and never applied.
  * Captures fan out player + admin confirmations via `after()` — the
  * response never waits for WhatsApp.
+ *
+ * `payment.failed` is not terminal for a Checkout order: the player can
+ * retry another method inside the same Razorpay order. Apply failed only
+ * from the mock driver; a live failed attempt is logged and the holds
+ * expire on their normal timer.
  */
 
 export async function POST(request: Request) {
@@ -47,6 +52,18 @@ export async function POST(request: Request) {
       const { getDb } = await import('@/lib/db')
       const db = await getDb()
       await db.collection('paymentLogs').insertOne({ ...norm, receivedAt: new Date() }).catch(() => null)
+    }
+    if (norm.status === 'failed') {
+      // A failed attempt is retryable inside Checkout. Keep the order's
+      // intent + holds alive; they free themselves on the hold timer.
+      const { logAudit } = await import('@/lib/audit.js')
+      await logAudit({
+        actor: 'razorpay-webhook',
+        action: 'payment.failed',
+        target: norm.orderId,
+        meta: { paymentId: norm.paymentId, retryable: true },
+      })
+      return NextResponse.json({ ok: true, ignored: true }, { status: 200 })
     }
     let result
     try {

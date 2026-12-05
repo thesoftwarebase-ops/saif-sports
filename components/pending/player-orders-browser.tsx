@@ -15,6 +15,7 @@ import {
   type PlayerOrderCopy,
   type PlayerOrderRow,
 } from '@/components/pending/player-order-card'
+import type { PaymentCheckoutConfig } from '@/components/lib/razorpay-checkout'
 
 const PLAYER_FILTERS = ['to-pay', 'paid', 'shut', 'history'] as const
 export type PlayerFilter = (typeof PLAYER_FILTERS)[number]
@@ -115,6 +116,9 @@ export function PlayerOrdersBrowser({
   copy,
   labels,
   dev,
+  payment,
+  checkoutName,
+  player,
   today,
 }: {
   lists: Record<PlayerFilter, PlayerOrderRow[]>
@@ -122,6 +126,9 @@ export function PlayerOrdersBrowser({
   copy: PlayerOrderCopy
   labels: PlayerOrdersBrowserCopy
   dev: boolean
+  payment: PaymentCheckoutConfig
+  checkoutName: string
+  player?: { name?: string; phone?: string }
   today: string
 }) {
   const [filter, setFilter] = useState<PlayerFilter>(initialFilter)
@@ -249,6 +256,9 @@ export function PlayerOrdersBrowser({
               variant={filter === 'to-pay' ? 'owed' : filter === 'paid' ? 'paid' : filter === 'shut' ? 'shut' : 'history'}
               copy={copy}
               dev={dev}
+              payment={payment}
+              checkoutName={checkoutName}
+              player={player}
               today={today}
             />
           ))}

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ChevronRight, ReceiptText, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { PendingPayButton } from '@/components/pending/pending-pay-button'
+import type { PaymentCheckoutConfig } from '@/components/lib/razorpay-checkout'
 
 export interface PlayerSlot {
   id: string
@@ -137,12 +138,18 @@ export function PlayerOrderCard({
   variant,
   copy,
   dev,
+  payment,
+  checkoutName,
+  player,
   today,
 }: {
   order: PlayerOrderRow
   variant: 'owed' | 'paid' | 'shut' | 'history'
   copy: PlayerOrderCopy
   dev: boolean
+  payment: PaymentCheckoutConfig
+  checkoutName: string
+  player?: { name?: string; phone?: string }
   today: string
 }) {
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
@@ -362,6 +369,9 @@ export function PlayerOrderCard({
               bookingId={!order.orderId ? paySlot?.id : undefined}
               amountPaise={order.payableDue}
               dev={dev}
+              payment={payment}
+              checkoutName={checkoutName}
+              player={player}
               copy={{
                 payNowLabel: copy.payNowLabel,
                 payOrderLabel: copy.payOrderLabel,

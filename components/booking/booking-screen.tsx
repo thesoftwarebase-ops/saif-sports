@@ -11,8 +11,14 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, X } from 'lucide-react'
+import { ArrowLeft, Check, Loader2, X } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
+import {
+  openRazorpayCheckout,
+  verifyRazorpayCheckout,
+  type PaymentCheckoutConfig,
+  type RazorpaySuccessResponse,
+} from '@/components/lib/razorpay-checkout'
 import { quoteForSlots } from '@/lib/pricing'
 
 export interface BookingDay {
@@ -143,11 +149,17 @@ export function BookingScreen({
   days,
   copy,
   dev,
+  payment,
+  checkoutName,
+  player,
 }: {
   sport: { slug: string; name: string }
   days: BookingDay[]
   copy: BookingScreenCopy
   dev: boolean
+  payment: PaymentCheckoutConfig
+  checkoutName: string
+  player?: { name?: string; phone?: string }
 }) {
   const firstOpen = days.find((d) => !d.closed) ?? days[0]
   const [date, setDate] = useState(firstOpen?.date ?? '')
@@ -169,6 +181,11 @@ export function BookingScreen({
   const [capturing, setCapturing] = useState(false)
   const [captureFailed, setCaptureFailed] = useState(false)
   const [taken, setTaken] = useState(false)
+  const [checkoutBusy, setCheckoutBusy] = useState(false)
+  const [checkoutFailed, setCheckoutFailed] = useState(false)
+  const [pendingVerify, setPendingVerify] = useState<RazorpaySuccessResponse | null>(null)
+  const [orderAmountPaise, setOrderAmountPaise] = useState<number | null>(null)
+  const [orderCurrency, setOrderCurrency] = useState('INR')
 
   useEffect(() => {
     if (!orderId || payStatus === 'captured') return
@@ -337,6 +354,11 @@ export function BookingScreen({
     setPayStatus(null)
     setCaptureFailed(false)
     setCapturing(false)
+    setCheckoutBusy(false)
+    setCheckoutFailed(false)
+    setPendingVerify(null)
+    setOrderAmountPaise(null)
+    setOrderCurrency('INR')
     setPayOpen(true)
   }
 
@@ -344,12 +366,14 @@ export function BookingScreen({
     // Your own hold survived the sheet closing — reopen payment on the
     // live order instead of minting a second reserve on the same slots.
     const keys: string[] = []
+    const lines: Array<{ pricePaise: number; advancePercent: number }> = []
     let mode: 'advance' | 'full' = 'advance'
     let expiry: number | null = null
     for (const c of courts ?? []) {
       for (const s of c.slots) {
         if (s.orderId === orderId) {
           keys.push(`${c.id}|${s.start}`)
+          lines.push({ pricePaise: s.pricePaise, advancePercent: c.advancePercent ?? 0 })
           if (s.holdMode) mode = s.holdMode
           if (s.holdExpiresAt) {
             const t = new Date(s.holdExpiresAt).getTime()
@@ -359,15 +383,21 @@ export function BookingScreen({
       }
     }
     if (keys.length === 0) return
+    const resumed = quoteForSlots(lines)
     setPicked(keys)
     setPayMode(mode)
     setOrderFailed(false)
     setTaken(false)
     setOrderId(orderId)
+    setOrderAmountPaise(mode === 'advance' ? resumed.advancePaise : resumed.totalPaise)
+    setOrderCurrency('INR')
     setHoldExpiry(expiry)
     setPayStatus('created')
     setCaptureFailed(false)
     setCapturing(false)
+    setCheckoutBusy(false)
+    setCheckoutFailed(false)
+    setPendingVerify(null)
     setOrdering(false)
     setPayOpen(true)
   }
@@ -380,6 +410,9 @@ export function BookingScreen({
       setReloadKey((k) => k + 1)
     }
     setHoldExpiry(null)
+    setCheckoutBusy(false)
+    setCheckoutFailed(false)
+    setPendingVerify(null)
     setPayOpen(false)
   }
 
@@ -405,6 +438,80 @@ export function BookingScreen({
       setCaptureFailed(true)
       setCapturing(false)
     }
+  }
+
+  const verifyPayment = async (response: RazorpaySuccessResponse) => {
+    setCapturing(true)
+    setCaptureFailed(false)
+    try {
+      const result = await verifyRazorpayCheckout(response)
+      if (!result.ok || result.code) {
+        if (result.ok) {
+          // Money captured, but the slot was lost before confirmation.
+          // The server audited a manual refund; never ask for a re-pay.
+          setTaken(true)
+          setPayStatus('failed')
+          setReloadKey((k) => k + 1)
+        } else {
+          setPendingVerify(response)
+          setCaptureFailed(true)
+        }
+        setCapturing(false)
+        return
+      }
+      setPendingVerify(null)
+      setPayStatus('captured')
+      setReloadKey((k) => k + 1)
+      setCapturing(false)
+    } catch {
+      // A network drop after a successful payment must retry verification,
+      // never open Checkout again.
+      setPendingVerify(response)
+      setCaptureFailed(true)
+      setCapturing(false)
+    }
+  }
+
+  const launchCheckout = async (order: { id: string; amount: number; currency: string }) => {
+    if (checkoutBusy || !payment.keyId) {
+      setCheckoutFailed(true)
+      return
+    }
+    setCheckoutBusy(true)
+    setCheckoutFailed(false)
+    try {
+      await openRazorpayCheckout({
+        keyId: payment.keyId,
+        brandName: checkoutName,
+        order,
+        description: copy.payTitle,
+        player,
+        onSuccess: (response) => {
+          setCheckoutBusy(false)
+          setPendingVerify(null)
+          void verifyPayment(response)
+        },
+        onFailure: () => {
+          setCheckoutBusy(false)
+          setCheckoutFailed(true)
+        },
+        onDismiss: () => {
+          setCheckoutBusy(false)
+        },
+      })
+    } catch {
+      setCheckoutBusy(false)
+      setCheckoutFailed(true)
+    }
+  }
+
+  const resumeCheckout = () => {
+    if (pendingVerify) {
+      void verifyPayment(pendingVerify)
+      return
+    }
+    if (!orderId || orderAmountPaise === null) return
+    void launchCheckout({ id: orderId, amount: orderAmountPaise, currency: orderCurrency })
   }
 
   const startOrder = async () => {
@@ -433,13 +540,24 @@ export function BookingScreen({
         return
       }
       const data = await res.json()
-      setOrderId(data.order?.id ?? null)
+      const id = typeof data.order?.id === 'string' ? data.order.id : null
+      if (!id) {
+        setOrderFailed(true)
+        setOrdering(false)
+        return
+      }
+      const amount = typeof data.order?.amount === 'number' && data.order.amount > 0 ? data.order.amount : dueNow
+      const currency = typeof data.order?.currency === 'string' ? data.order.currency : 'INR'
+      setOrderId(id)
+      setOrderAmountPaise(amount)
+      setOrderCurrency(currency)
       const fallback = Date.now() + copy.expiryMinutes * 60000
       const stamp = typeof data.holdExpiresAt === 'string' ? new Date(data.holdExpiresAt).getTime() : NaN
       setHoldExpiry(Number.isFinite(stamp) ? stamp : fallback)
       setNowTick(Date.now())
       setPayStatus('created')
       setOrdering(false)
+      if (payment.provider === 'razorpay') void launchCheckout({ id, amount, currency })
     } catch {
       setOrderFailed(true)
       setOrdering(false)
@@ -830,8 +948,10 @@ export function BookingScreen({
                 type="button"
                 role="radio"
                 aria-checked={payMode === 'advance'}
+                aria-disabled={orderId !== null}
+                disabled={orderId !== null}
                 onClick={() => setPayMode('advance')}
-                className={`flex min-h-[64px] items-center gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
+                className={`flex min-h-[64px] items-center gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${
                   payMode === 'advance'
                     ? 'bg-red/[0.12] shadow-[0_0_0_1px_rgba(220,38,38,0.65),0_10px_30px_rgba(220,38,38,0.15)]'
                     : 'bg-white/[0.03] ring-1 ring-white/10 hover:ring-white/25'
@@ -856,8 +976,10 @@ export function BookingScreen({
                 type="button"
                 role="radio"
                 aria-checked={payMode === 'full'}
+                aria-disabled={orderId !== null}
+                disabled={orderId !== null}
                 onClick={() => setPayMode('full')}
-                className={`flex min-h-[64px] items-center gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${
+                className={`flex min-h-[64px] items-center gap-3 rounded-2xl px-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${
                   payMode === 'full'
                     ? 'bg-red/[0.12] shadow-[0_0_0_1px_rgba(220,38,38,0.65),0_10px_30px_rgba(220,38,38,0.15)]'
                     : 'bg-white/[0.03] ring-1 ring-white/10 hover:ring-white/25'
@@ -926,6 +1048,34 @@ export function BookingScreen({
                 <p className="mt-2 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payDoneLabel}</p>
               </>
             )}
+            {payment.provider === 'razorpay' && orderId !== null && payStatus === 'created' && !holdExpired && !taken && (
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={resumeCheckout}
+                disabled={checkoutBusy || capturing}
+                aria-disabled={checkoutBusy || capturing}
+                aria-busy={checkoutBusy || capturing}
+                className="mt-3 flex min-h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-red px-5 text-[15px] font-black tracking-tight text-white shadow-[0_10px_35px_rgba(220,38,38,0.5)] transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+              >
+                {(checkoutBusy || capturing) && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+                <span>{copy.payNowLabel}</span>
+                <span className="tabular-nums">{inr(orderAmountPaise ?? dueNow)}</span>
+              </button>
+            )}
+            {payment.provider === 'razorpay' && payStatus === 'created' && (checkoutFailed || captureFailed) && (
+              <p role="alert" className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
+                {copy.payFailedLabel}{' '}
+                <button
+                  suppressHydrationWarning
+                  type="button"
+                  onClick={resumeCheckout}
+                  className="underline underline-offset-2"
+                >
+                  {copy.retryLabel}
+                </button>
+              </p>
+            )}
             {orderFailed && !taken && (
               <p role="alert" className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
                 {copy.payFailedLabel}{' '}
@@ -939,7 +1089,7 @@ export function BookingScreen({
                 {copy.payTakenLabel}
               </p>
             )}
-            {dev && payStatus === 'created' && (
+            {dev && payment.provider === 'mock' && payStatus === 'created' && (
               <div className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-3 ring-1 ring-dashed ring-white/15">
                 <p className="text-[12px] font-semibold text-white/55">{copy.payTestLabel}</p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
@@ -980,11 +1130,11 @@ export function BookingScreen({
                   <Check aria-hidden className="h-5 w-5 text-emerald-200" strokeWidth={3} />
                 </span>
                 <p className="mt-2 text-lg font-black tracking-tight text-emerald-100 tabular-nums">
-                  {copy.payPaidLabel} · {inr(dueNow)}
+                  {copy.payPaidLabel} · {inr(orderAmountPaise ?? dueNow)}
                 </p>
               </div>
             )}
-            {payStatus === 'failed' && (
+            {payStatus === 'failed' && !taken && (
               <p className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
                 {copy.payPaymentFailedLabel}
               </p>
