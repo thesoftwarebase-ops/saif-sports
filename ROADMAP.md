@@ -89,7 +89,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   still open: holes #10/#11, the five 22 Nov refund-done rows with no refund record, two stale
   order-row paid totals, `npm run migrate` for the `bookings.orderId` index + 24h `manualIdem`
   TTL, bulk payment option B, Razorpay test-key E2E/live keys, WhatsApp/Web3Forms live keys,
-  Phase 6 reschedule + weekly calendar, Phase 1 robots/sitemap/JSON-LD and Lighthouse/axe.
+  Phase 6 weekly calendar, Phase 1 robots/sitemap/JSON-LD and Lighthouse/axe.
 - **Brand renamed to Saif Sports:** removed the old suffix from every brand string in
   mock content, page content, testimonials, metadata, docs and the live Atlas documents;
   the logo artwork now reads **SAIF SPORTS** and ships under a fresh
@@ -244,12 +244,10 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 - **Feature ownership (locked 30 Nov):**
   - **Weekly calendar → Admin only** (rolling today + 6 days). The Super-Admin has
     the transactions calendar and editable calendar instead; no duplicate weekly board.
-  - **Reschedule → Admin + Super-Admin**, one shared route/action and one atomic
-    free-slot check; UI lives in the booking/order detail used by both.
   - **Transactions + editable calendars → Super-Admin.** **[BRIEF]**
 - **Feature-first plan (owner decision):** finish the functional app before live-key
   and launch work.
-  1. Admin weekly calendar + reschedule + Admin profile.
+  1. Admin weekly calendar + Admin profile.
   2. Admin-specific `/admin/bookings`, `/admin/players`, `/admin/sports` routes.
   3. ~~Public-page content CRUD under Site Config + Events content.~~ **Done 2026-12-04** — Home/About/Enquiry/Footer/Events editors with live previews, APIs, schema validation, audit and mock + Atlas persistence.
   4. Enquiries list + user detail view (Enquiry page copy CRUD is done; submissions list still open); settle the document’s password-viewing policy.
@@ -432,15 +430,14 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - Ongoing orders / pending payments entry. **[BRIEF]**
 - **Weekly calendar (Admin-only):** bookings + pending orders for each day, **today up to 7 days ahead**; weekly view. This is an Admin operations screen, **not a Super-Admin requirement** — the Super-Admin gets the transactions + editable calendars in Phase 7. **[BRIEF]**
 - **Walk-in booking:** player name + phone, **no account created**; booked slot reflected in player's dashboard. **[BRIEF]**
-- Manual payments; cancel paid no-show bookings (no refund); **reschedule into free slots only**. **[BRIEF]**
-- **Reschedule rule (shared Admin + Super-Admin):** target slot must be free at that time; move is atomic (original slot released only after target secured). One shared route/action serves both dashboards. **[BRIEF]** (free-slot rule) + **[ENG]** (atomic ordering)
+- Manual payments; cancel paid no-show bookings (no refund). **[BRIEF]**
 - **Walk-in payment:** created unpaid → settled via manual payment (cash recorded) or a Razorpay payment link. **[ENG]** (brief does not specify walk-in payment collection)
 - Cash-settled extra charge recorded in the player's payment record, noting it is an extra charge. **[BRIEF]**
 - Admin scope: no restriction per sport or per Admin. **[BRIEF]**
 - Must stay in sync with players' calendar and slots. **[BRIEF]**
 - **Admin profile:** own details, "nothing fancy". **[BRIEF]** (§7.1)
 
-**Exit:** walk-in E2E; reschedule into taken slot rejected atomically; reschedule releases original slot only on success.
+**Exit:** walk-in E2E; manual payment and cancellation rules verified.
 
 ---
 
@@ -448,7 +445,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 
 - **Pending orders:** view + add additional charges; editable in pending and completed orders. **[BRIEF]**
 - **Transactions calendar (read-only "forever" history):** filters on all fields; **CSV download with all columns, filters applied to export, cursor-streamed** (never truncated). **[BRIEF]**
-- **Editable calendar (separate from transactions; no separate weekly board):** book manual slots; cancel paid no-show bookings; reschedule into free slots (shared action with Admin); **disable all slots on a day + note visible to all stakeholders**; whole-day cancel keeps bookings, manual refund, "Refund done" marking. **[BRIEF]**
+- **Editable calendar (separate from transactions; no separate weekly board):** book manual slots; cancel paid no-show bookings; **disable all slots on a day + note visible to all stakeholders**; whole-day cancel keeps bookings, manual refund, "Refund done" marking. **[BRIEF]**
 - Create admins / additional super-admins. **[BRIEF]**
 - Settings: all §8 items. **[BRIEF]**
 - ~~Public page CRUD (Home/About/Enquiry/Events).~~ **Done 2026-12-04** — Home/About/
@@ -488,9 +485,9 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 | Booking UI: sport cards, date strip, per-court timelines, grid/list, markers | 4 |
 | Multi-slot/court, one sport+date, 5-min hold | 4 |
 | Advance/full payment, pending balance, extra charges (2 modes, editable) | 5 |
-| Cancellation/refund/reschedule rules, "Refund done" | 5 |
+| Cancellation/refund rules, "Refund done" | 5 |
 | WhatsApp: OTP + confirmation (player + admin), no invoice | 2, 5 |
-| Admin: orders, weekly calendar, walk-in, manual pay, cancel, reschedule | 6 |
+| Admin: orders, weekly calendar, walk-in, manual pay, cancel | 6 |
 | Super-Admin: 8 pages incl. forever CSV, editable calendar, enquiries, users | 7 |
 | Settings: all §8 configurables, no offers, no per-sport admin scope | 3 |
 | Public pages: Home/About/Enquiry/Events, install app | 1 |
@@ -1822,7 +1819,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   4. Close hole 10, then hole 11.
   5. Razorpay test keys → Phase 5 exit E2E; live-key swap stays pre-launch.
   6. Say "run migrate" to apply the indexes + `manualIdem` TTL.
-  7. Phase 6 reschedule + weekly calendar.
+  7. Phase 6 weekly calendar.
 
 ---
 
@@ -2083,7 +2080,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
    bookings with no refund row (Rs 3,320 collected), two stale order-row
    `paidPaise` values, `npm run migrate` for the `bookings.orderId` index + 24h
    `manualIdem` TTL, bulk payment option B, Razorpay test-key exit E2E/live keys,
-   WhatsApp/Web3Forms live keys, Phase 6 reschedule + weekly calendar, and the
+   WhatsApp/Web3Forms live keys, Phase 6 weekly calendar, and the
    Phase 1 robots/sitemap/JSON-LD + Lighthouse/axe exits.
 7. If an open browser tab still shows the old hydration error after this pass,
    hard-refresh once; the dev-server restart fixed the stale SSR/client bundle
