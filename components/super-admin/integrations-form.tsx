@@ -11,6 +11,7 @@ import {
   MessageCircle,
   ShieldCheck,
   TriangleAlert,
+  X,
 } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 
@@ -26,6 +27,7 @@ export interface SecretState {
 export interface IntegrationView {
   mode: 'mock' | 'live'
   modes: Record<IntegrationSection, 'mock' | 'live'>
+  environment: { dataProvider: 'mock' | 'atlas'; nodeEnv: string; appUrl: string }
   vaultReady: boolean
   vaultDedicated: boolean
   updatedAtLabel: string | null
@@ -129,6 +131,23 @@ export interface IntegrationsCopy {
     accessKey: string
     toEmail: string
   }
+}
+
+type TestCheck = {
+  id: string
+  label: string
+  ok: boolean
+  level: 'ok' | 'warn' | 'fail'
+  detail: string
+}
+
+type TestReport = {
+  section: IntegrationSection
+  ok: boolean
+  level: 'ok' | 'warn' | 'fail'
+  message: string
+  checks: TestCheck[]
+  summary?: { passed: number; warnings: number; failed: number; total: number }
 }
 
 type FormState = {
@@ -346,6 +365,7 @@ export function IntegrationsForm({
   const [modeBusy, setModeBusy] = useState(false)
   const [testing, setTesting] = useState<IntegrationSection | null>(null)
   const [notice, setNotice] = useState<{ section?: IntegrationSection; tone: 'ok' | 'bad'; text: string } | null>(null)
+  const [report, setReport] = useState<TestReport | null>(null)
   const [copied, setCopied] = useState(false)
 
   const tabs = useMemo(
@@ -365,6 +385,7 @@ export function IntegrationsForm({
       [section]: { ...previous[section], ...patch },
     }))
     setNotice(null)
+    setReport(null)
   }
 
   const setSecret = (section: IntegrationSection, key: string, value: string) => {
@@ -383,6 +404,7 @@ export function IntegrationsForm({
     if (busy) return
     setBusy(section)
     setNotice(null)
+    setReport(null)
     let values: Record<string, unknown> = {}
     if (section === 'payments') {
       const form = forms.payments
@@ -443,54 +465,145 @@ export function IntegrationsForm({
     }
   }
 
+  const reportFromChecks = (section: IntegrationSection, checks: TestCheck[]): TestReport => {
+    const failed = checks.filter((c) => c.level === 'fail')
+    const warnings = checks.filter((c) => c.level === 'warn')
+    const passed = checks.filter((c) => c.level === 'ok')
+    return {
+      section,
+      ok: failed.length === 0,
+      level: failed.length > 0 ? 'fail' : warnings.length > 0 ? 'warn' : 'ok',
+      message:
+        failed.length > 0
+          ? failed[0]!.detail
+          : warnings.length > 0
+            ? `${passed.length} checks passed; ${warnings.length} warning${warnings.length === 1 ? '' : 's'}.`
+            : `All ${checks.length} checks passed.`,
+      checks,
+      summary: { passed: passed.length, warnings: warnings.length, failed: failed.length, total: checks.length },
+    }
+  }
+
+  const testValues = (section: IntegrationSection): Record<string, unknown> => {
+    if (section === 'payments') {
+      const form = forms.payments
+      return {
+        keyId: form.keyId,
+        keySecret: form.keySecret || undefined,
+        webhookSecret: form.webhookSecret || undefined,
+        webhookUrl: form.webhookUrl,
+        clearSecrets: form.clear,
+      }
+    }
+    if (section === 'notifications') {
+      const form = forms.notifications
+      return {
+        adminPhone: form.adminPhone,
+        token: form.token || undefined,
+        phoneId: form.phoneId,
+        businessAccountId: form.businessAccountId,
+        otpTemplate: form.otpTemplate,
+        confirmationTemplate: form.confirmationTemplate,
+        clearSecrets: form.clear,
+      }
+    }
+    if (section === 'media') {
+      const form = forms.media
+      return {
+        publicKey: form.publicKey,
+        privateKey: form.privateKey || undefined,
+        urlEndpoint: form.urlEndpoint,
+        clearSecrets: form.clear,
+      }
+    }
+    const form = forms.email
+    return { accessKey: form.accessKey || undefined, toEmail: form.toEmail, clearSecrets: form.clear }
+  }
+
+  const testEmail = async (): Promise<TestReport> => {
+    const accessKey = forms.email.accessKey || view.email.accessKey.value
+    const toEmail = forms.email.toEmail.trim()
+    const checks: TestCheck[] = [
+      {
+        id: 'environment',
+        label: 'Environment',
+        ok: true,
+        level: 'ok',
+        detail: `${view.environment.dataProvider === 'atlas' ? 'Atlas (production data)' : 'Mock data'} · ${view.environment.nodeEnv} · email: live`,
+      },
+      {
+        id: 'access-key',
+        label: 'Web3Forms access key',
+        ok: !!accessKey,
+        level: accessKey ? 'ok' : 'fail',
+        detail: accessKey ? 'Saved or typed · used in this browser' : copy.testMissingLabel,
+      },
+      {
+        id: 'to-email',
+        label: 'Destination email',
+        ok: !toEmail || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(toEmail),
+        level: toEmail ? (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(toEmail) ? 'ok' : 'fail') : 'warn',
+        detail: toEmail || 'Not set; Web3Forms uses the fallback sender address.',
+      },
+    ]
+    if (!accessKey) {
+      checks.push({ id: 'send', label: 'Test email', ok: false, level: 'fail', detail: copy.testMissingLabel })
+      return reportFromChecks('email', checks)
+    }
+    try {
+      const res = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          access_key: accessKey,
+          subject: 'Saif Sports connection test',
+          from_name: 'Saif Sports',
+          name: 'Saif Sports',
+          email: toEmail || view.email.toEmail || 'noreply@saif-sports.com',
+          message:
+            'This is a connection test from the Saif Sports Super-Admin settings page. No action is needed.',
+        }),
+      })
+      const data = await res.json().catch(() => null)
+      const detail = typeof data?.message === 'string' ? data.message.trim() : ''
+      if (res.ok && data?.success === true) {
+        checks.push({
+          id: 'send',
+          label: 'Test email',
+          ok: true,
+          level: 'ok',
+          detail: detail || `Web3Forms accepted the message (HTTP ${res.status}).`,
+        })
+      } else {
+        checks.push({
+          id: 'send',
+          label: 'Test email',
+          ok: false,
+          level: 'fail',
+          detail: detail ? `${copy.testRejectedLabel} (HTTP ${res.status}). ${detail}` : `${copy.testRejectedLabel} (HTTP ${res.status}).`,
+        })
+      }
+    } catch {
+      checks.push({ id: 'send', label: 'Test email', ok: false, level: 'fail', detail: copy.testNetworkLabel })
+    }
+    return reportFromChecks('email', checks)
+  }
+
   const test = async (section: IntegrationSection) => {
     if (testing) return
     setTesting(section)
     setNotice(null)
+    setReport(null)
 
-    // Web3Forms is browser-side on dynamic hosts: test the saved key from
-    // this browser, exactly where the public enquiry form sends it.
     if (section === 'email') {
       try {
-        const accessKey = view.email.accessKey.value
-        if (!accessKey) {
-          setNotice({ section, tone: 'bad', text: copy.testMissingLabel })
-          return
-        }
-        const res = await fetch('https://api.web3forms.com/submit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({
-            access_key: accessKey,
-            subject: 'Saif Sports connection test',
-            from_name: 'Saif Sports',
-            name: 'Saif Sports',
-            email: view.email.toEmail || 'noreply@saif-sports.com',
-            message:
-              'This is a connection test from the Saif Sports Super-Admin settings page. No action is needed.',
-          }),
-        })
-        const data = await res.json().catch(() => null)
-        if (res.ok && data?.success === true) {
-          const detail = typeof data?.message === 'string' ? data.message.trim() : ''
-          setNotice({
-            section,
-            tone: 'ok',
-            text: detail ? `${copy.testOkTitle} ${detail}` : copy.testOkBody,
-          })
-        } else {
-          const detail = typeof data?.message === 'string' ? data.message.trim() : ''
-          const code = `http-${res.status}`
-          setNotice({
-            section,
-            tone: 'bad',
-            text: detail
-              ? `${copy.testRejectedLabel} (${code}). ${detail}`
-              : `${copy.testRejectedLabel} (${code}).`,
-          })
-        }
+        setReport(await testEmail())
       } catch {
-        setNotice({ section, tone: 'bad', text: copy.testNetworkLabel })
+        setReport(
+          reportFromChecks('email', [
+            { id: 'network', label: 'Test email', ok: false, level: 'fail', detail: copy.testNetworkLabel },
+          ]),
+        )
       } finally {
         setTesting(null)
       }
@@ -501,40 +614,29 @@ export function IntegrationsForm({
       const res = await authedFetch('/api/super-admin/integrations/test', {
         method: 'POST',
         session: true,
-        body: JSON.stringify({ section }),
+        body: JSON.stringify({ section, values: testValues(section) }),
       })
       const data = await res.json().catch(() => null)
-      if (res.ok && data?.ok) {
-        const detail = typeof data?.message === 'string' ? data.message.trim() : ''
-        setNotice({
+      if (Array.isArray(data?.checks)) {
+        setReport({
           section,
-          tone: 'ok',
-          text: detail ? `${copy.testOkTitle} ${detail}` : copy.testOkBody,
+          ok: data.ok === true,
+          level: data.level === 'ok' || data.level === 'warn' || data.level === 'fail' ? data.level : data.ok ? 'ok' : 'fail',
+          message: typeof data.message === 'string' ? data.message : '',
+          checks: data.checks,
+          summary: data.summary,
         })
       } else {
-        const code = typeof data?.code === 'string' ? data.code : ''
+        // Older/unknown response shape: keep the legacy single-line notice.
         const detail = typeof data?.message === 'string' ? data.message.trim() : ''
-        let text = ''
-        if (detail && code === 'missing-keys') {
-          text = detail
-        } else if (detail) {
-          const prefix = code.startsWith('http-') ? copy.testRejectedLabel : copy.testFailedTitle
-          text = `${prefix}${code ? ` (${code})` : ''}. ${detail}`
-        } else if (code === 'missing-keys') {
-          text = copy.testMissingLabel
-        } else if (code === 'network') {
-          text = copy.testNetworkLabel
-        } else if (code.startsWith('http-')) {
-          text = `${copy.testRejectedLabel} (${code}).`
-        } else if (code) {
-          text = `${copy.testFailedTitle} (${code})`
-        } else {
-          text = copy.testFailedTitle
-        }
-        setNotice({ section, tone: 'bad', text })
+        setNotice({ section, tone: res.ok && data?.ok ? 'ok' : 'bad', text: detail || copy.testFailedTitle })
       }
     } catch {
-      setNotice({ section, tone: 'bad', text: copy.testNetworkLabel })
+      setReport(
+        reportFromChecks(section, [
+          { id: 'network', label: 'Network', ok: false, level: 'fail', detail: copy.testNetworkLabel },
+        ]),
+      )
     } finally {
       setTesting(null)
     }
@@ -544,6 +646,7 @@ export function IntegrationsForm({
     if (modeBusy || mode === view.modes[section]) return
     setModeBusy(true)
     setNotice(null)
+    setReport(null)
     try {
       const res = await authedFetch('/api/super-admin/integrations/mode', {
         method: 'POST',
@@ -633,9 +736,6 @@ export function IntegrationsForm({
               <p className="mt-2 text-[10px] font-semibold leading-snug text-white/35">
                 {view.modes[active] === 'mock' ? copy.modeSectionMockHint : copy.modeSectionLiveHint}
               </p>
-              {view.modes[active] === 'live' && active === 'payments' && (
-                <p className="mt-1 text-[10px] font-semibold leading-snug text-amber-200/60">{copy.adapterPendingLabel}</p>
-              )}
             </>
           )}
         </div>
@@ -654,7 +754,7 @@ export function IntegrationsForm({
             <button
               key={id}
               type="button"
-              onClick={() => { setActive(id); setNotice(null) }}
+              onClick={() => { setActive(id); setNotice(null); setReport(null) }}
               aria-pressed={on}
               className={`flex min-h-[52px] items-center justify-center gap-2 rounded-xl px-2 text-[11px] font-extrabold transition-all active:scale-[0.98] ${
                 on
@@ -838,6 +938,58 @@ export function IntegrationsForm({
           >
             {notice.text}
           </p>
+        )}
+
+        {report && report.section === active && (
+          <div
+            role={report.level === 'fail' ? 'alert' : 'status'}
+            className={`mt-4 rounded-xl px-3.5 py-3 ring-1 ${
+              report.level === 'fail'
+                ? 'bg-red/[0.06] ring-red/25'
+                : report.level === 'warn'
+                  ? 'bg-amber-400/[0.06] ring-amber-400/25'
+                  : 'bg-emerald-400/[0.06] ring-emerald-400/25'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p
+                className={`text-[12px] font-black ${
+                  report.level === 'fail' ? 'text-red-200' : report.level === 'warn' ? 'text-amber-100' : 'text-emerald-100'
+                }`}
+              >
+                {report.level === 'fail' ? copy.testFailedTitle : copy.testOkTitle}
+              </p>
+              {report.summary && (
+                <span className="rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-black text-white/55 tabular-nums ring-1 ring-white/10">
+                  {report.summary.passed}/{report.summary.total}
+                </span>
+              )}
+            </div>
+            <ul className="mt-2.5 space-y-2">
+              {report.checks.map((check) => (
+                <li key={check.id} className="flex items-start gap-2">
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
+                    {check.level === 'ok' ? (
+                      <Check aria-hidden className="h-3.5 w-3.5 text-emerald-300" strokeWidth={3} />
+                    ) : check.level === 'warn' ? (
+                      <TriangleAlert aria-hidden className="h-3.5 w-3.5 text-amber-300" />
+                    ) : (
+                      <X aria-hidden className="h-3.5 w-3.5 text-red-300" strokeWidth={3} />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-extrabold text-white/80">{check.label}</p>
+                    <p className="mt-0.5 break-words text-[11px] font-semibold leading-snug text-white/45">{check.detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {report.message && (
+              <p className="mt-2.5 border-t border-white/10 pt-2 text-[11px] font-bold leading-snug text-white/55">
+                {report.message}
+              </p>
+            )}
+          </div>
         )}
 
         <div className="mt-5 flex flex-wrap items-center gap-2">

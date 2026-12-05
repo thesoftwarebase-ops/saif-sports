@@ -55,23 +55,33 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: false, code: 'bad-body' }, { status: 400 })
   }
-  const section = (body as { section?: unknown })?.section
+  const payload = body as { section?: unknown; values?: unknown }
+  const section = payload.section
   if (section !== 'payments' && section !== 'notifications' && section !== 'media' && section !== 'email') {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
+  // The screen can test the values currently typed, before saving. Only
+  // the test helper reads known keys; nothing is persisted and nothing
+  // secret is echoed back.
+  const values =
+    payload.values && typeof payload.values === 'object' && !Array.isArray(payload.values)
+      ? (payload.values as Record<string, unknown>)
+      : {}
 
   try {
     const { testIntegration } = await import('@/lib/integrations.js')
-    const result = await testIntegration(section)
+    const result = await testIntegration(section, { values })
     const actor = session.user.email ?? session.user.username ?? session.id
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({
       actor,
       action: 'integrations.test',
       target: section,
-      meta: { ok: result.ok, code: result.ok ? null : result.code },
+      meta: { ok: result.ok, code: result.ok ? null : result.code, formValues: Object.keys(values).length > 0 },
     })
-    return NextResponse.json(result, { status: result.ok ? 200 : 422 })
+    // The test itself completed; provider rejection is part of the report.
+    // Keep HTTP 200 so a failed credential does not look like a broken API.
+    return NextResponse.json(result, { status: 200 })
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }
