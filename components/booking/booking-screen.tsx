@@ -68,6 +68,7 @@ export interface BookingScreenCopy {
   payElapsedLabel: string
   payCancelLabel: string
   payCancellingLabel: string
+  payTestModeHint: string
   payBalanceLabel: string
   payUnpaidTitle: string
   payHoldLeftPost: string
@@ -1216,6 +1217,11 @@ export function BookingScreen({
                 </p>
                 <p className="mt-2 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payDoneLabel}</p>
               </>
+            )}
+            {payment.provider === 'razorpay' && payment.keyId.startsWith('rzp_test_') && (
+              <p className="mt-2 rounded-2xl bg-amber-400/[0.06] px-4 py-2.5 text-[11px] font-semibold leading-relaxed text-amber-100/70 ring-1 ring-amber-300/20">
+                {copy.payTestModeHint}
+              </p>
             )}
             {orderId !== null && payStatus === 'created' && (
               <button

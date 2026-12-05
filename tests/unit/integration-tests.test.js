@@ -195,8 +195,22 @@ describe('structured integration tests', () => {
       vi.fn(async (url) => {
         const text = String(url)
         if (text.includes('/message_templates')) {
+          const name = text.includes('name=saif_otp') ? 'saif_otp' : 'saif_booking_confirmation'
+          const bodyText =
+            name === 'saif_otp'
+              ? '{{1}} is your verification code.'
+              : '{{1}} · {{2}} · {{3}} · {{4}} · {{5}} · {{6}}'
           return response({
-            body: { data: [{ name: 'saif_otp', status: 'APPROVED', language: 'en' }] },
+            body: {
+              data: [
+                {
+                  name,
+                  status: 'APPROVED',
+                  language: 'en_US',
+                  components: [{ type: 'BODY', text: bodyText }],
+                },
+              ],
+            },
           })
         }
         if (text.includes('?fields=name,id')) return response({ body: { name: 'Saif WABA', id: 'waba_1' } })

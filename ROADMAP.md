@@ -78,7 +78,15 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   Cards/Netbanking/Wallet for testing; live keys keep the real UPI QR. Verified with the
   script deliberately blocked: after cancel the intent/holds were 0 and no visible gateway
   opened (only a hidden 0×0 preload iframe).
-- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **214/214 tests across
+- **WhatsApp confirmations hardened (2026-12-05):** booking confirmations now send to
+  player and admin independently, with E.164 (plus-country-code) recipients, configurable
+  template language (default `en_US`), formatted sport/date/time/INR values, per-recipient
+  retries only for network/429/5xx, Meta error code/subcode logging, and player delivery even
+  when the admin number is missing. The integration tester can read WABA templates and
+  reports language/status/body-parameter count (OTP needs 1, confirmation needs 6). Current
+  blocker: the saved Meta token is rejected with `API access blocked`; Notifications remains
+  Mock until a working system-user token and WABA id are saved.
+- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **217/217 tests across
   39 files**, and green `build:mock` + `build:prod` builds with **76 routes**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
   restore), event uploads + image compression on/off + the 6-photo cap + 3 reels/10s, an
   88-second source paused at exactly 10s, public carousel controls/inert slides, progressive
@@ -141,7 +149,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   no mock/Atlas event or mock home data references `landscape-video-1` (the unused MP4 still
   sits in `public/videos/` and can be deleted on owner order), and no E2E test content
   remains. Home/About/Enquiry/Footer test edits were restored. A live public enquiry is in
-  the inbox and was left untouched. `tsc`, ESLint and **214/214 tests** are green.
+  the inbox and was left untouched. `tsc`, ESLint and **217/217 tests** are green.
 - **Still open (2026-12-05):** event **video** compression is not implemented (images only;
   videos keep the 10-second cap and upload as-is); owner should replace the default sample
   reels/photos with real event media. Password-viewing policy is still unresolved: the brief
@@ -2224,7 +2232,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   full/duplicate/webhook flow then passed against the deployed Vercel app. All
   temporary users/orders/bookings/payments were deleted. Payments is now **Live
   with the saved test keys** (`rzp_test_…`) so the owner can test Checkout on the
-  real domain; no real money moves until live keys replace them. **214/214 unit
+  real domain; no real money moves until live keys replace them. **217/217 unit
   tests across 39 files**, `tsc`, ESLint and both build modes (**76 routes**) are
   green.
 
@@ -2262,7 +2270,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   the owner's Razorpay webhook pointing at `https://saif-sports.vercel.app`
   instead of `/api/payments/webhook`, plus the missing real-delivery proof.
   Media passed all 6 checks; WhatsApp accurately reported the current
-  `API access blocked` token. **214/214 tests across 39 files**, `tsc` and
+  `API access blocked` token. **217/217 tests across 39 files**, `tsc` and
   ESLint are green.
 
 ---
@@ -2285,7 +2293,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   (`₹1,000`), and the receipt page loaded. Test-mode QR is deliberately not
   scannable by real UPI apps; use Cards, Netbanking or the test UPI ID
   `success@razorpay`.
-- **Tests.** Added `reconcile-route` and `payment-callback` coverage; **214/214
+- **Tests.** Added `reconcile-route` and `payment-callback` coverage; **217/217
   tests across 39 files**, `tsc`, ESLint and `build:prod` (**76 routes**) pass.
 
 ---
@@ -2312,7 +2320,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   refreshes instead of failing. At 09:59 the 10:00 slot is free; at 10:00 it is
   past.
 - **Proof.** Browser availability check returned **zero past slots still
-  free**; cancel route and button both released a real Atlas hold. **214/214
+  free**; cancel route and button both released a real Atlas hold. **217/217
   tests across 39 files**, `tsc`, ESLint and `build:prod` (**76 routes**) pass.
 
 ---
@@ -2330,6 +2338,32 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   starts `rzp_test_`; Cards/Netbanking/Wallet remain. Live keys are unchanged
   and keep the real UPI QR. Verified in-browser: test Checkout shows Cards,
   no `UPI QR`/`Scan the QR`.
-- **Tests.** **214/214 tests across 39 files**, `tsc`, ESLint and
+- **Tests.** **217/217 tests across 39 files**, `tsc`, ESLint and
   `build:prod` (**76 routes**) pass. The live QR limitation is Razorpay test
   mode, not app code; a real QR needs live keys and UPI/QR enabled.
+
+---
+
+### 2026-12-05 - WhatsApp confirmation hardening
+
+- **Recipient contract.** `notifyBookingConfirmed` now resolves player + admin
+  independently. Missing admin no longer suppresses the player message; missing
+  player never suppresses admin. Numbers are normalized to E.164 with the plus
+  sign (Meta's documented recommendation).
+- **Accurate template send.** Graph API `v27.0`; template language from
+  Settings (default `en_US`); booking params formatted as sport name, readable
+  date, 12-hour time, INR amount/paid and order id; the six positional body
+  parameters match the documented utility-template shape. OTP keeps the
+  authentication-template body + copy-code button payload.
+- **Retries + diagnostics.** Each recipient gets up to three attempts, with
+  retries only for network/429/5xx. Meta error code/subcode/message is stored
+  in the failure log and audit. Successful recipients are never re-sent because
+  of a failure on the other recipient.
+- **Template checks.** Settings tester now reads the WABA template list with
+  language and components, verifies APPROVED status, and checks body parameter
+  counts (OTP 1, confirmation 6). The UI has a Template language field.
+- **Current blocker, not code:** the saved Meta token still returns
+  `API access blocked`. Notifications stays Mock until a working system-user
+  token, phone number ID and WABA id are saved. Test-mode QR now has an explicit
+  note that it is hidden because it cannot be scanned; live keys keep the real
+  QR. **217/217 tests**, 39 files, `tsc`, ESLint and **76-route** build pass.

@@ -143,6 +143,7 @@ export const integrationSaveSchema = z.discriminatedUnion('section', [
         businessAccountId: z.string().trim().max(100).optional(),
         otpTemplate: z.string().trim().max(100).optional(),
         confirmationTemplate: z.string().trim().max(100).optional(),
+        templateLanguage: z.string().trim().max(20).optional(),
         otpExpiryMinutes: z.coerce.number().int().min(1).max(30).optional(),
         clearSecrets: z.array(z.enum(['token'])).max(1).optional(),
       })
@@ -1947,6 +1948,7 @@ export const uiSchema = z.object({
         businessAccountId: z.string().max(100),
         otpTemplate: z.string().max(100),
         confirmationTemplate: z.string().max(100),
+        templateLanguage: z.string().max(100),
         otpExpiry: z.string().max(100),
         publicKey: z.string().max(100),
         privateKey: z.string().max(100),
@@ -2146,6 +2148,7 @@ export const uiSchema = z.object({
     payElapsedLabel: z.string().max(300),
     payCancelLabel: z.string().max(50),
     payCancellingLabel: z.string().max(50),
+    payTestModeHint: z.string().max(300),
     payBalanceLabel: z.string().max(50),
     payUnpaidTitle: z.string().max(50),
     payHoldLeftPost: z.string().max(200),

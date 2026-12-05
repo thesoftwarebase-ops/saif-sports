@@ -48,6 +48,7 @@ export interface IntegrationView {
     businessAccountId: string
     otpTemplate: string
     confirmationTemplate: string
+    templateLanguage: string
     otpExpiryMinutes: number
   }
   media: {
@@ -124,6 +125,7 @@ export interface IntegrationsCopy {
     businessAccountId: string
     otpTemplate: string
     confirmationTemplate: string
+    templateLanguage: string
     otpExpiry: string
     publicKey: string
     privateKey: string
@@ -165,6 +167,7 @@ type FormState = {
     businessAccountId: string
     otpTemplate: string
     confirmationTemplate: string
+    templateLanguage: string
     otpExpiryMinutes: string
     clear: string[]
   }
@@ -197,6 +200,7 @@ function formsFromView(view: IntegrationView): FormState {
       businessAccountId: view.notifications.businessAccountId,
       otpTemplate: view.notifications.otpTemplate,
       confirmationTemplate: view.notifications.confirmationTemplate,
+      templateLanguage: view.notifications.templateLanguage,
       otpExpiryMinutes: String(view.notifications.otpExpiryMinutes),
       clear: [],
     },
@@ -424,6 +428,7 @@ export function IntegrationsForm({
         businessAccountId: form.businessAccountId,
         otpTemplate: form.otpTemplate,
         confirmationTemplate: form.confirmationTemplate,
+        templateLanguage: form.templateLanguage,
         otpExpiryMinutes: Number(form.otpExpiryMinutes),
         clearSecrets: form.clear,
       }
@@ -504,6 +509,7 @@ export function IntegrationsForm({
         businessAccountId: form.businessAccountId,
         otpTemplate: form.otpTemplate,
         confirmationTemplate: form.confirmationTemplate,
+        templateLanguage: form.templateLanguage,
         clearSecrets: form.clear,
       }
     }
@@ -865,6 +871,11 @@ export function IntegrationsForm({
               label={fields.confirmationTemplate}
               value={notifications.confirmationTemplate}
               onChange={(value) => setForm('notifications', { confirmationTemplate: value })}
+            />
+            <TextField
+              label={fields.templateLanguage}
+              value={notifications.templateLanguage}
+              onChange={(value) => setForm('notifications', { templateLanguage: value })}
             />
             <TextField
               label={fields.otpExpiry}
