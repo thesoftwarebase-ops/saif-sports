@@ -21,26 +21,29 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ---
 
-## Current status — 2026-12-04
+## Current status — 2026-12-05
 
-- **Working tree:** **uncommitted** on top of **`1bbe8ba`** (last pushed commit). This pass
-  adds Site Config page CRUD for Home/About/Enquiry/Footer/Events, the Events media system,
-  and cross-cutting auth/chrome/money/ImageKit fixes. Nothing was pushed. The dev server is
-  running at `http://localhost:3000` after a restart cleared stale SSR HTML (Next may
-  respawn the listener, so treat the PID as ephemeral).
+- **Working tree:** this pass is committed and pushed on top of **`1bbe8ba`**. It adds the
+  Super-Admin Enquiries inbox and browser-side Web3Forms delivery on top of the Site Config
+  page CRUD, Events media system, and cross-cutting auth/chrome/money/ImageKit fixes. The
+  dev server is running at `http://localhost:3000` after a restart cleared stale SSR HTML
+  (Next may respawn the listener, so treat the PID as ephemeral).
   **Deployment:** `https://saif-sports.vercel.app` is live and Atlas is connected; it uses
   the **same `saif-sports` Atlas database** as local — there is no separate staging database
   yet.
-- **Verified (2026-12-04):** `tsc --noEmit` clean, `eslint .` clean, **175/175 tests across
-  29 files**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
+- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **178/178 tests across
+  30 files**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
   restore), event uploads + image compression on/off + the 6-photo cap + 3 reels/10s, an
   88-second source paused at exactly 10s, public carousel controls/inert slides, progressive
   asset loading (0 video tags and only covers on first paint), the silent 401/refresh retry,
-  the money decade calendar/report date sync, and clean hydration after a dev-server restart.
-  Earlier Playwright coverage was green in prior passes: both staff doors, role redirects,
-  admin/player CRUD, booking/payment pagination + filters, directory search, profile
-  email/phone/password, mobile layouts and no horizontal overflow. The last full
-  `next build` was green **before** this pass; rerun it before deploy.
+  the money decade calendar/report date sync, clean hydration after a dev-server restart,
+  and the complete public enquiry form -> Super-Admin inbox -> search -> detail -> mark
+  read -> archive -> restore flow. The browser-side Web3Forms request was captured with
+  `name`, `email`, `phone` and `question` fields. Earlier Playwright coverage was green in
+  prior passes: both staff doors, role redirects, admin/player CRUD, booking/payment
+  pagination + filters, directory search, profile email/phone/password, mobile layouts and
+  no horizontal overflow. The last full `next build` was green **before** this pass; rerun
+  it before deploy.
 - **Site Config page CRUD complete (2026-12-04):** Home, About, Enquiry, Footer and Events
   are now real editors, not snapshots. Each has page-copy fields, live preview, dirty/reset/
   sticky save, required validation, toast feedback, CSRF/rate-limited/audited
@@ -73,23 +76,35 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   (branding, home hero/posters/videos, home experience/first-visit, about hero/owner/videos,
   sports covers, events photos/videos, site); Payments and Notifications keep independent
   Mock/Live switches while Media (ImageKit) and Email (Web3Forms) are live-only. Integration
-  test results: Payments OK, Media OK, **WhatsApp HTTP 400 "API access blocked."**, Email
-  missing the Web3Forms access key.
-- **Current data (2026-12-04):** the Atlas `events-page` document is migrated to 6 photos +
+  test results at that time: Payments OK, Media OK, **WhatsApp HTTP 400 "API access blocked."**,
+  Email key missing; the 2026-12-05 pass added browser-side Web3Forms delivery.
+- **Enquiries inbox + Web3Forms complete (2026-12-05):** `/super-admin/enquiries` is a
+  Super-Admin-only inbox with a nav entry, total/new/last-received stats, search across
+  name/email/phone/question, All/New/Read/Archived filters with counts, 8-per-page paging,
+  enquiry cards, a detail sheet, visible Email/Call actions (mailto/tel), mark read/unread,
+  archive/restore and a missing-email-key warning. Statuses are `new|read|archived`;
+  `GET|PATCH /api/super-admin/enquiries` is CSRF/rate-limited/audited and never deletes.
+  Public submissions store `status:'new'`; older rows default to new. Web3Forms moved from
+  a server-side call (Cloudflare `403 Just a moment...`) to the browser-side path after
+  storage; the payload includes `access_key`, `subject`, `from_name`, `name`, `email`,
+  `replyto`, `phone` and `message`, and the settings Email test uses the same browser path.
+  The settings hint explains domain allowlisting; email saves revalidate `/enquiry`.
+- **Current data (2026-12-05):** the Atlas `events-page` document is migrated to 6 photos +
   3 videos per event; it currently holds **4 events**, including the owner-created
   **"LOL Events 2"** (left untouched). All event reels now point at the on-brand player clip;
   no mock/Atlas event or mock home data references `landscape-video-1` (the unused MP4 still
   sits in `public/videos/` and can be deleted on owner order), and no E2E test content
-  remains. Home/About/Enquiry/Footer test edits were restored. `tsc`, ESLint and
-  **175/175 tests** are green.
-- **Still open (2026-12-04):** commit the working tree (owner must ask; no push yet); rerun
-  the full production build (last green build predates this pass); event **video** compression
-  is not implemented (images only; videos keep the 10-second cap and upload as-is); owner
-  should replace the default sample reels/photos with real event media. Older roadmap items
-  still open: holes #10/#11, the five 22 Nov refund-done rows with no refund record, two stale
-  order-row paid totals, `npm run migrate` for the `bookings.orderId` index + 24h `manualIdem`
-  TTL, bulk payment option B, Razorpay test-key E2E/live keys, WhatsApp/Web3Forms live keys,
-  Phase 6 weekly calendar, Phase 1 robots/sitemap/JSON-LD and Lighthouse/axe.
+  remains. Home/About/Enquiry/Footer test edits were restored. A live public enquiry is in
+  the inbox and was left untouched. `tsc`, ESLint and **178/178 tests** are green.
+- **Still open (2026-12-05):** rerun the full production build (last green build predates
+  this pass); event **video** compression is not implemented (images only; videos keep the
+  10-second cap and upload as-is); owner should replace the default sample reels/photos with
+  real event media. Password-viewing policy is still unresolved: the brief asked for
+  encrypted-vault viewing, while the console currently supports set/reset only. Older
+  roadmap items still open: holes #10/#11, the five 22 Nov refund-done rows with no refund
+  record, two stale order-row paid totals, `npm run migrate` for the `bookings.orderId` index
+  + 24h `manualIdem` TTL, bulk payment option B, Razorpay test-key E2E/live keys, WhatsApp
+  live key, Phase 6 weekly calendar, Phase 1 robots/sitemap/JSON-LD and Lighthouse/axe.
 - **Brand renamed to Saif Sports:** removed the old suffix from every brand string in
   mock content, page content, testimonials, metadata, docs and the live Atlas documents;
   the logo artwork now reads **SAIF SPORTS** and ships under a fresh
@@ -250,7 +265,8 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   1. Admin weekly calendar + Admin profile.
   2. Admin-specific `/admin/bookings`, `/admin/players`, `/admin/sports` routes.
   3. ~~Public-page content CRUD under Site Config + Events content.~~ **Done 2026-12-04** — Home/About/Enquiry/Footer/Events editors with live previews, APIs, schema validation, audit and mock + Atlas persistence.
-  4. Enquiries list + user detail view (Enquiry page copy CRUD is done; submissions list still open); settle the document’s password-viewing policy.
+  4. ~~Enquiries list~~ **Done 2026-12-05** (`/super-admin/enquiries` with statuses,
+     read/archive and detail sheet). Player/admin password-viewing policy still open.
   5. Razorpay checkout + signature verification — part of the feature-complete payment flow.
   6. Bulk payment option B.
   7. Then live-key configuration and Phase 8 hardening (do not skip checkout).
@@ -451,8 +467,9 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - ~~Public page CRUD (Home/About/Enquiry/Events).~~ **Done 2026-12-04** — Home/About/
   Enquiry/Footer/Events editors with live previews, APIs, schema validation, audit and
   mock + Atlas persistence. **[BRIEF]**
-- Enquiries: submissions listed. **[BRIEF]** *(Enquiry page copy CRUD is done; the
-  submissions list/user detail view is still open.)*
+- ~~Enquiries: submissions listed.~~ **Done 2026-12-05** - `/super-admin/enquiries` lists
+  every public submission with search, status filters, detail sheet and read/archive
+  actions. **[BRIEF]** *(Player/admin password-viewing policy remains open.)*
 - Users list: all players + admins; Super-Admin can view any user's details including passwords via encrypted vault + audit log. **[BRIEF]** (password viewing required; vault is the secure implementation)
 - ~~Events page content managed here (placeholder now, changed later).~~ **Done
   2026-12-04** — sections/events CRUD, exactly 3 reels (10s max), exactly 6 photos,
@@ -503,9 +520,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 ## Build log
 
 > The 2026-11-11 header below covers the first build run; later entries were
-> appended under it as the build moved through Phases 4–7. The **2026-11-29**
-> and **2026-12-04** sections at the end are the current passes and supersede
-> any earlier claim they contradict. The **2026-12-04** entry is the latest.
+> appended under it as the build moved through Phases 4-7. The **2026-11-29**,
+> **2026-12-04** and **2026-12-05** sections at the end are the current passes
+> and supersede any earlier claim they contradict. The **2026-12-05** entry is
+> the latest.
 
 ### 2026-11-11 — Home page complete + site chrome overhauled (owner-directed, section-by-section)
 
@@ -2085,3 +2103,48 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 7. If an open browser tab still shows the old hydration error after this pass,
    hard-refresh once; the dev-server restart fixed the stale SSR/client bundle
    mismatch and fresh loads are clean.
+
+---
+
+### 2026-12-05 - Super-Admin Enquiries inbox + browser-side Web3Forms
+
+- **Inbox shipped at `/super-admin/enquiries`.** New Super-Admin-only page with an
+  Enquiries nav tab (Mail icon), hero stats (total / new / last received), live
+  search over name/email/phone/question, All/New/Read/Archived filters with
+  counts, 8-per-page pagination and polished enquiry cards. Cards show sender,
+  status, received time, contact links (mailto/tel) and Open / Mark read /
+  Mark unread / Archive / Restore actions.
+- **Detail sheet.** Full question, visible Email them / Call them actions,
+  received time and status, mark read/unread and archive/restore. Escape,
+  backdrop close, scroll lock and close-button focus are wired.
+- **Status model.** `new | read | archived` added to `enquirySchema` with a
+  default of `new` so older Atlas documents still parse. Public submissions save
+  `status: 'new'`; the mock row carries it too. New `enquiryStatusInputSchema`
+  guards the PATCH body.
+- **API.** New `GET|PATCH /api/super-admin/enquiries` (Super-Admin session, CSRF,
+  30/hour, audit, no delete). PATCH updates by `_id` or `id`, 404s unknown rows
+  and revalidates the inbox. GET returns the full list newest-first.
+- **Missing-email warning.** The inbox reads the live integration config and
+  shows an amber warning + direct Settings link when the Web3Forms key is absent;
+  live enquiries still land in the inbox either way.
+- **Web3Forms: server-side was blocked, browser-side now used.** The saved key
+  was valid but the server-side test returned a Cloudflare `403 Just a moment...`
+  page (Web3Forms server sends require a paid plan + IP whitelisting). The public
+  form now saves to our API first, then posts the notification from the visitor's
+  browser (`mode: 'no-cors'`, `FormData`) so dynamic/server IPs are not involved.
+  The payload includes `access_key`, `subject`, `from_name`, `name`, `email`,
+  `replyto`, `phone`, `message` and `botcheck`; the sender's **name** is now an
+  explicit field in the received email. The old server-side `notifyEnquiry` call
+  was removed from `POST /api/enquiries`; storage remains the source of truth.
+- **Settings email updates.** The Email test now runs in the browser against the
+  saved key (same path as the public form) instead of the blocked server call.
+  A new hint explains that the Web3Forms access key is a public form key and that
+  localhost + the live domain must be allowed on the key. Saving the Email
+  section revalidates `/enquiry` so the new key reaches the public form.
+- **Tests and proof.** New `tests/unit/enquiry-inbox.test.js` covers old-row
+  defaults and the three status actions. **178/178 tests across 30 files**,
+  `tsc` clean, full ESLint clean. Playwright drove the real public form ->
+  database -> inbox -> search -> detail -> mark read -> archive -> restore
+  flow, captured the browser-side Web3Forms request (including the `name` field),
+  and cleaned only its own test row. A live public enquiry was already in the
+  inbox and was left untouched. No console or hydration errors.

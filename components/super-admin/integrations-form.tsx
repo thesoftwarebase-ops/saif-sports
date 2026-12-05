@@ -102,6 +102,7 @@ export interface IntegrationsCopy {
   modeSectionMockHint: string
   modeSectionLiveHint: string
   liveOnlyHint: string
+  emailServerHint: string
   modeBlockedLabel: string
   adapterPendingLabel: string
   webhookUrlLabel: string
@@ -446,6 +447,56 @@ export function IntegrationsForm({
     if (testing) return
     setTesting(section)
     setNotice(null)
+
+    // Web3Forms is browser-side on dynamic hosts: test the saved key from
+    // this browser, exactly where the public enquiry form sends it.
+    if (section === 'email') {
+      try {
+        const accessKey = view.email.accessKey.value
+        if (!accessKey) {
+          setNotice({ section, tone: 'bad', text: copy.testMissingLabel })
+          return
+        }
+        const res = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            access_key: accessKey,
+            subject: 'Saif Sports connection test',
+            from_name: 'Saif Sports',
+            name: 'Saif Sports',
+            email: view.email.toEmail || 'noreply@saif-sports.com',
+            message:
+              'This is a connection test from the Saif Sports Super-Admin settings page. No action is needed.',
+          }),
+        })
+        const data = await res.json().catch(() => null)
+        if (res.ok && data?.success === true) {
+          const detail = typeof data?.message === 'string' ? data.message.trim() : ''
+          setNotice({
+            section,
+            tone: 'ok',
+            text: detail ? `${copy.testOkTitle} ${detail}` : copy.testOkBody,
+          })
+        } else {
+          const detail = typeof data?.message === 'string' ? data.message.trim() : ''
+          const code = `http-${res.status}`
+          setNotice({
+            section,
+            tone: 'bad',
+            text: detail
+              ? `${copy.testRejectedLabel} (${code}). ${detail}`
+              : `${copy.testRejectedLabel} (${code}).`,
+          })
+        }
+      } catch {
+        setNotice({ section, tone: 'bad', text: copy.testNetworkLabel })
+      } finally {
+        setTesting(null)
+      }
+      return
+    }
+
     try {
       const res = await authedFetch('/api/super-admin/integrations/test', {
         method: 'POST',
@@ -752,23 +803,28 @@ export function IntegrationsForm({
         )}
 
         {active === 'email' && (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <SecretField
-              label={fields.accessKey}
-              value={email.accessKey}
-              onChange={(value) => setSecret('email', 'accessKey', value)}
-              state={secretState('accessKey')}
-              copy={copy}
-              clearPending={email.clear.includes('accessKey')}
-              onToggleClear={() => toggleClear('email', 'accessKey')}
-            />
-            <TextField
-              label={fields.toEmail}
-              value={email.toEmail}
-              onChange={(value) => setForm('email', { toEmail: value })}
-              autoComplete="email"
-            />
-          </div>
+          <>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <SecretField
+                label={fields.accessKey}
+                value={email.accessKey}
+                onChange={(value) => setSecret('email', 'accessKey', value)}
+                state={secretState('accessKey')}
+                copy={copy}
+                clearPending={email.clear.includes('accessKey')}
+                onToggleClear={() => toggleClear('email', 'accessKey')}
+              />
+              <TextField
+                label={fields.toEmail}
+                value={email.toEmail}
+                onChange={(value) => setForm('email', { toEmail: value })}
+                autoComplete="email"
+              />
+            </div>
+            <p className="mt-2 text-[10px] font-semibold leading-snug text-amber-200/60">
+              {copy.emailServerHint}
+            </p>
+          </>
         )}
 
         {notice && (notice.section === undefined || notice.section === active) && (

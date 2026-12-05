@@ -72,6 +72,12 @@ export async function PATCH(request: Request) {
     if (!result.ok) {
       return NextResponse.json(result, { status: 422 })
     }
+    if (parsed.data.section === 'email') {
+      // The public enquiry form receives the Web3Forms key from this page.
+      const { revalidatePath } = await import('next/cache')
+      revalidatePath('/enquiry')
+      revalidatePath('/super-admin/enquiries')
+    }
     const view = (result as { view?: unknown }).view
     if (!view) {
       return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })

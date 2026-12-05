@@ -9,7 +9,16 @@ import { Reveal } from '@/components/ui/reveal'
 export const revalidate = 3600
 
 export default async function EnquiryPage() {
-  const [page, ui] = await Promise.all([getEnquiryPage(), getUi()])
+  const [page, ui, integrations] = await Promise.all([
+    getEnquiryPage(),
+    getUi(),
+    import('@/lib/integrations.js')
+      .then((module) => module.getIntegrationConfig())
+      .catch(() => null),
+  ])
+  // Web3Forms access keys are public form keys by design. The browser sends
+  // the owner ping so dynamic/server IPs do not hit Web3Forms' paid whitelist.
+  const web3formsKey = integrations?.email?.accessKey ?? null
 
   return (
     <div className="relative overflow-hidden">
@@ -50,7 +59,7 @@ export default async function EnquiryPage() {
             </div>
           </div>
           <div className="order-1 md:order-2">
-            <EnquiryForm copy={page.form} />
+            <EnquiryForm copy={page.form} web3formsKey={web3formsKey} />
           </div>
         </div>
       </div>

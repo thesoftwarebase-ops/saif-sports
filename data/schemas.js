@@ -262,6 +262,8 @@ export const refundSchema = z.object({
 
 // Enquiries + disabled days.
 
+export const enquiryStatusSchema = z.enum(['new', 'read', 'archived'])
+
 export const enquirySchema = z.object({
   id: z.string(),
   name: z.string().min(1).max(100),
@@ -269,6 +271,8 @@ export const enquirySchema = z.object({
   phone: phoneSchema,
   question: z.string().min(1).max(2000),
   createdAt: z.string(),
+  // Older documents predate the inbox; they read as unread, not broken.
+  status: enquiryStatusSchema.default('new'),
 })
 
 // About page content.
@@ -835,7 +839,7 @@ export const uiSchema = z.object({
     z.object({
       href: z.string(),
       label: z.string().max(50),
-      icon: z.enum(['console', 'sports', 'bookings', 'money', 'players', 'admins', 'superAdmins', 'settings', 'siteConfig']),
+      icon: z.enum(['console', 'sports', 'bookings', 'money', 'players', 'enquiries', 'admins', 'superAdmins', 'settings', 'siteConfig']),
       mainOnly: z.boolean().optional(),
       superOnly: z.boolean().optional(),
     }),
@@ -1276,6 +1280,52 @@ export const uiSchema = z.object({
       invalidLabel: z.string().max(300),
       duplicateLabel: z.string().max(200),
       failedLabel: z.string().max(200),
+    }),
+    enquiries: z.object({
+      title: z.string().max(100),
+      body: z.string().max(300),
+      totalLabel: z.string().max(100),
+      newLabel: z.string().max(50),
+      lastReceivedLabel: z.string().max(100),
+      noneLabel: z.string().max(100),
+      searchLabel: z.string().max(100),
+      searchPlaceholder: z.string().max(200),
+      clearSearchLabel: z.string().max(100),
+      clearFiltersLabel: z.string().max(100),
+      filterAllLabel: z.string().max(50),
+      filterNewLabel: z.string().max(50),
+      filterReadLabel: z.string().max(50),
+      filterArchivedLabel: z.string().max(50),
+      statusNewLabel: z.string().max(50),
+      statusReadLabel: z.string().max(50),
+      statusArchivedLabel: z.string().max(50),
+      openLabel: z.string().max(50),
+      closeLabel: z.string().max(50),
+      markReadLabel: z.string().max(100),
+      markUnreadLabel: z.string().max(100),
+      archiveLabel: z.string().max(100),
+      restoreLabel: z.string().max(100),
+      emailLabel: z.string().max(50),
+      phoneLabel: z.string().max(50),
+      questionLabel: z.string().max(100),
+      receivedLabel: z.string().max(50),
+      contactEmailLabel: z.string().max(100),
+      contactPhoneLabel: z.string().max(100),
+      emptyLabel: z.string().max(300),
+      emptyFilterLabel: z.string().max(200),
+      emailMissingTitle: z.string().max(100),
+      emailMissingBody: z.string().max(300),
+      emailSettingsLabel: z.string().max(100),
+      previousLabel: z.string().max(50),
+      nextLabel: z.string().max(50),
+      pageLabel: z.string().max(50),
+      ofLabel: z.string().max(20),
+      showingLabel: z.string().max(50),
+      detailLabel: z.string().max(100),
+      savedTitle: z.string().max(100),
+      savedBody: z.string().max(200),
+      saveFailedLabel: z.string().max(200),
+      invalidLabel: z.string().max(200),
     }),
     siteConfig: z.object({
       heading: z.string().max(100),
@@ -1867,6 +1917,7 @@ export const uiSchema = z.object({
       modeSectionMockHint: z.string().max(300),
       modeSectionLiveHint: z.string().max(300),
       liveOnlyHint: z.string().max(300),
+      emailServerHint: z.string().max(300),
       modeBlockedLabel: z.string().max(200),
       adapterPendingLabel: z.string().max(200),
       webhookUrlLabel: z.string().max(50),
@@ -2261,6 +2312,11 @@ export const uiSchema = z.object({
 // Form inputs (client → server boundary).
 
 export const enquiryInputSchema = enquirySchema.omit({ id: true, createdAt: true })
+
+export const enquiryStatusInputSchema = z.object({
+  id: z.string().min(1),
+  status: enquiryStatusSchema,
+})
 
 export const registerInputSchema = z.object({
   username: z.string().min(1).max(100).trim().regex(/^\S+$/, 'no-spaces'),

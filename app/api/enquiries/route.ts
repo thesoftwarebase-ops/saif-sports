@@ -7,8 +7,9 @@ import { enquirySchema } from '@/data/schemas'
  * Mock provider: validates the 4 brief fields, rate-limits per IP, appends
  * to the in-memory mock rows (resets on restart — dev only), and returns
  * the saved record. Atlas provider: same validation, inserts into the
- * `enquiries` collection. Email notification (Web3Forms) fires separately
- * and never blocks the save — storage first, notify second.
+ * `enquiries` collection. The public form sends the Web3Forms notification
+ * from the visitor's browser because Web3Forms server-side sends require a
+ * paid IP-whitelisted plan; storage always succeeds first.
  *
  * GET /api/enquiries — dev-only peephole into saved rows (the Phase 7
  * dashboard will list them properly). Refused in production.
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
     id: `enq-${Date.now().toString(36)}`,
     ...parsed.data,
     createdAt: new Date().toISOString(),
+    status: 'new',
   }
 
   if (process.env.DATA_PROVIDER === 'atlas') {
@@ -88,12 +90,8 @@ export async function POST(request: Request) {
     enquiries.push(enquirySchema.parse(record))
   }
 
-  // Notify the owner (Web3Forms email). Fire-and-forget by contract:
-  // notifyEnquiry never throws, and the save above already succeeded,
-  // so a mail failure can never lose the submission.
-  const { notifyEnquiry } = await import('@/lib/email.js')
-  await notifyEnquiry(parsed.data)
-
+  // The browser sends the Web3Forms copy after this 201. Keeping the save
+  // server-side first means a mail failure can never lose the submission.
   return NextResponse.json({ ok: true, id: record.id }, { status: 201 })
 }
 

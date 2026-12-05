@@ -9,5 +9,6 @@ export const enquiries = [
     phone: '+917777777777',
     question: 'Do you offer monthly memberships for badminton?',
     createdAt: '2026-11-10T10:00:00.000Z',
+    status: 'new',
   },
 ]

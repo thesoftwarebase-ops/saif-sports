@@ -48,6 +48,32 @@ type Status = 'idle' | 'sending' | 'failure' | 'slow-down'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+/**
+ * Web3Forms is designed for browser-side forms; server-side sends need a paid
+ * IP-whitelisted plan. The submission is already saved before this runs, so a
+ * failed mail attempt never loses the enquiry.
+ */
+function sendOwnerEmail(
+  key: string,
+  { name, email, phone, question }: { name: string; email: string; phone: string; question: string },
+) {
+  const body = new FormData()
+  body.append('access_key', key)
+  body.append('subject', `New enquiry from ${name}`)
+  body.append('from_name', name)
+  body.append('name', name)
+  body.append('email', email)
+  body.append('replyto', email)
+  body.append('phone', phone)
+  body.append('message', question)
+  body.append('botcheck', '')
+  return fetch('https://api.web3forms.com/submit', {
+    method: 'POST',
+    mode: 'no-cors',
+    body,
+  })
+}
+
 function inputClass(hasError: boolean) {
   return `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
     hasError
@@ -56,7 +82,13 @@ function inputClass(hasError: boolean) {
   }`
 }
 
-export function EnquiryForm({ copy }: { copy: EnquiryFormCopy }) {
+export function EnquiryForm({
+  copy,
+  web3formsKey,
+}: {
+  copy: EnquiryFormCopy
+  web3formsKey: string | null
+}) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -109,6 +141,16 @@ export function EnquiryForm({ copy }: { copy: EnquiryFormCopy }) {
         }
         setStatus('failure')
         return
+      }
+      if (web3formsKey) {
+        void sendOwnerEmail(web3formsKey, {
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          question: question.trim(),
+        }).catch(() => {
+          // Stored in the Super-Admin inbox even if the mail path is blocked.
+        })
       }
       toast.show({ title: copy.successHeading, body: copy.successBody, tone: 'success' })
       setName('')
