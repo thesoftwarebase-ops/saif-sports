@@ -4,6 +4,6 @@
 // Abandoned reserves leave only expiring holds — never booking rows.
 
 /**
- * @type {Array<{ orderId: string, userPhone: string, customerName: string, sportSlug: string, date: string, mode: string, lines: Array<{ courtId: string, slotStart: string, slotEnd: string, pricePaise: number, advancePaise: number }>, createdAt: string }>}
+ * @type {Array<{ orderId: string, userPhone: string, customerName: string, sportSlug: string, date: string, mode: string, lines: Array<{ courtId: string, slotStart: string, slotEnd: string, pricePaise: number, advancePaise: number }>, unpaidExpiresAt?: string, abandonedAt?: string, abandonedReason?: string, createdAt: string }>}
  */
 export const intents = []

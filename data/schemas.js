@@ -2148,6 +2148,8 @@ export const uiSchema = z.object({
     payElapsedLabel: z.string().max(300),
     payCancelLabel: z.string().max(50),
     payCancellingLabel: z.string().max(50),
+    payCancelFailedLabel: z.string().max(300),
+    payProcessingLabel: z.string().max(300),
     payTestModeHint: z.string().max(300),
     payBalanceLabel: z.string().max(50),
     payUnpaidTitle: z.string().max(50),

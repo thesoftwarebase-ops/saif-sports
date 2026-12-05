@@ -155,6 +155,7 @@ export async function POST(request: Request) {
         pricePaise: line.pricePaise,
         advancePaise: advanceFor(line.pricePaise, line.advancePercent),
       })),
+      unpaidExpiresAt: unpaidExpiresAtIso,
       createdAt: now.toISOString(),
     })
     return NextResponse.json(

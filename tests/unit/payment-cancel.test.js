@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   owner: '+919000000001',
   payments: [],
   providerOk: true,
+  abandoned: { ok: true, kind: 'intent' },
   calls: [],
 }))
 
@@ -26,6 +27,7 @@ vi.mock('@/lib/integrations.js', () => ({
 }))
 vi.mock('@/lib/payments.js', () => ({
   orderOwnerPhone: async () => state.owner,
+  abandonBookingOrder: async () => state.abandoned,
   applyCapture: async (input) => {
     state.calls.push(input)
     return { applied: 1, status: 'failed' }
@@ -45,6 +47,7 @@ beforeEach(() => {
   state.owner = '+919000000001'
   state.payments = []
   state.providerOk = true
+  state.abandoned = { ok: true, kind: 'intent' }
   state.calls.length = 0
   vi.unstubAllGlobals()
   vi.stubGlobal(
@@ -59,11 +62,29 @@ beforeEach(() => {
 })
 
 describe('POST /api/payments/cancel', () => {
-  it('releases an unpaid order through the failed capture path', async () => {
+  it('abandons an unpaid booking order without touching its money path', async () => {
     const { POST } = await import('@/app/api/payments/cancel/route')
     const res = await POST(request())
     expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ ok: true, cancelled: true })
+    expect(await res.json()).toMatchObject({ ok: true, cancelled: true, abandoned: true })
+    expect(state.calls).toHaveLength(0)
+  })
+
+  it('refuses when a live booking already exists', async () => {
+    state.abandoned = { ok: false, kind: 'booked' }
+    const { POST } = await import('@/app/api/payments/cancel/route')
+    const res = await POST(request())
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe('paid')
+    expect(state.calls).toHaveLength(0)
+  })
+
+  it('voids a balance order when there is no booking intent', async () => {
+    state.abandoned = { ok: false, kind: 'none' }
+    const { POST } = await import('@/app/api/payments/cancel/route')
+    const res = await POST(request())
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ ok: true, cancelled: true, abandoned: false })
     expect(state.calls).toEqual([{ orderId: 'order_CANCEL1', outcome: 'failed' }])
   })
 
@@ -110,6 +131,6 @@ describe('POST /api/payments/cancel', () => {
     const res = await POST(request())
     expect(res.status).toBe(200)
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(state.calls).toEqual([{ orderId: 'order_CANCEL1', outcome: 'failed' }])
+    expect(state.calls).toHaveLength(0)
   })
 })

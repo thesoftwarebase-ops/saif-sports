@@ -2367,3 +2367,32 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   token, phone number ID and WABA id are saved. Test-mode QR now has an explicit
   note that it is hidden because it cannot be scanned; live keys keep the real
   QR. **217/217 tests**, 39 files, `tsc`, ESLint and **76-route** build pass.
+
+---
+
+### 2026-12-05 - Checkout cancel and one-sale grouping
+
+- **Dismissing Razorpay now cancels the order.** Closing Checkout fires
+  `ondismiss`; the sheet calls `/api/payments/cancel` instead of leaving the
+  hold alive. The server double-checks Razorpay first: captured → captured,
+  authorised → processing, unpaid → release. A hold that expires also marks
+  the intent abandoned.
+- **Late captures cannot book a cancelled slot.** `abandonBookingOrder` keeps
+  the intent with `abandonedAt` and releases its holds. `applyCapture` refuses
+  an abandoned intent (`cancelled`) and flags a captured payment with no
+  intent/payment row as `orphan`; both audit `payment.needs-refund`.
+- **Why two slots looked like two orders.** The staff list grouped each slot
+  by its latest payment's order id. A balance/top-up payment has its own
+  gateway order id, so it split the sale. Grouping now uses the booking's own
+  `orderId` (the sale), falling back to the payment only for legacy rows.
+- **Why the money looked short.** A unique index on `razorpayPaymentId` allowed
+  only the first slot's payment row; the second insert was silently ignored.
+  The index is now unique on `(razorpayPaymentId, bookingId)`. The affected
+  live sales were repaired: each slot now has its captured payment row, the
+  methods say `card`/`upi` instead of `mock`, and the staff card shows one sale
+  with both slots and the full paid amount.
+- **Verified:** fake-Checkout browser run selected two slots, created one
+  order, dismissed Checkout, and produced `{cancelled:true, abandoned:true}`,
+  0 holds, 0 bookings, 0 payments. The staff list now returns one card per sale.
+  **226/226 tests across 40 files**, `tsc`, ESLint and `build:prod`
+  (**76 routes**) pass.

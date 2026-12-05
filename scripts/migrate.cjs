@@ -116,7 +116,21 @@ async function main() {
   // bookings read in one indexed query.
   await db.collection('bookings').createIndex({ orderId: 1 })
   await db.collection('payments').createIndex({ bookingId: 1 })
-  await db.collection('payments').createIndex({ razorpayPaymentId: 1 }, { unique: true })
+  // One gateway payment can cover EVERY slot in an order, so uniqueness
+  // must be (gateway payment, booking), never the gateway id alone. The
+  // old single-field unique index silently dropped the second slot's
+  // payment row and split the sale in the staff list.
+  const paymentIndexes = await db.collection('payments').listIndexes().toArray()
+  if (paymentIndexes.some((ix) => ix.name === 'razorpayPaymentId_1' && ix.unique)) {
+    await db.collection('payments').dropIndex('razorpayPaymentId_1')
+  }
+  const paymentBookingIndex = paymentIndexes.find((ix) => ix.name === 'razorpay_payment_booking_unique')
+  if (!paymentBookingIndex) {
+    await db.collection('payments').createIndex(
+      { razorpayPaymentId: 1, bookingId: 1 },
+      { unique: true, name: 'razorpay_payment_booking_unique' },
+    )
+  }
   await db.collection('payments').createIndex({ createdAt: -1 })
   await db.collection('paymentLogs').createIndex({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 3600 })
   await db.collection('extraCharges').createIndex({ bookingId: 1 })

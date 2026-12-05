@@ -16,13 +16,13 @@ import { getBookingsByDate, getBookingsByIds, getOrdersByDate, saveCounterRows, 
 
 const DATE = '2099-08-15'
 
-async function seedSale(orderId, prefix = 'cg') {
+async function seedSale(orderId, prefix = 'cg', date = DATE) {
   const mk = (id, court, start) => ({
     id,
     userPhone: '+919000000007',
     customerName: 'Console Group',
     sportSlug: 'cricket-football',
-    date: DATE,
+    date,
     courtId: court,
     slotStart: start,
     slotEnd: '08:00',
@@ -59,7 +59,7 @@ async function seedSale(orderId, prefix = 'cg') {
     userPhone: '+919000000007',
     customerName: 'Console Group',
     sportSlug: 'cricket-football',
-    date: DATE,
+    date,
     mode: 'full',
     method: 'cash',
     amountPaise: 150000,
@@ -141,6 +141,33 @@ describe('staff booking and order lists', () => {
     expect(mine[0].slots).toBe(3)
     expect(mine[0].status).toBe('paid')
     expect(mine[0].total).toBe(150000)
+  })
+
+  it('keeps one sale together when a balance payment uses another order id', async () => {
+    const BALANCE_DATE = '2099-08-16'
+    await seedSale('cg-balance-sale', 'cgb', BALANCE_DATE)
+    const { payments } = await import('@/data/mock/booking/payments.js')
+    // A top-up/balance order has its own gateway order id. It must not
+    // re-group the slot it is paying for into a second staff card.
+    payments.unshift({
+      id: 'cgb-balance-p1',
+      bookingId: 'cgb-b1',
+      orderId: 'cg-balance-topup',
+      razorpayPaymentId: 'pay_CGB_BALANCE',
+      amountPaise: 40000,
+      currency: 'INR',
+      status: 'created',
+      method: 'upi',
+      createdAt: '2026-11-27T10:05:00.000Z',
+    })
+    const res = await listOrders(
+      new Request(`http://test/api/super-admin/orders?date=${BALANCE_DATE}&tab=active&page=1`),
+    )
+    expect(res.status).toBe(200)
+    const data = await res.json()
+    const mine = data.items.filter((o) => o.id === 'cg-balance-sale')
+    expect(mine).toHaveLength(1)
+    expect(mine[0].slots).toBe(3)
   })
 
   it('keeps the raw per-slot list for per-slot tools', async () => {

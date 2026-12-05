@@ -91,16 +91,26 @@ export async function POST(request: Request) {
       }
     }
 
-    const { applyCapture } = await import('@/lib/payments.js')
-    const result = await applyCapture({ orderId, outcome: 'failed' })
+    const { abandonBookingOrder, applyCapture } = await import('@/lib/payments.js')
+    const abandoned = await abandonBookingOrder({ orderId, reason: 'player-cancelled' })
+    if (abandoned.kind === 'booked') {
+      return NextResponse.json({ ok: false, code: 'paid' }, { status: 409 })
+    }
+    // A booking order keeps its abandoned intent (so a late capture is
+    // refused and audited for refund). A balance order has no intent, so
+    // the failed-capture path voids its created payment rows instead.
+    const applied = abandoned.ok ? 0 : (await applyCapture({ orderId, outcome: 'failed' })).applied
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({
       actor: session.user.phone ?? session.user.id,
       action: 'payment.cancelled',
       target: orderId,
-      meta: { applied: result.applied },
+      meta: { applied, abandoned: abandoned.ok },
     })
-    return NextResponse.json({ ok: true, cancelled: true, applied: result.applied }, { status: 200 })
+    return NextResponse.json(
+      { ok: true, cancelled: true, applied, abandoned: abandoned.ok },
+      { status: 200 },
+    )
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }

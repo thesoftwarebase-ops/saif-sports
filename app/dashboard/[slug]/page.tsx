@@ -86,6 +86,8 @@ export default async function DashboardSportPage({ params }: { params: Promise<{
           payElapsedLabel: d.payElapsedLabel,
           payCancelLabel: d.payCancelLabel,
           payCancellingLabel: d.payCancellingLabel,
+          payCancelFailedLabel: d.payCancelFailedLabel,
+          payProcessingLabel: d.payProcessingLabel,
           payTestModeHint: d.payTestModeHint,
           payBalanceLabel: d.payBalanceLabel,
           payUnpaidTitle: d.payUnpaidTitle,

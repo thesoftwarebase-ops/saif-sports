@@ -68,6 +68,8 @@ export interface BookingScreenCopy {
   payElapsedLabel: string
   payCancelLabel: string
   payCancellingLabel: string
+  payCancelFailedLabel: string
+  payProcessingLabel: string
   payTestModeHint: string
   payBalanceLabel: string
   payUnpaidTitle: string
@@ -196,6 +198,7 @@ export function BookingScreen({
   const [orderCurrency, setOrderCurrency] = useState('INR')
   const [cancelling, setCancelling] = useState(false)
   const [cancelFailed, setCancelFailed] = useState(false)
+  const [payProcessing, setPayProcessing] = useState(false)
   const [elapsed, setElapsed] = useState(false)
 
   // If Checkout disappears without firing ondismiss (back button, iframe
@@ -226,6 +229,8 @@ export function BookingScreen({
   const ticking = useRef(false)
   const checkoutAbort = useRef<AbortController | null>(null)
   const checkoutHandle = useRef<{ close: () => void } | null>(null)
+  const cancellingRef = useRef(false)
+  const expiredOrderRef = useRef<string | null>(null)
 
   const abortCheckout = () => {
     checkoutAbort.current?.abort()
@@ -417,6 +422,7 @@ export function BookingScreen({
     setOrderCurrency('INR')
     setCancelling(false)
     setCancelFailed(false)
+    setPayProcessing(false)
     setElapsed(false)
     setPayOpen(true)
   }
@@ -460,13 +466,15 @@ export function BookingScreen({
     setPendingVerify(null)
     setCancelling(false)
     setCancelFailed(false)
+    setPayProcessing(false)
     setElapsed(false)
     setOrdering(false)
     setPayOpen(true)
   }
 
-  const cancelPayment = async () => {
-    if (!orderId || cancelling) return
+  const cancelOrder = async (targetOrderId: string, opts: { silent?: boolean } = {}) => {
+    if (!targetOrderId || cancellingRef.current) return
+    cancellingRef.current = true
     abortCheckout()
     setCancelling(true)
     setCancelFailed(false)
@@ -474,18 +482,20 @@ export function BookingScreen({
       const res = await authedFetch('/api/payments/cancel', {
         method: 'POST',
         session: true,
-        body: JSON.stringify({ orderId }),
+        body: JSON.stringify({ orderId: targetOrderId }),
       })
       const data = await res.json().catch(() => null)
       if (data?.code === 'paid') {
         setPayStatus('captured')
         setReloadKey((k) => k + 1)
-        setCancelling(false)
+        return
+      }
+      if (data?.code === 'processing') {
+        setPayProcessing(true)
         return
       }
       if (!res.ok) {
-        setCancelFailed(true)
-        setCancelling(false)
+        if (!opts.silent) setCancelFailed(true)
         return
       }
       setPicked([])
@@ -499,14 +509,31 @@ export function BookingScreen({
       setCheckoutFailed(false)
       setPendingVerify(null)
       setOrderFailed(false)
-      setCancelling(false)
+      setPayProcessing(false)
       setReloadKey((k) => k + 1)
       setPayOpen(false)
     } catch {
-      setCancelFailed(true)
+      if (!opts.silent) setCancelFailed(true)
+    } finally {
+      cancellingRef.current = false
       setCancelling(false)
     }
   }
+
+  const cancelPayment = () => {
+    if (!orderId) return
+    void cancelOrder(orderId)
+  }
+
+  // The hold timer is also a cancellation deadline. Mark the intent
+  // abandoned server-side so a late capture cannot book an expired slot.
+  useEffect(() => {
+    if (!orderId || payStatus !== 'created' || !holdExpired || payProcessing) return
+    if (expiredOrderRef.current === orderId) return
+    expiredOrderRef.current = orderId
+    void cancelOrder(orderId, { silent: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cancelOrder is stable for this order id
+  }, [holdExpired, orderId, payStatus, payProcessing])
 
   const closePay = () => {
     abortCheckout()
@@ -616,6 +643,10 @@ export function BookingScreen({
           checkoutAbort.current = null
           checkoutHandle.current = null
           setCheckoutBusy(false)
+          // Closing Checkout is a cancel, not a pause. Release the hold
+          // now; the server double-checks Razorpay and refuses if money
+          // was already captured/authorised.
+          void cancelOrder(order.id)
         },
       })
       if (controller.signal.aborted) {
@@ -734,7 +765,9 @@ export function BookingScreen({
         return
       }
       const left = holdExpiry !== null ? holdExpiry - Date.now() : 0
-      if (left <= 0) return
+      // An authorised payment may settle just after the hold timer; keep
+      // polling until Razorpay reports captured or the player cancels.
+      if (left <= 0 && !payProcessing) return
       timer = setTimeout(tick, 7000)
     }
     timer = setTimeout(tick, 5000)
@@ -742,7 +775,7 @@ export function BookingScreen({
       live = false
       if (timer) clearTimeout(timer)
     }
-  }, [payment.provider, orderId, payStatus, holdExpiry])
+  }, [payment.provider, orderId, payStatus, holdExpiry, payProcessing])
 
   const todayMin = venueMinutes()
 
@@ -1223,7 +1256,12 @@ export function BookingScreen({
                 {copy.payTestModeHint}
               </p>
             )}
-            {orderId !== null && payStatus === 'created' && (
+            {payProcessing && (
+              <p role="status" className="mt-3 rounded-2xl bg-sky-400/10 px-4 py-2.5 text-[13px] font-bold text-sky-100 ring-1 ring-sky-400/40">
+                {copy.payProcessingLabel}
+              </p>
+            )}
+            {orderId !== null && payStatus === 'created' && !payProcessing && (
               <button
                 suppressHydrationWarning
                 type="button"
@@ -1235,7 +1273,7 @@ export function BookingScreen({
                 {cancelling ? copy.payCancellingLabel : copy.payCancelLabel}
               </button>
             )}
-            {payment.provider === 'razorpay' && orderId !== null && payStatus === 'created' && !holdExpired && !taken && (
+            {payment.provider === 'razorpay' && orderId !== null && payStatus === 'created' && !holdExpired && !taken && !payProcessing && (
               <button
                 suppressHydrationWarning
                 type="button"
@@ -1283,7 +1321,7 @@ export function BookingScreen({
             )}
             {cancelFailed && (
               <p role="alert" className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
-                {copy.payFailedLabel}{' '}
+                {copy.payCancelFailedLabel}{' '}
                 <button
                   suppressHydrationWarning
                   type="button"
