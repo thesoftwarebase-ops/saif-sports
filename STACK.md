@@ -43,7 +43,7 @@
 - **Build on CI, never on the VPS.**
 - **Money is stored in paise (integer)** — never floats. Razorpay expects paise.
 - **One Node worker** on 1 vCPU; no PM2.
-- **Optimizations never change features.** Performance work is display/caching/build only. Pricing, availability, holds, advance %, rescheduling, refunds, WhatsApp scope, roles, and CRUD scope stay exactly as the brief specifies.
+- **Optimizations never change features.** Performance work is display/caching/build only. Pricing, availability, holds, advance %, refunds, WhatsApp scope, roles, and CRUD scope stay exactly as the brief specifies.
 - **Single data doorway.** All data access goes through `data/site.js` (server-only, `import 'server-only'`): typed fetchers + zod schemas + `DATA_PROVIDER` switch (`mock` | `atlas`). No page, component, or action queries the DB or mock files directly. `data/mock/` holds same-shape rows validated by the identical schemas; mocks are used only when the flag says so — never silent fallback on DB error.
 
 ## 3. MongoDB
@@ -182,7 +182,7 @@
 - `overscroll-behavior: contain` on the slot grid.
 - `position: sticky` date strip; `scroll-margin-top` for anchored sections.
 - `aria-live="polite"` for slot availability updates.
-- **Availability is always fresh:** SSE preferred; polling fallback every 15–30s + refetch on focus/visibility change. Never cache it. Refetch after every hold/book/cancel/reschedule so admin and player calendars stay in sync.
+- **Availability is always fresh:** SSE preferred; polling fallback every 15–30s + refetch on focus/visibility change. Never cache it. Refetch after every hold/book/cancel so admin and player calendars stay in sync.
 - `useTransition` keeps the UI responsive while slots refresh; `useOptimistic` is display-only and must roll back on server rejection (never commit extra-charge edits or bookings client-side).
 - `inputmode="numeric"`, `autocomplete`, `enterkeyhint` on phone/OTP inputs.
 - `dvh` units + `env(safe-area-inset-*)` for mobile chrome.
@@ -368,11 +368,11 @@ services:
 
 No optimization in this doc may change a behavior the brief requires. The rules below are hard constraints:
 
-- **Booking truth stays server-side.** Multi-slot/multi-court, one sport + one date per session, per-sport-per-court advance %, per-court base price + per-slot overrides + "Apply to all", 5-min hold, reschedule-only-into-free-slots, and all price math are computed on the server and re-validated atomically at commit time.
+- **Booking truth stays server-side.** Multi-slot/multi-court, one sport + one date per session, per-sport-per-court advance %, per-court base price + per-slot overrides + "Apply to all", 5-min hold, and all price math are computed on the server and re-validated atomically at commit time.
 - **Availability is never stale.** Availability, holds, computed prices, balances, and pending payments are never cached at any layer (RSC, `use cache`, Caddy, Cloudflare, service worker). Admin and player calendars refetch after every mutation.
 - **History is never deleted.** `bookings`, `payments`, and `extraCharges` are permanent. Cancel and "Refund done" only flip status flags, clear pending balances, and keep the payment record. The Super-Admin "forever" transactions calendar + full-column CSV export streams via cursor — never paginated or truncated by a performance limit.
 - **Auth flows stay complete.** Phone + password login, WhatsApp-verified registration, phone re-verification on edit, security-question recovery, and editable password/security question all remain. Password viewing follows §5 (encrypted vault + audit log), never a plain-text column.
-- **Staff scope is unchanged.** Admins add only extra charges (editable in pending and completed orders, recording what/how much/who/how paid), plus weekly-calendar manual bookings with guest name + phone, manual payments, no-show cancels, and free-slot reschedules. No per-sport/per-admin restriction is added by RBAC or caching.
+- **Staff scope is unchanged.** Admins add only extra charges (editable in pending and completed orders, recording what/how much/who/how paid), plus weekly-calendar manual bookings with guest name + phone, manual payments, no-show cancels. No per-sport/per-admin restriction is added by RBAC or caching.
 - **Disabled days keep their notes.** `disabledDays` blocks booking for the date; the owner note is visible to players, admins, and Super-Admins. Calendar/disable saves invalidate every related cache tag.
 - **Booking UI keeps its spec.** Date strip (7-day window, Super-Admin controlled), per-court blocks, grid/list view toggle, 3-hour timeline rows, red current-time marker, hatched past cells, blue-outline available cells — CSS performance work (`content-visibility`, `contain`, `IntersectionObserver`, animations) must never alter layout, selection, or `aria-live` announcements.
 - **PWA never interrupts money.** Service-worker updates, offline fallbacks, and precaching never touch `/api/*` and never force-reload during a hold, checkout, or payment.
