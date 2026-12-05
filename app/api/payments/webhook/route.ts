@@ -38,7 +38,44 @@ export async function POST(request: Request) {
   const { getIntegrationConfig } = await import('@/lib/integrations.js')
   const integration = await getIntegrationConfig()
   const { verifyWebhookSignature, normalizeWebhookEvent, applyCapture } = await import('@/lib/payments.js')
-  if (!verifyWebhookSignature({ body: raw, signature, secret: integration.payments.webhookSecret || null })) {
+  const valid = verifyWebhookSignature({
+    body: raw,
+    signature,
+    secret: integration.payments.webhookSecret || null,
+  })
+
+  // Keep the latest real Razorpay delivery so the Settings tester can prove
+  // the dashboard secret against a signature Razorpay actually generated.
+  // Our own signed probes are marked and skipped; if Razorpay's secret is
+  // wrong, the sample is still stored with `verified:false` for comparison.
+  const eventId = request.headers.get('x-razorpay-event-id') ?? ''
+  const probe = request.headers.get('x-saif-integration-probe') === '1'
+  const eventType = (event as { event?: unknown })?.event
+  if (eventId && signature && !probe && process.env.DATA_PROVIDER === 'atlas') {
+    try {
+      const keyMode = integration.payments.keyId.startsWith('rzp_live_') ? 'live' : 'test'
+      const { getDb } = await import('@/lib/db')
+      const db = await getDb()
+      await db.collection('webhookSamples').updateOne(
+        { _id: keyMode },
+        {
+          $set: {
+            rawBody: raw,
+            signature,
+            verified: valid,
+            eventId,
+            eventType: typeof eventType === 'string' ? eventType : 'unknown',
+            receivedAt: new Date(),
+          },
+        },
+        { upsert: true },
+      )
+    } catch {
+      // The sample is diagnostic only; never break webhook delivery.
+    }
+  }
+
+  if (!valid) {
     return NextResponse.json({ ok: false, code: 'forbidden' }, { status: 403 })
   }
   const norm = normalizeWebhookEvent(event)

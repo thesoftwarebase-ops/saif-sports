@@ -24,6 +24,22 @@ function response({ ok = true, status = 200, body = null, text = '' } = {}) {
   }
 }
 
+function hook(url = 'https://example.com/api/payments/webhook', overrides = {}) {
+  return {
+    url,
+    active: true,
+    disabled_at: 0,
+    secret_exists: true,
+    updated_at: Math.floor(Date.now() / 1000),
+    events: {
+      'payment.captured': true,
+      'payment.failed': true,
+      'order.paid': true,
+    },
+    ...overrides,
+  }
+}
+
 beforeEach(() => {
   resetStore()
 })
@@ -33,9 +49,10 @@ afterEach(() => {
 })
 
 describe('structured integration tests', () => {
-  it('tests unsaved payment values, including the webhook secret', async () => {
+  it('tests unsaved payment values, including the webhook config', async () => {
     const fetchMock = vi.fn(async (url) => {
-      if (String(url).includes('api.razorpay.com')) return response({ body: { count: 0 } })
+      if (String(url).includes('/v1/webhooks')) return response({ body: { items: [hook()] } })
+      if (String(url).includes('/v1/orders')) return response({ body: { count: 0 } })
       if (String(url).includes('/api/payments/webhook')) return response({ body: { ok: true, ignored: true } })
       throw new Error(`unexpected fetch ${url}`)
     })
@@ -53,11 +70,69 @@ describe('structured integration tests', () => {
     expect(result.ok).toBe(true)
     expect(result.level).toBe('warn')
     expect(result.checks.find((c) => c.id === 'api')).toMatchObject({ level: 'ok' })
+    expect(result.checks.find((c) => c.id === 'razorpay-webhook')).toMatchObject({ level: 'ok' })
     expect(result.checks.find((c) => c.id === 'webhook-probe')).toMatchObject({ level: 'ok' })
     expect(result.checks.find((c) => c.id === 'key-id').detail).toContain('rzp_test')
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     // The unsaved values are test-only; nothing was persisted.
     expect(integrationSettings.payments).toEqual({})
+  })
+
+  it('fails when Razorpay sends webhooks to a different URL', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        if (String(url).includes('/v1/webhooks')) return response({ body: { items: [hook('https://example.com')] } })
+        if (String(url).includes('/v1/orders')) return response({ body: { count: 0 } })
+        if (String(url).includes('/api/payments/webhook')) return response({ body: { ok: true, ignored: true } })
+        throw new Error(`unexpected fetch ${url}`)
+      }),
+    )
+    const result = await testIntegration('payments', {
+      values: {
+        keyId: 'rzp_test_unsaved',
+        keySecret: 'unsaved-secret',
+        webhookSecret: 'unsaved-hook',
+        webhookUrl: 'https://example.com/api/payments/webhook',
+      },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('webhook-url-mismatch')
+    expect(result.checks.find((c) => c.id === 'razorpay-webhook').detail).toContain('Expected https://example.com/api/payments/webhook')
+  })
+
+  it('fails when the Razorpay webhook has no secret or required events', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        if (String(url).includes('/v1/webhooks')) {
+          return response({
+            body: {
+              items: [
+                hook('https://example.com/api/payments/webhook', {
+                  secret_exists: false,
+                  events: { 'payment.captured': false, 'payment.failed': true },
+                }),
+              ],
+            },
+          })
+        }
+        if (String(url).includes('/v1/orders')) return response({ body: { count: 0 } })
+        if (String(url).includes('/api/payments/webhook')) return response({ body: { ok: true, ignored: true } })
+        throw new Error(`unexpected fetch ${url}`)
+      }),
+    )
+    const result = await testIntegration('payments', {
+      values: {
+        keyId: 'rzp_test_unsaved',
+        keySecret: 'unsaved-secret',
+        webhookSecret: 'unsaved-hook',
+        webhookUrl: 'https://example.com/api/payments/webhook',
+      },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.checks.find((c) => c.id === 'razorpay-webhook-events').level).toBe('fail')
+    expect(result.checks.find((c) => c.id === 'razorpay-webhook-secret').level).toBe('fail')
   })
 
   it('reports missing payment fields as failures', async () => {
@@ -73,7 +148,8 @@ describe('structured integration tests', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url) => {
-        if (String(url).includes('api.razorpay.com')) return response({ body: { count: 0 } })
+        if (String(url).includes('/v1/webhooks')) return response({ body: { items: [hook()] } })
+        if (String(url).includes('/v1/orders')) return response({ body: { count: 0 } })
         if (String(url).includes('/api/payments/webhook')) return response({ ok: false, status: 403, body: {} })
         throw new Error(`unexpected fetch ${url}`)
       }),

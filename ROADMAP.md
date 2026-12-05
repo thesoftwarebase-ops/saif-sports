@@ -45,14 +45,17 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 - **Settings diagnostics + build modes (2026-12-05):** the Super-Admin integration tester now
   runs the values **currently in the form**, including unsaved secrets, and returns a
   per-check report instead of one line. Payments checks the Key ID, Key Secret (used
-  server-side, never echoed), Razorpay auth, test/live key mode, webhook URL, webhook secret
-  and a signed probe against the saved endpoint. WhatsApp checks the token, phone number,
-  WABA and both templates; Media checks the private key, endpoint and public key; Email
-  sends the real browser-side test message. `npm run dev:mock|dev:prod`,
-  `build:mock|build:prod` and `start:mock|start:prod` select the data provider per command,
-  so `.env` no longer needs editing for mock vs production runs.
-- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **193/193 tests across
-  34 files**, and green `build:mock` + `build:prod` builds with **73 routes**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
+  server-side, never echoed), Razorpay auth, test/live key mode, and the **real Razorpay
+  webhook config** via `GET /v1/webhooks`: exact URL, active state, required events and
+  secret existence. It also verifies the **latest real Razorpay delivery signature** against
+  the tested secret; with no real delivery it fails and says what to trigger, instead of
+  passing a self-signed probe. WhatsApp checks the token, phone number, WABA and both
+  templates; Media checks the private key, endpoint and public key; Email sends the real
+  browser-side test message. `npm run dev:mock|dev:prod`, `build:mock|build:prod` and
+  `start:mock|start:prod` select the data provider per command, so `.env` no longer needs
+  editing for mock vs production runs.
+- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **198/198 tests across
+  35 files**, and green `build:mock` + `build:prod` builds with **73 routes**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
   restore), event uploads + image compression on/off + the 6-photo cap + 3 reels/10s, an
   88-second source paused at exactly 10s, public carousel controls/inert slides, progressive
   asset loading (0 video tags and only covers on first paint), the silent 401/refresh retry,
@@ -114,7 +117,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   no mock/Atlas event or mock home data references `landscape-video-1` (the unused MP4 still
   sits in `public/videos/` and can be deleted on owner order), and no E2E test content
   remains. Home/About/Enquiry/Footer test edits were restored. A live public enquiry is in
-  the inbox and was left untouched. `tsc`, ESLint and **193/193 tests** are green.
+  the inbox and was left untouched. `tsc`, ESLint and **198/198 tests** are green.
 - **Still open (2026-12-05):** event **video** compression is not implemented (images only;
   videos keep the 10-second cap and upload as-is); owner should replace the default sample
   reels/photos with real event media. Password-viewing policy is still unresolved: the brief
@@ -2212,10 +2215,17 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - **Per-check report.** The UI renders environment, mode and every credential
   check with ok/warn/fail states and provider detail. Payments reports the
   public Key ID (masked), secret presence/use, Razorpay authentication,
-  test/live key mode, webhook URL, webhook secret and a signed probe of the
-  endpoint. WhatsApp reports token, phone number, WABA, OTP template and
-  confirmation template. Media reports private-key auth, endpoint reachability
-  and the public key. Email reports the browser-side send.
+  test/live key mode, the real Razorpay webhook config (exact URL, active,
+  events, secret existence) and the latest real delivery signature. WhatsApp
+  reports token, phone number, WABA, OTP template and confirmation template.
+  Media reports private-key auth, endpoint reachability and the public key.
+  Email reports the browser-side send.
+- **No more self-signed false pass.** The webhook route stores the latest real
+  Razorpay delivery (`webhookSamples`, keyed test/live; settings probes are
+  marked and skipped). The tester recomputes its HMAC with the tested secret.
+  No real delivery is a failure with the exact next action, not a green check.
+  The Razorpay webhook destination is read from `GET /v1/webhooks`, so a
+  dashboard URL mismatch is caught before a single real event is lost.
 - **Failed tests are completed reports.** The API returns HTTP 200 with
   `ok:false` in the body, so a rejected credential does not look like a broken
   request or spam browser console errors.
@@ -2223,8 +2233,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   `build:mock|build:prod` and `start:mock|start:prod` set `DATA_PROVIDER` for
   that process only; `.env` is the fallback. `build:mock` and `build:prod` both
   pass with 73 routes.
-- **Verified in the browser.** Payments with saved test keys passed all checks,
-  including the live signed webhook probe; an unsaved invalid Key ID produced a
-  clear Razorpay auth failure without changing the saved key. Media passed all
-  6 checks; WhatsApp accurately reported the current `API access blocked`
-  token. **193/193 tests across 34 files**, `tsc` and ESLint are green.
+- **Verified in the browser.** An unsaved invalid Key ID produced a clear
+  Razorpay auth failure without changing the saved key. The real read caught
+  the owner's Razorpay webhook pointing at `https://saif-sports.vercel.app`
+  instead of `/api/payments/webhook`, plus the missing real-delivery proof.
+  Media passed all 6 checks; WhatsApp accurately reported the current
+  `API access blocked` token. **198/198 tests across 35 files**, `tsc` and
+  ESLint are green.
