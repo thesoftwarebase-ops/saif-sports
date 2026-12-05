@@ -2,12 +2,9 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getClosures, getSettings, getSports, getUi } from '@/data/site'
 import { BookingScreen } from '@/components/booking/booking-screen'
+import { addDays, venueToday } from '@/lib/venue-time.js'
 
 export const dynamic = 'force-dynamic'
-
-function toLocal(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
 
 // Player booking screen: header + date strip first; timelines land next.
 // Unknown sport goes back to the cards, strangers to login.
@@ -27,10 +24,9 @@ export default async function DashboardSportPage({ params }: { params: Promise<{
   const payment = await getCheckoutConfig()
 
   const days = []
-  const start = new Date()
+  const today = venueToday()
   for (let i = 0; i < settings.bookingWindowDays; i += 1) {
-    const d = new Date(start.getTime() + i * 86400000)
-    const date = toLocal(d)
+    const date = addDays(today, i)
     const shut =
       closures.find(
         (c: { date: string; sport: string | null; court: string | null; start: string | null }) =>
@@ -87,6 +83,9 @@ export default async function DashboardSportPage({ params }: { params: Promise<{
           payPaidLabel: d.payPaidLabel,
           payPaymentFailedLabel: d.payPaymentFailedLabel,
           payTakenLabel: d.payTakenLabel,
+          payElapsedLabel: d.payElapsedLabel,
+          payCancelLabel: d.payCancelLabel,
+          payCancellingLabel: d.payCancellingLabel,
           payBalanceLabel: d.payBalanceLabel,
           payUnpaidTitle: d.payUnpaidTitle,
           payHoldLeftPost: d.payHoldLeftPost,

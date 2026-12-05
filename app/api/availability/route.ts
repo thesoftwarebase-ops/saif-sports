@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
+import { addDays, isSlotElapsed, venueToday } from '@/lib/venue-time.js'
 
 /*
  * Player availability — any signed-in user (player booking screens,
@@ -23,18 +24,6 @@ function limited(ip: string) {
   record.count += 1
   if (record.count <= MAX_PER_WINDOW) return 0
   return Math.ceil((record.reset - now) / 1000)
-}
-
-function todayLocal() {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
-
-function addDays(base: string, n: number) {
-  const [y, m, d] = base.split('-').map(Number)
-  const t = new Date(y!, m! - 1, d!)
-  t.setDate(t.getDate() + n)
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
 }
 
 export async function GET(request: Request) {
@@ -74,7 +63,7 @@ export async function GET(request: Request) {
     if (!sport) return NextResponse.json({ ok: false, code: 'no-sport' }, { status: 404 })
 
     // The window number bounds the strip: today through window-1 ahead.
-    const today = todayLocal()
+    const today = venueToday()
     const last = addDays(today, settings.bookingWindowDays - 1)
     if (date < today || date > last) {
       return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
@@ -108,12 +97,6 @@ export async function GET(request: Request) {
       }
     }
 
-    const now = new Date()
-    const nowMin = now.getHours() * 60 + now.getMinutes()
-    const toMin = (t: string) => {
-      const [h, m] = t.split(':').map(Number)
-      return h! * 60 + m!
-    }
     const dayShuts = closures.filter((c: { date: string }) => c.date === date)
 
     const out = []
@@ -142,7 +125,7 @@ export async function GET(request: Request) {
         const override = priceByBlock.get(`${court.id}|${b.start}`) ?? null
         const pricePaise = priceForSlot({ slotPrice: override, slotStart: b.start, court, sport })
         const shut = closureForBlock(dayShuts, { sportId: court.sportId, courtId: court.id, start: b.start })
-        const past = date === today && toMin(b.start) < nowMin
+        const past = isSlotElapsed(date, b.start)
         const myHold = holds.find(
           (h) => h.courtId === court.id && h.slotStart === b.start && h.userPhone === session.user.phone && typeof h.orderId === 'string',
         )

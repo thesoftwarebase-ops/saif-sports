@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ChevronRight, Wallet } from 'lucide-react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { venueToday } from '@/lib/venue-time.js'
 import { getSports, getUi } from '@/data/site'
 
 // Player dashboard landing: cinematic sport cards (cover, price hero,
@@ -31,8 +32,7 @@ export default async function DashboardPage() {
   // Last 10 digits so old 10-digit and +91 booking rows both match.
   const phoneTerm = session.user.phone.replace(/\D/g, '').slice(-10)
   const orders = await listOrdersForStaff({ term: phoneTerm, player: true })
-  const now = new Date()
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const todayStr = venueToday()
   const view = playerOrderView(orders.items, todayStr)
   const owed = view.owedTotal
   const owedCount = view.owed.length

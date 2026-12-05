@@ -21,6 +21,7 @@ import {
   type RazorpaySuccessResponse,
 } from '@/components/lib/razorpay-checkout'
 import { quoteForSlots } from '@/lib/pricing'
+import { venueMinutes, venueToday } from '@/lib/venue-time.js'
 
 export interface BookingDay {
   date: string
@@ -64,6 +65,9 @@ export interface BookingScreenCopy {
   payPaidLabel: string
   payPaymentFailedLabel: string
   payTakenLabel: string
+  payElapsedLabel: string
+  payCancelLabel: string
+  payCancellingLabel: string
   payBalanceLabel: string
   payUnpaidTitle: string
   payHoldLeftPost: string
@@ -135,14 +139,14 @@ function fmtRange(start: string, end: string) {
 }
 
 function nowLabel() {
-  const n = new Date()
-  return to12h(`${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`)
+  const mins = venueMinutes()
+  return to12h(
+    `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`,
+  )
 }
 
 function isToday(iso: string) {
-  const n = new Date()
-  const t = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
-  return iso === t
+  return iso === venueToday()
 }
 
 export function BookingScreen({
@@ -187,6 +191,19 @@ export function BookingScreen({
   const [pendingVerify, setPendingVerify] = useState<RazorpaySuccessResponse | null>(null)
   const [orderAmountPaise, setOrderAmountPaise] = useState<number | null>(null)
   const [orderCurrency, setOrderCurrency] = useState('INR')
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelFailed, setCancelFailed] = useState(false)
+  const [elapsed, setElapsed] = useState(false)
+
+  // If Checkout disappears without firing ondismiss (back button, iframe
+  // teardown), do not leave Cancel payment disabled forever.
+  useEffect(() => {
+    if (!checkoutBusy) return
+    const timer = setInterval(() => {
+      if (!document.querySelector('iframe[src*="razorpay"]')) setCheckoutBusy(false)
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [checkoutBusy])
 
   useEffect(() => {
     if (!orderId || payStatus === 'captured') return
@@ -235,7 +252,7 @@ export function BookingScreen({
 
   const activePart = (() => {
     if (part && presentParts.includes(part)) return part
-    const n = new Date().getHours() * 60 + new Date().getMinutes()
+    const n = venueMinutes()
     const nowP = partOf(n)
     return presentParts.includes(nowP) ? nowP : (presentParts[0] ?? 'evening')
   })()
@@ -273,6 +290,14 @@ export function BookingScreen({
       live = false
     }
   }, [sport.slug, date, reloadKey])
+
+  // Slots age while the page stays open. Refresh the board once a minute
+  // while the pay sheet is closed so a just-elapsed block stops looking free.
+  useEffect(() => {
+    if (!date || payOpen) return
+    const t = setInterval(() => setReloadKey((k) => k + 1), 60000)
+    return () => clearInterval(t)
+  }, [date, payOpen])
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
 
@@ -361,6 +386,9 @@ export function BookingScreen({
     setPendingVerify(null)
     setOrderAmountPaise(null)
     setOrderCurrency('INR')
+    setCancelling(false)
+    setCancelFailed(false)
+    setElapsed(false)
     setPayOpen(true)
   }
 
@@ -400,11 +428,60 @@ export function BookingScreen({
     setCheckoutBusy(false)
     setCheckoutFailed(false)
     setPendingVerify(null)
+    setCancelling(false)
+    setCancelFailed(false)
+    setElapsed(false)
     setOrdering(false)
     setPayOpen(true)
   }
 
+  const cancelPayment = async () => {
+    if (!orderId || cancelling) return
+    setCancelling(true)
+    setCancelFailed(false)
+    try {
+      const res = await authedFetch('/api/payments/cancel', {
+        method: 'POST',
+        session: true,
+        body: JSON.stringify({ orderId }),
+      })
+      const data = await res.json().catch(() => null)
+      if (data?.code === 'paid') {
+        setPayStatus('captured')
+        setReloadKey((k) => k + 1)
+        setCancelling(false)
+        return
+      }
+      if (!res.ok) {
+        setCancelFailed(true)
+        setCancelling(false)
+        return
+      }
+      setPicked([])
+      setTaken(false)
+      setElapsed(false)
+      setPayMode(null)
+      setOrderId(null)
+      setHoldExpiry(null)
+      setPayStatus(null)
+      setCheckoutBusy(false)
+      setCheckoutFailed(false)
+      setPendingVerify(null)
+      setOrderFailed(false)
+      setCancelling(false)
+      setReloadKey((k) => k + 1)
+      setPayOpen(false)
+    } catch {
+      setCancelFailed(true)
+      setCancelling(false)
+    }
+  }
+
   const closePay = () => {
+    if (orderId !== null && payStatus === 'created') {
+      void cancelPayment()
+      return
+    }
     if (orderId !== null || taken) {
       setPicked([])
       setTaken(false)
@@ -536,8 +613,16 @@ export function BookingScreen({
       })
       if (!res.ok) {
         const data = await res.json().catch(() => null)
-        if (data?.code === 'taken') setTaken(true)
-        else setOrderFailed(true)
+        if (data?.code === 'taken') {
+          setTaken(true)
+        } else if (data?.code === 'elapsed') {
+          setElapsed(true)
+          setPicked([])
+          setPayMode(null)
+          setReloadKey((k) => k + 1)
+        } else {
+          setOrderFailed(true)
+        }
         setOrdering(false)
         return
       }
@@ -613,7 +698,7 @@ export function BookingScreen({
     }
   }, [payment.provider, orderId, payStatus, holdExpiry])
 
-  const todayMin = new Date().getHours() * 60 + new Date().getMinutes()
+  const todayMin = venueMinutes()
 
   const pctAcross = (firstStart: string, lastEnd: string) => {
     const span = toMin(lastEnd) - toMin(firstStart)
@@ -1087,6 +1172,18 @@ export function BookingScreen({
                 <p className="mt-2 text-[13px] font-semibold leading-relaxed text-white/60">{copy.payDoneLabel}</p>
               </>
             )}
+            {orderId !== null && payStatus === 'created' && (
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={cancelPayment}
+                disabled={cancelling || checkoutBusy || capturing}
+                aria-disabled={cancelling || checkoutBusy || capturing}
+                className="mt-3 flex min-h-[46px] w-full items-center justify-center rounded-2xl bg-white/[0.04] px-4 text-[13px] font-extrabold text-white/65 ring-1 ring-white/10 transition-all hover:bg-white/[0.07] hover:text-white active:scale-[0.99] disabled:opacity-50"
+              >
+                {cancelling ? copy.payCancellingLabel : copy.payCancelLabel}
+              </button>
+            )}
             {payment.provider === 'razorpay' && orderId !== null && payStatus === 'created' && !holdExpired && !taken && (
               <button
                 suppressHydrationWarning
@@ -1126,6 +1223,24 @@ export function BookingScreen({
             {taken && (
               <p role="alert" className="mt-3 rounded-2xl bg-amber-400/10 px-4 py-2.5 text-[13px] font-bold text-amber-200 ring-1 ring-amber-400/40">
                 {copy.payTakenLabel}
+              </p>
+            )}
+            {elapsed && (
+              <p role="alert" className="mt-3 rounded-2xl bg-amber-400/10 px-4 py-2.5 text-[13px] font-bold text-amber-200 ring-1 ring-amber-400/40">
+                {copy.payElapsedLabel}
+              </p>
+            )}
+            {cancelFailed && (
+              <p role="alert" className="mt-3 rounded-2xl bg-red/10 px-4 py-2.5 text-[13px] font-bold text-red-200 ring-1 ring-red/40">
+                {copy.payFailedLabel}{' '}
+                <button
+                  suppressHydrationWarning
+                  type="button"
+                  onClick={cancelPayment}
+                  className="underline underline-offset-2"
+                >
+                  {copy.retryLabel}
+                </button>
               </p>
             )}
             {dev && payment.provider === 'mock' && payStatus === 'created' && (

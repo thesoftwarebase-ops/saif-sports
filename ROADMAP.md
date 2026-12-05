@@ -62,8 +62,17 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   `/api/payments/callback` redirect so successful payments land on the receipt. A real
   test-mode Mastercard payment (test card + OTP) completed end to end and marked the booking
   paid. Test-mode UPI QR is not scannable by real UPI apps; use Cards or the test UPI ID.
-- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **204/204 tests across
-  37 files**, and green `build:mock` + `build:prod` builds with **75 routes**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
+- **Cancel + venue clock (2026-12-05):** the payment sheet now has an explicit **Cancel
+  payment** action; closing the sheet or backdrop also cancels an unpaid order. New
+  `POST /api/payments/cancel` checks Razorpay for captured/authorised money first, then
+  releases the intent + holds through the same failed-capture path, so the slot returns to
+  free immediately. Slot/date decisions now use a fixed **Asia/Kolkata** venue clock on
+  server and client; Vercel running UTC no longer leaves 9 AM/8 AM bookable at 10 AM IST.
+  A slot becomes elapsed at its start minute, the board refreshes once a minute, and an
+  elapsed submit shows “That slot has already started” and clears the pick instead of
+  failing the sheet.
+- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **214/214 tests across
+  39 files**, and green `build:mock` + `build:prod` builds with **76 routes**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
   restore), event uploads + image compression on/off + the 6-photo cap + 3 reels/10s, an
   88-second source paused at exactly 10s, public carousel controls/inert slides, progressive
   asset loading (0 video tags and only covers on first paint), the silent 401/refresh retry,
@@ -73,7 +82,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   `name`, `email`, `phone` and `question` fields. Earlier Playwright coverage was green in
   prior passes: both staff doors, role redirects, admin/player CRUD, booking/payment
   pagination + filters, directory search, profile email/phone/password, mobile layouts and
-  no horizontal overflow. The production build now passes with **75 routes**.
+  no horizontal overflow. The production build now passes with **76 routes**.
 - **Site Config page CRUD complete (2026-12-04):** Home, About, Enquiry, Footer and Events
   are now real editors, not snapshots. Each has page-copy fields, live preview, dirty/reset/
   sticky save, required validation, toast feedback, CSRF/rate-limited/audited
@@ -125,7 +134,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   no mock/Atlas event or mock home data references `landscape-video-1` (the unused MP4 still
   sits in `public/videos/` and can be deleted on owner order), and no E2E test content
   remains. Home/About/Enquiry/Footer test edits were restored. A live public enquiry is in
-  the inbox and was left untouched. `tsc`, ESLint and **204/204 tests** are green.
+  the inbox and was left untouched. `tsc`, ESLint and **214/214 tests** are green.
 - **Still open (2026-12-05):** event **video** compression is not implemented (images only;
   videos keep the 10-second cap and upload as-is); owner should replace the default sample
   reels/photos with real event media. Password-viewing policy is still unresolved: the brief
@@ -2208,8 +2217,8 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   full/duplicate/webhook flow then passed against the deployed Vercel app. All
   temporary users/orders/bookings/payments were deleted. Payments is now **Live
   with the saved test keys** (`rzp_test_…`) so the owner can test Checkout on the
-  real domain; no real money moves until live keys replace them. **204/204 unit
-  tests across 37 files**, `tsc`, ESLint and both build modes (**75 routes**) are
+  real domain; no real money moves until live keys replace them. **214/214 unit
+  tests across 39 files**, `tsc`, ESLint and both build modes (**76 routes**) are
   green.
 
 ---
@@ -2246,7 +2255,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   the owner's Razorpay webhook pointing at `https://saif-sports.vercel.app`
   instead of `/api/payments/webhook`, plus the missing real-delivery proof.
   Media passed all 6 checks; WhatsApp accurately reported the current
-  `API access blocked` token. **204/204 tests across 37 files**, `tsc` and
+  `API access blocked` token. **214/214 tests across 39 files**, `tsc` and
   ESLint are green.
 
 ---
@@ -2269,5 +2278,32 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   (`₹1,000`), and the receipt page loaded. Test-mode QR is deliberately not
   scannable by real UPI apps; use Cards, Netbanking or the test UPI ID
   `success@razorpay`.
-- **Tests.** Added `reconcile-route` and `payment-callback` coverage; **204/204
-  tests across 37 files**, `tsc`, ESLint and `build:prod` (**75 routes**) pass.
+- **Tests.** Added `reconcile-route` and `payment-callback` coverage; **214/214
+  tests across 39 files**, `tsc`, ESLint and `build:prod` (**76 routes**) pass.
+
+---
+
+### 2026-12-05 - Cancel payment + IST venue clock
+
+- **Cancel is explicit.** A **Cancel payment** button sits under the order id
+  while the order is unpaid. The sheet X/backdrop also cancels. The button is
+  enabled after Checkout closes (with a fallback that detects an iframe that
+  disappeared without `ondismiss`).
+- **Safe release.** `POST /api/payments/cancel` verifies player ownership,
+  asks Razorpay for the order's payments, and refuses to cancel if anything is
+  captured or authorised. Otherwise it runs the failed-capture path: intent +
+  holds are deleted and the slot returns to free immediately. Verified:
+  `holds 1 → 0`, availability `free`, and the UI button worked on a resumed
+  hold.
+- **Venue clock.** New `lib/venue-time.js` uses `Asia/Kolkata` explicitly for
+  today, minutes, date add and elapsed checks. Quote, availability, player
+  dashboard, Pending and booking UI all use it. Vercel UTC can no longer make
+  9 AM/8 AM slots look bookable at 10 AM IST.
+- **Boundary UX.** A same-day slot is elapsed at its start minute. The board
+  refreshes every 60 seconds while the pay sheet is closed; if a selected slot
+  expires before submit, the sheet shows `payElapsedLabel`, clears the pick and
+  refreshes instead of failing. At 09:59 the 10:00 slot is free; at 10:00 it is
+  past.
+- **Proof.** Browser availability check returned **zero past slots still
+  free**; cancel route and button both released a real Atlas hold. **214/214
+  tests across 39 files**, `tsc`, ESLint and `build:prod` (**76 routes**) pass.

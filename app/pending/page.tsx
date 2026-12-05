@@ -3,6 +3,7 @@ import { ShieldCheck, Wallet } from 'lucide-react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getUi } from '@/data/site'
+import { venueToday } from '@/lib/venue-time.js'
 import {
   type PlayerOrderCopy,
   type PlayerOrderRow,
@@ -42,8 +43,7 @@ export default async function PendingPage({
   // Last 10 digits so old 10-digit and +91 booking rows both match.
   const phoneTerm = session.user.phone.replace(/\D/g, '').slice(-10)
   const orders = await listOrdersForStaff({ term: phoneTerm, player: true })
-  const now = new Date()
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const today = venueToday()
   const view = playerOrderView(orders.items as PlayerOrderRow[], today)
 
   const lists: Record<PlayerFilter, PlayerOrderRow[]> = {
