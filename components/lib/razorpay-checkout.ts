@@ -44,6 +44,7 @@ interface RazorpayOptions {
   name: string
   description?: string
   order_id: string
+  callback_url?: string
   handler: (response: RazorpaySuccessResponse) => void
   prefill?: { name?: string; contact?: string; email?: string }
   notes?: Record<string, string>
@@ -149,6 +150,7 @@ export async function openRazorpayCheckout({
     name: brandName,
     description,
     order_id: order.id,
+    callback_url: `${window.location.origin}/api/payments/callback`,
     handler: (response) => {
       settled = true
       onSuccess(response)
@@ -170,6 +172,43 @@ export async function openRazorpayCheckout({
     if (!settled) onFailure?.(response)
   })
   checkout.open()
+}
+
+/**
+ * Pull fallback. Safe to call repeatedly: the server asks Razorpay for the
+ * order's payments and only applies an already-captured one, idempotently.
+ */
+export async function reconcileRazorpayOrder(orderId: string): Promise<{
+  ok: boolean
+  status: 'captured' | 'pending' | 'none'
+  code?: string
+  applied?: number
+}> {
+  try {
+    const res = await authedFetch('/api/payments/reconcile', {
+      method: 'POST',
+      session: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId }),
+    })
+    const data = (await res.json().catch(() => null)) as
+      | { ok?: boolean; status?: string; code?: string; applied?: number }
+      | null
+    if (res.ok && data?.ok === true && (data.status === 'captured' || data.status === 'pending')) {
+      return {
+        ok: true,
+        status: data.status,
+        applied: typeof data.applied === 'number' ? data.applied : undefined,
+      }
+    }
+    return {
+      ok: false,
+      status: 'none',
+      code: typeof data?.code === 'string' ? data.code : undefined,
+    }
+  } catch {
+    return { ok: false, status: 'none' }
+  }
 }
 
 export async function verifyRazorpayCheckout(response: RazorpaySuccessResponse): Promise<{

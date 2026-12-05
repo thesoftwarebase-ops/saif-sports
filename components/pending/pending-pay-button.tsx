@@ -8,12 +8,13 @@
  * never a second charge.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import {
   openRazorpayCheckout,
+  reconcileRazorpayOrder,
   verifyRazorpayCheckout,
   type PaymentCheckoutConfig,
   type RazorpaySuccessResponse,
@@ -52,6 +53,34 @@ export function PendingPayButton({
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null)
   const [pendingVerify, setPendingVerify] = useState<RazorpaySuccessResponse | null>(null)
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+
+  useEffect(() => {
+    if (payment.provider !== 'razorpay' || !createdOrderId) return
+    let live = true
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const deadline = Date.now() + 5 * 60 * 1000
+    const tick = async () => {
+      if (!live) return
+      const outcome = await reconcileRazorpayOrder(createdOrderId)
+      if (!live) return
+      if (outcome.ok && outcome.status === 'captured') {
+        setPendingVerify(null)
+        router.refresh()
+        return
+      }
+      if (outcome.ok && outcome.code) {
+        setState('failed')
+        return
+      }
+      if (Date.now() >= deadline) return
+      timer = setTimeout(tick, 7000)
+    }
+    timer = setTimeout(tick, 5000)
+    return () => {
+      live = false
+      if (timer) clearTimeout(timer)
+    }
+  }, [payment.provider, createdOrderId, router])
 
   const verify = async (response: RazorpaySuccessResponse) => {
     setState('working')

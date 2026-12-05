@@ -15,6 +15,7 @@ import { ArrowLeft, Check, Loader2, X } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import {
   openRazorpayCheckout,
+  reconcileRazorpayOrder,
   verifyRazorpayCheckout,
   type PaymentCheckoutConfig,
   type RazorpaySuccessResponse,
@@ -171,7 +172,7 @@ export function BookingScreen({
   const [part, setPart] = useState<'twilight' | 'morning' | 'noon' | 'evening' | null>(null)
   const [info, setInfo] = useState<{ courtName: string; start: string; end: string; price: number; status: string; note: string | null } | null>(null)
   const [payOpen, setPayOpen] = useState(false)
-  const [payMode, setPayMode] = useState<'advance' | 'full'>('advance')
+  const [payMode, setPayMode] = useState<'advance' | 'full' | null>(null)
   const [ordering, setOrdering] = useState(false)
   const [orderFailed, setOrderFailed] = useState(false)
   const [orderId, setOrderId] = useState<string | null>(null)
@@ -334,7 +335,7 @@ export function BookingScreen({
   const quote = quoteForSlots(pickedSlots.map((s) => ({ pricePaise: s.pricePaise, advancePercent: s.advancePercent })))
   const total = quote.totalPaise
   const advance = quote.advancePaise
-  const dueNow = payMode === 'advance' ? advance : total
+  const dueNow = payMode === null ? 0 : payMode === 'advance' ? advance : total
   const dayFmt = date ? fmtDay(date) : null
   const rangeStr =
     pickedSlots.length > 0
@@ -347,6 +348,7 @@ export function BookingScreen({
   const openPay = () => {
     setOrderFailed(false)
     setTaken(false)
+    setPayMode(null)
     setOrderId(null)
     setHoldExpiry(null)
     setNowTick(Date.now())
@@ -406,7 +408,7 @@ export function BookingScreen({
     if (orderId !== null || taken) {
       setPicked([])
       setTaken(false)
-      setPayMode('advance')
+      setPayMode(null)
       setReloadKey((k) => k + 1)
     }
     setHoldExpiry(null)
@@ -515,7 +517,7 @@ export function BookingScreen({
   }
 
   const startOrder = async () => {
-    if (ordering) return
+    if (ordering || payMode === null) return
     setOrdering(true)
     setOrderFailed(false)
     try {
@@ -579,6 +581,37 @@ export function BookingScreen({
     }, 1400)
     return () => clearTimeout(t)
   }, [payStatus, payMode, total, advance, orderId, router])
+
+  useEffect(() => {
+    if (payment.provider !== 'razorpay' || !orderId || payStatus !== 'created') return
+    let live = true
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const tick = async () => {
+      if (!live) return
+      const outcome = await reconcileRazorpayOrder(orderId)
+      if (!live) return
+      if (outcome.ok && outcome.status === 'captured') {
+        setPendingVerify(null)
+        setPayStatus('captured')
+        setReloadKey((k) => k + 1)
+        return
+      }
+      if (outcome.ok && outcome.code) {
+        setTaken(true)
+        setPayStatus('failed')
+        setReloadKey((k) => k + 1)
+        return
+      }
+      const left = holdExpiry !== null ? holdExpiry - Date.now() : 0
+      if (left <= 0) return
+      timer = setTimeout(tick, 7000)
+    }
+    timer = setTimeout(tick, 5000)
+    return () => {
+      live = false
+      if (timer) clearTimeout(timer)
+    }
+  }, [payment.provider, orderId, payStatus, holdExpiry])
 
   const todayMin = new Date().getHours() * 60 + new Date().getMinutes()
 
@@ -1001,25 +1034,31 @@ export function BookingScreen({
               </button>
             </div>
 
-            <div className="mt-3 rounded-2xl bg-red/[0.08] px-4 py-4 text-center ring-1 ring-red/30">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/50">
-                {payMode === 'advance' ? copy.payAdvanceLabel : copy.payFullLabel}
+            {payMode === null ? (
+              <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-3 text-center text-[12px] font-bold leading-relaxed text-white/45 ring-1 ring-white/10">
+                {copy.payHelp}
               </p>
-              <p className="mt-1 text-4xl font-black tracking-tight text-white tabular-nums">{inr(dueNow)}</p>
-              <p className="mt-2 flex items-center justify-center gap-2.5 text-[12px] font-bold text-white/50 tabular-nums">
-                <span>
-                  {copy.payTotalLabel} {inr(total)}
-                </span>
-                {payMode === 'advance' && total - dueNow > 0 && (
-                  <>
-                    <span aria-hidden className="h-3 w-px bg-white/15" />
-                    <span>
-                      {copy.payBalanceLabel} {inr(total - dueNow)}
-                    </span>
-                  </>
-                )}
-              </p>
-            </div>
+            ) : (
+              <div className="mt-3 rounded-2xl bg-red/[0.08] px-4 py-4 text-center ring-1 ring-red/30">
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/50">
+                  {payMode === 'advance' ? copy.payAdvanceLabel : copy.payFullLabel}
+                </p>
+                <p className="mt-1 text-4xl font-black tracking-tight text-white tabular-nums">{inr(dueNow)}</p>
+                <p className="mt-2 flex items-center justify-center gap-2.5 text-[12px] font-bold text-white/50 tabular-nums">
+                  <span>
+                    {copy.payTotalLabel} {inr(total)}
+                  </span>
+                  {payMode === 'advance' && total - dueNow > 0 && (
+                    <>
+                      <span aria-hidden className="h-3 w-px bg-white/15" />
+                      <span>
+                        {copy.payBalanceLabel} {inr(total - dueNow)}
+                      </span>
+                    </>
+                  )}
+                </p>
+              </div>
+            )}
 
             {orderId !== null && payStatus !== 'captured' && holdLeftMs !== null && !holdExpired && (
               <p
@@ -1146,12 +1185,12 @@ export function BookingScreen({
                   suppressHydrationWarning
                   type="button"
                   onClick={startOrder}
-                  disabled={ordering}
-                  aria-disabled={ordering}
-                  className="flex min-h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-red px-5 text-[15px] font-black tracking-tight text-white shadow-[0_10px_35px_rgba(220,38,38,0.5)] transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+                  disabled={ordering || payMode === null}
+                  aria-disabled={ordering || payMode === null}
+                  className="flex min-h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-red px-5 text-[15px] font-black tracking-tight text-white shadow-[0_10px_35px_rgba(220,38,38,0.5)] transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span>{copy.payNowLabel}</span>
-                  <span className="tabular-nums">{inr(dueNow)}</span>
+                  {payMode !== null && <span className="tabular-nums">{inr(dueNow)}</span>}
                 </button>
               </div>
             )}

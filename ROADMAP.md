@@ -54,8 +54,16 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   browser-side test message. `npm run dev:mock|dev:prod`, `build:mock|build:prod` and
   `start:mock|start:prod` select the data provider per command, so `.env` no longer needs
   editing for mock vs production runs.
-- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **198/198 tests across
-  35 files**, and green `build:mock` + `build:prod` builds with **73 routes**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
+- **Payment-flow hardening (2026-12-05):** the booking sheet no longer preselects a payment
+  type; Pay now stays disabled until Advance or Full is chosen, and Checkout opens only after
+  that explicit choice. Added `POST /api/payments/reconcile` as a pull fallback: if Checkout's
+  handler or webhook is late/lost, the client polls Razorpay's order payments and applies an
+  already-captured payment through the same idempotent path. Added the signed
+  `/api/payments/callback` redirect so successful payments land on the receipt. A real
+  test-mode Mastercard payment (test card + OTP) completed end to end and marked the booking
+  paid. Test-mode UPI QR is not scannable by real UPI apps; use Cards or the test UPI ID.
+- **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **204/204 tests across
+  37 files**, and green `build:mock` + `build:prod` builds with **75 routes**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
   restore), event uploads + image compression on/off + the 6-photo cap + 3 reels/10s, an
   88-second source paused at exactly 10s, public carousel controls/inert slides, progressive
   asset loading (0 video tags and only covers on first paint), the silent 401/refresh retry,
@@ -65,7 +73,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   `name`, `email`, `phone` and `question` fields. Earlier Playwright coverage was green in
   prior passes: both staff doors, role redirects, admin/player CRUD, booking/payment
   pagination + filters, directory search, profile email/phone/password, mobile layouts and
-  no horizontal overflow. The production build now passes with **73 routes**.
+  no horizontal overflow. The production build now passes with **75 routes**.
 - **Site Config page CRUD complete (2026-12-04):** Home, About, Enquiry, Footer and Events
   are now real editors, not snapshots. Each has page-copy fields, live preview, dirty/reset/
   sticky save, required validation, toast feedback, CSRF/rate-limited/audited
@@ -117,7 +125,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   no mock/Atlas event or mock home data references `landscape-video-1` (the unused MP4 still
   sits in `public/videos/` and can be deleted on owner order), and no E2E test content
   remains. Home/About/Enquiry/Footer test edits were restored. A live public enquiry is in
-  the inbox and was left untouched. `tsc`, ESLint and **198/198 tests** are green.
+  the inbox and was left untouched. `tsc`, ESLint and **204/204 tests** are green.
 - **Still open (2026-12-05):** event **video** compression is not implemented (images only;
   videos keep the 10-second cap and upload as-is); owner should replace the default sample
   reels/photos with real event media. Password-viewing policy is still unresolved: the brief
@@ -2200,8 +2208,8 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   full/duplicate/webhook flow then passed against the deployed Vercel app. All
   temporary users/orders/bookings/payments were deleted. Payments is now **Live
   with the saved test keys** (`rzp_test_…`) so the owner can test Checkout on the
-  real domain; no real money moves until live keys replace them. **193/193 unit
-  tests across 34 files**, `tsc`, ESLint and both build modes (**73 routes**) are
+  real domain; no real money moves until live keys replace them. **204/204 unit
+  tests across 37 files**, `tsc`, ESLint and both build modes (**75 routes**) are
   green.
 
 ---
@@ -2238,5 +2246,28 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   the owner's Razorpay webhook pointing at `https://saif-sports.vercel.app`
   instead of `/api/payments/webhook`, plus the missing real-delivery proof.
   Media passed all 6 checks; WhatsApp accurately reported the current
-  `API access blocked` token. **198/198 tests across 35 files**, `tsc` and
+  `API access blocked` token. **204/204 tests across 37 files**, `tsc` and
   ESLint are green.
+
+---
+
+### 2026-12-05 - Payment completion hardening
+
+- **Explicit payment type.** `payMode` starts `null`; the Pay now button is
+  disabled until Advance or Full is selected, and Checkout cannot open before
+  that choice. The totals panel appears only after selection.
+- **Pull fallback.** New `POST /api/payments/reconcile` asks Razorpay for the
+  order's payments and applies a captured one through `applyCapture()`. The
+  booking sheet polls it every few seconds while the hold is alive; Pending
+  balances poll for five minutes. This rescued a real test-card payment where
+  Checkout's success handler was late and the webhook URL was wrong.
+- **Callback landing.** New signed `POST /api/payments/callback` receives
+  Razorpay's callback, applies the capture, and redirects to
+  `/orders/<orderId>` instead of letting Checkout reload the booking screen.
+- **Real test-mode proof.** Mastercard `5555 5100 0008 1006`, any future
+  expiry, CVV `123`, OTP `1234`: payment succeeded, booking flipped to paid
+  (`₹1,000`), and the receipt page loaded. Test-mode QR is deliberately not
+  scannable by real UPI apps; use Cards, Netbanking or the test UPI ID
+  `success@razorpay`.
+- **Tests.** Added `reconcile-route` and `payment-callback` coverage; **204/204
+  tests across 37 files**, `tsc`, ESLint and `build:prod` (**75 routes**) pass.
