@@ -23,9 +23,10 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ## Current status — 2026-12-05
 
-- **Working tree:** the Razorpay Checkout pass is on top of **`858bf44`** (the Super-Admin
-  Enquiries inbox + browser-side Web3Forms delivery), which itself sits on the Site Config
-  page CRUD, Events media system, and cross-cutting auth/chrome/money/ImageKit fixes. The
+- **Working tree:** the Razorpay Checkout pass is committed on top of **`858bf44`** (the
+  Super-Admin Enquiries inbox + browser-side Web3Forms delivery), which itself sits on the
+  Site Config page CRUD, Events media system, and cross-cutting auth/chrome/money/ImageKit
+  fixes. The
   dev server is running at `http://localhost:3000` after a restart cleared a stale Turbopack
   module namespace (Next may respawn the listener, so treat the PID as ephemeral).
   **Deployment:** `https://saif-sports.vercel.app` is live and Atlas is connected; it uses
@@ -2183,7 +2184,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   button.
 - **Proof.** Test-key E2E against Atlas passed: Razorpay order creation, full
   payment, duplicate verify, duplicate webhook, advance + balance payment,
-  browser Checkout open/dismiss, and the Mock booking + Pending flows. All
-  temporary users/orders/bookings/payments were deleted and Payments was
-  restored to Mock. **188/188 unit tests across 33 files**, `tsc`, ESLint and
-  `next build` (**73 routes**) are green.
+  browser Checkout open/dismiss, and the Mock booking + Pending flows. The same
+  full/duplicate/webhook flow then passed against the deployed Vercel app. All
+  temporary users/orders/bookings/payments were deleted. Payments is now **Live
+  with the saved test keys** (`rzp_test_…`) so the owner can test Checkout on the
+  real domain; no real money moves until live keys replace them. **188/188 unit
+  tests across 33 files**, `tsc`, ESLint and `next build` (**73 routes**) are
+  green.
