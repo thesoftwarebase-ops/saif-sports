@@ -49,6 +49,11 @@ interface RazorpayOptions {
   prefill?: { name?: string; contact?: string; email?: string }
   notes?: Record<string, string>
   theme?: { color?: string }
+  config?: {
+    display: {
+      hide?: Array<{ method: string; flows?: string[] }>
+    }
+  }
   modal?: { ondismiss?: () => void; escape?: boolean; backdropclose?: boolean }
 }
 
@@ -122,6 +127,7 @@ export async function openRazorpayCheckout({
   order,
   description,
   player,
+  signal,
   onSuccess,
   onFailure,
   onDismiss,
@@ -131,12 +137,14 @@ export async function openRazorpayCheckout({
   order: RazorpayCheckoutOrder
   description?: string
   player?: { name?: string; phone?: string }
+  signal?: AbortSignal
   onSuccess: (response: RazorpaySuccessResponse) => void
   onFailure?: (response: RazorpayFailureResponse) => void
   onDismiss?: () => void
-}): Promise<void> {
+}): Promise<{ close: () => void } | null> {
   if (!keyId) throw new Error('missing-key')
   await loadRazorpayCheckout()
+  if (signal?.aborted) return null
   const Razorpay = window.Razorpay
   if (!Razorpay) throw new Error('checkout-unavailable')
 
@@ -161,6 +169,11 @@ export async function openRazorpayCheckout({
     },
     notes: { orderId: order.id },
     theme: { color: '#dc2626' },
+    // Razorpay test-mode QR encodes a sandbox VPA that real UPI apps reject.
+    // Hide only the QR flow for test keys; live keys keep the real UPI QR.
+    ...(keyId.startsWith('rzp_test_')
+      ? { config: { display: { hide: [{ method: 'upi', flows: ['qr'] }] } } }
+      : {}),
     modal: {
       ondismiss: () => {
         if (!settled) onDismiss?.()
@@ -171,7 +184,9 @@ export async function openRazorpayCheckout({
   checkout.on('payment.failed', (response) => {
     if (!settled) onFailure?.(response)
   })
+  if (signal?.aborted) return null
   checkout.open()
+  return { close: () => checkout.close() }
 }
 
 /**

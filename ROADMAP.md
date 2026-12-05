@@ -71,6 +71,13 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   A slot becomes elapsed at its start minute, the board refreshes once a minute, and an
   elapsed submit shows “That slot has already started” and clears the pick instead of
   failing the sheet.
+- **Cancel race + test QR (2026-12-05):** closing/cancelling while `checkout.js` is still
+  loading no longer reopens the gateway. Each launch has an `AbortController`; cancel/close
+  aborts it, and the stored Razorpay instance is closed if it already exists. Test-mode UPI
+  QR is now hidden in Checkout (its sandbox VPA is rejected by real UPI apps), leaving
+  Cards/Netbanking/Wallet for testing; live keys keep the real UPI QR. Verified with the
+  script deliberately blocked: after cancel the intent/holds were 0 and no visible gateway
+  opened (only a hidden 0×0 preload iframe).
 - **Verified (2026-12-05):** `tsc --noEmit` clean, `eslint .` clean, **214/214 tests across
   39 files**, and green `build:mock` + `build:prod` builds with **76 routes**. Playwright covered the new Home/About/Enquiry/Events CRUD editors (save,
   restore), event uploads + image compression on/off + the 6-photo cap + 3 reels/10s, an
@@ -2307,3 +2314,22 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - **Proof.** Browser availability check returned **zero past slots still
   free**; cancel route and button both released a real Atlas hold. **214/214
   tests across 39 files**, `tsc`, ESLint and `build:prod` (**76 routes**) pass.
+
+---
+
+### 2026-12-05 - Checkout abort race + test-mode QR
+
+- **Cancel race fixed.** If the sheet is closed/cancelled while
+  `checkout.js` is still loading, the pending `open()` is aborted. The
+  Razorpay instance is also stored so an already-open modal can be closed.
+  Reproduced by blocking the script: order → X cancel → release script.
+  Before: visible gateway reopened. After: intent/holds 0 and no visible
+  gateway (only Razorpay's hidden 0×0 preload iframe).
+- **Test-mode QR hidden.** Razorpay's test QR encodes a sandbox VPA that real
+  UPI apps reject as invalid. Checkout now hides the UPI QR flow when the key
+  starts `rzp_test_`; Cards/Netbanking/Wallet remain. Live keys are unchanged
+  and keep the real UPI QR. Verified in-browser: test Checkout shows Cards,
+  no `UPI QR`/`Scan the QR`.
+- **Tests.** **214/214 tests across 39 files**, `tsc`, ESLint and
+  `build:prod` (**76 routes**) pass. The live QR limitation is Razorpay test
+  mode, not app code; a real QR needs live keys and UPI/QR enabled.

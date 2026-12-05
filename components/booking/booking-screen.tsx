@@ -112,6 +112,8 @@ function fmtDay(iso: string) {
   }
 }
 
+const nowMs = () => Date.now()
+
 function toMin(t: string) {
   const [h, m] = t.split(':').map(Number)
   return h! * 60 + m!
@@ -221,6 +223,31 @@ export function BookingScreen({
   const router = useRouter()
   const rails = useRef(new Map<string, HTMLDivElement | null>())
   const ticking = useRef(false)
+  const checkoutAbort = useRef<AbortController | null>(null)
+  const checkoutHandle = useRef<{ close: () => void } | null>(null)
+
+  const abortCheckout = () => {
+    checkoutAbort.current?.abort()
+    checkoutAbort.current = null
+    try {
+      checkoutHandle.current?.close()
+    } catch {
+      // The gateway may already be closed; nothing else to do.
+    }
+    checkoutHandle.current = null
+    setCheckoutBusy(false)
+  }
+
+  useEffect(() => {
+    return () => {
+      checkoutAbort.current?.abort()
+      try {
+        checkoutHandle.current?.close()
+      } catch {
+        // Ignore teardown races.
+      }
+    }
+  }, [])
 
   const PARTS = [
     { id: 'twilight', from: 0, to: 6 },
@@ -371,12 +398,13 @@ export function BookingScreen({
       : ''
 
   const openPay = () => {
+    abortCheckout()
     setOrderFailed(false)
     setTaken(false)
     setPayMode(null)
     setOrderId(null)
     setHoldExpiry(null)
-    setNowTick(Date.now())
+    setNowTick(nowMs())
     setOrdering(false)
     setPayStatus(null)
     setCaptureFailed(false)
@@ -393,7 +421,8 @@ export function BookingScreen({
   }
 
   const resumePay = (orderId: string) => {
-    // Your own hold survived the sheet closing — reopen payment on the
+    abortCheckout()
+    // Your own hold survived the sheet closing - reopen payment on the
     // live order instead of minting a second reserve on the same slots.
     const keys: string[] = []
     const lines: Array<{ pricePaise: number; advancePercent: number }> = []
@@ -437,6 +466,7 @@ export function BookingScreen({
 
   const cancelPayment = async () => {
     if (!orderId || cancelling) return
+    abortCheckout()
     setCancelling(true)
     setCancelFailed(false)
     try {
@@ -478,6 +508,7 @@ export function BookingScreen({
   }
 
   const closePay = () => {
+    abortCheckout()
     if (orderId !== null && payStatus === 'created') {
       void cancelPayment()
       return
@@ -556,16 +587,22 @@ export function BookingScreen({
       setCheckoutFailed(true)
       return
     }
+    abortCheckout()
+    const controller = new AbortController()
+    checkoutAbort.current = controller
     setCheckoutBusy(true)
     setCheckoutFailed(false)
     try {
-      await openRazorpayCheckout({
+      const handle = await openRazorpayCheckout({
         keyId: payment.keyId,
         brandName: checkoutName,
         order,
         description: copy.payTitle,
         player,
+        signal: controller.signal,
         onSuccess: (response) => {
+          checkoutAbort.current = null
+          checkoutHandle.current = null
           setCheckoutBusy(false)
           setPendingVerify(null)
           void verifyPayment(response)
@@ -575,10 +612,18 @@ export function BookingScreen({
           setCheckoutFailed(true)
         },
         onDismiss: () => {
+          checkoutAbort.current = null
+          checkoutHandle.current = null
           setCheckoutBusy(false)
         },
       })
+      if (controller.signal.aborted) {
+        handle?.close()
+        return
+      }
+      checkoutHandle.current = handle
     } catch {
+      if (controller.signal.aborted) return
       setCheckoutBusy(false)
       setCheckoutFailed(true)
     }
@@ -638,10 +683,10 @@ export function BookingScreen({
       setOrderId(id)
       setOrderAmountPaise(amount)
       setOrderCurrency(currency)
-      const fallback = Date.now() + copy.expiryMinutes * 60000
+      const fallback = nowMs() + copy.expiryMinutes * 60000
       const stamp = typeof data.holdExpiresAt === 'string' ? new Date(data.holdExpiresAt).getTime() : NaN
       setHoldExpiry(Number.isFinite(stamp) ? stamp : fallback)
-      setNowTick(Date.now())
+      setNowTick(nowMs())
       setPayStatus('created')
       setOrdering(false)
       if (payment.provider === 'razorpay') void launchCheckout({ id, amount, currency })
