@@ -23,16 +23,17 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ## Current status — 2026-12-06
 
-- **Admin door + profile (2026-12-06):** `/admin/login` now has its own split layout — the
-  existing phone + password form on the left, a live Admin-context panel on the right, a fixed
-  `+91` phone prefix, cross-door links (Super-Admin / player), and a back-to-site link. All copy
-  comes from the `admin-login` page document (new `aside`/`links` sections), so the Super-Admin
-  document stays untouched. `/admin/profile` is a read-only own-details page (name, phone,
-  role, joined, last login, account id, access note); password resets stay with a Super-Admin,
-  matching the brief's "nothing fancy". Admin-only Console/Profile tabs are now in the staff
-  chrome; Super-Admins do not see them. Verified with a temp Admin on the production build:
-  login → `/admin`, profile → correct details, both tabs visible; Super-Admin sees neither.
-  **230/230 tests across 41 files**, `tsc`, ESLint and `build:prod` (**76 routes**) pass.
+- **Admin door + profile (2026-12-06):** `/admin/login` stays the clean single-column staff
+  door — the existing phone + password form, a fixed `+91` prefix and paste normalization.
+  The added marketing panel, cross-door copy and back-link were removed on owner request.
+  `/admin/profile` is a read-only own-details page (name, phone, role, joined, last login,
+  account id, access note); password resets stay with a Super-Admin, matching the brief's
+  "nothing fancy". Admin-only Console/Profile tabs are now in the staff chrome; Super-Admins
+  do not see them. Verified with a temp Admin on the production build: login → `/admin`,
+  profile → correct details, both tabs visible; Super-Admin sees neither.
+  **229/229 tests across 41 files**, `tsc`, ESLint and `build:prod` (**76 routes**) pass.
+- **Scroll-progress line removed (2026-12-06):** the fixed top gradient tracker is gone from
+  the public pages on owner request; `ScrollStroke` and its layout mount were deleted.
 - **Working tree:** the Razorpay Checkout pass is committed on top of **`858bf44`** (the
   Super-Admin Enquiries inbox + browser-side Web3Forms delivery), which itself sits on the
   Site Config page CRUD, Events media system, and cross-cutting auth/chrome/money/ImageKit
@@ -327,9 +328,8 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 - **Feature-first plan (owner decision):** finish the functional app before live-key
   and launch work.
   1. Admin weekly calendar + Admin profile.
-     - ~~Admin login enhancement + Admin profile~~ **Done 2026-12-06** — split Admin door,
-       phone prefix/cross-door links, read-only own-details profile, Admin-only tabs.
-       Weekly calendar remains.
+     - ~~Admin login enhancement + Admin profile~~ **Done 2026-12-06** — clean Admin door
+       with phone prefix, read-only own-details profile, Admin-only tabs. Weekly calendar remains.
   2. Admin-specific `/admin/bookings`, `/admin/players`, `/admin/sports` routes.
   3. ~~Public-page content CRUD under Site Config + Events content.~~ **Done 2026-12-04** — Home/About/Enquiry/Footer/Events editors with live previews, APIs, schema validation, audit and mock + Atlas persistence.
   4. ~~Enquiries list~~ **Done 2026-12-05** (`/super-admin/enquiries` with statuses,
@@ -615,7 +615,8 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   Escape/backdrop/route-close, scroll-lock, focus return). Menu open/close labels added
   to `ui.navigation` (no hardcoded copy). **[ENG]**
 - **Scroll progress** (`components/ui/scroll-stroke.tsx`): bright track + vivid
-  glow-free gradient fill, re-seated under the taller bar (top-28). **[ENG]**
+  glow-free gradient fill, re-seated under the taller bar (top-28). **Removed
+  2026-12-06 on owner request** — the progress line is gone from the public pages. **[ENG]**
 - **Footer created** (`components/nav/footer.tsx`, ~513 lines — reverses the earlier
   no-footer stance on explicit owner order): enlarged raw logo, tagline removed
   (lives inside the mark), labeled Instagram/YouTube/Facebook pills with hand-drawn
@@ -2414,13 +2415,10 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 
 ### 2026-12-06 - Admin door + Admin profile
 
-- **Admin login.** `/admin/login` keeps the existing `SuperAdminLoginForm` (no fork) and
-  adds a two-column desktop layout: form on the left, an Admin-context panel on the right.
-  The panel comes from the new `admin-login` content `aside`/`links` sections, not JSX copy:
-  staff-only badge, three capabilities (bookings/pending, players, counter sales), password
-  reset help, session note, Super-Admin door, player door and back-to-site link. The Super-
-  Admin login document and parser stay unchanged; `getAdminLoginPage` merges the new sections
-  into older saved docs.
+- **Admin login.** `/admin/login` keeps the existing `SuperAdminLoginForm` (no fork) in the
+  original clean single-column layout. The marketing panel, cross-door copy and back-link
+  added in the first pass were removed on owner request; the Super-Admin login page and
+  content document are untouched.
 - **Phone field.** The Admin door now shows a fixed `+91` prefix and normalizes pasted
   `+91…` / `0…` input to ten local digits before the server's existing `normalizePhone`.
   The live test caught and fixed a `maxLength` paste truncation bug before shipping.
@@ -2431,9 +2429,9 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - **Chrome/tabs.** `staffTabs` gains Admin-only `Console` (`/admin`) and `Profile`
   (`/admin/profile`) entries; `TabList` now filters `adminOnly` and no longer lights the
   Console root on every `/admin/*` page. Admin tabs are invisible to Super-Admins.
-- **Content/schema sync.** `adminLoginPageSchema` extends the Super-Admin schema with the
-  new aside/links; `ui.staff.adminProfile` is merged from mock into stale Atlas UI docs.
+- **Content/schema sync.** `ui.staff.adminProfile` is merged from mock into stale Atlas UI
+  docs; the Admin door keeps using the shared staff-login schema, with no extra content keys.
 - **Verified:** production build login as a temp Admin landed on `/admin`; `/admin/profile`
   rendered the correct name, phone and both Admin tabs; a Super-Admin session showed neither
-  Admin tab. Temp Admin and audit rows were removed. **230/230 tests across 41 files**,
+  Admin tab. Temp Admin and audit rows were removed. **229/229 tests across 41 files**,
   `tsc`, ESLint and `build:prod` (**76 routes**) pass.

@@ -496,38 +496,6 @@ export const superAdminLoginPageSchema = z.object({
   outcome: superAdminLoginOutcomeSchema,
 })
 
-// Admin door adds a working-context panel. Kept separate so the existing
-// Super-Admin content document keeps parsing unchanged.
-export const adminLoginAsideSchema = z.object({
-  badge: z.string().max(100),
-  heading: z.string().max(200),
-  body: z.string().max(500),
-  items: z
-    .array(
-      z.object({
-        title: z.string().max(100),
-        body: z.string().max(300),
-      }),
-    )
-    .max(3),
-  helpLabel: z.string().max(100),
-  helpBody: z.string().max(300),
-  securityLabel: z.string().max(300),
-})
-
-export const adminLoginLinksSchema = z.object({
-  superAdminPrompt: z.string().max(100),
-  superAdminLabel: z.string().max(100),
-  playerPrompt: z.string().max(100),
-  playerLabel: z.string().max(100),
-  homeLabel: z.string().max(100),
-})
-
-export const adminLoginPageSchema = superAdminLoginPageSchema.extend({
-  aside: adminLoginAsideSchema,
-  links: adminLoginLinksSchema,
-})
-
 // Register page (stepped form: details → OTP → done).
 
 export const registerFormSchema = z.object({

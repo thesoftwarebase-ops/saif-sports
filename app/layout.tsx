@@ -7,7 +7,6 @@ import { BottomNav } from '@/components/nav/bottom-nav'
 import { AppTopBar } from '@/components/nav/app-topbar'
 import { StaffChrome, StaffSidebar } from '@/components/nav/staff-chrome'
 import { DashboardSidebar } from '@/components/nav/dashboard-sidebar'
-import { ScrollStroke } from '@/components/ui/scroll-stroke'
 import { Toaster } from '@/components/ui/toaster'
 import { SessionGuard } from '@/components/lib/session-guard'
 import { getSettings, getUi } from '@/data/site'
@@ -63,7 +62,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={jakarta.variable}>
       <body className="min-h-dvh bg-[#060f28] font-sans text-white antialiased">
-        <ScrollStroke />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-navy focus:px-4 focus:py-2 focus:text-white"

@@ -45,14 +45,12 @@ export function SuperAdminLoginForm({
   endpoint = '/api/super-admin/login',
   identifierKind = 'both',
   identifierPrefix = '',
-  autoFocus = false,
 }: {
   form: SuperAdminFormCopy
   outcome: SuperAdminOutcomeCopy
   endpoint?: string
   identifierKind?: 'both' | 'email' | 'phone'
   identifierPrefix?: string
-  autoFocus?: boolean
 }) {
   const router = useRouter()
   const dial = identifierKind === 'phone' ? identifierPrefix.trim() : ''
@@ -174,7 +172,6 @@ export function SuperAdminLoginForm({
                   value={identifier}
                   onChange={(e) => onIdentifierChange(e.target.value)}
                   placeholder={form.emailPlaceholder}
-                  autoFocus={autoFocus}
                   aria-invalid={Boolean(errors.identifier)}
                   aria-describedby={errors.identifier ? 'staff-identifier-error' : undefined}
                   suppressHydrationWarning
