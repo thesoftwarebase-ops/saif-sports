@@ -73,6 +73,7 @@ import {
   registerPageSchema,
   loginPageSchema,
   superAdminLoginPageSchema,
+  adminLoginPageSchema,
   uiSchema,
 } from './schemas.js'
 import { getDb, toPlain } from '../lib/db.js'
@@ -1292,16 +1293,27 @@ export async function getSuperAdminLoginPage() {
 }
 
 export async function getAdminLoginPage() {
+  const fallback = adminLoginPageSchema.parse(adminLoginPage)
   if (provider() === 'atlas') {
     try {
       const db = await getDb()
       const doc = await db.collection('siteContent').findOne({ slug: 'admin-login' })
-      if (doc) return superAdminLoginPageSchema.parse(toPlain(doc).page)
+      if (doc) {
+        const saved = toPlain(doc).page ?? {}
+        // The Admin door's side panel is newer than any saved document:
+        // merge it from the built-in copy instead of rejecting older rows.
+        return adminLoginPageSchema.parse({
+          ...fallback,
+          ...saved,
+          aside: saved.aside ?? fallback.aside,
+          links: saved.links ?? fallback.links,
+        })
+      }
     } catch {
       // Fall back to the built-in copy if the optional document is absent.
     }
   }
-  return superAdminLoginPageSchema.parse(adminLoginPage)
+  return fallback
 }
 
 export async function getEnquiries() {

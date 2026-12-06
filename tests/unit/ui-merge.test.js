@@ -25,4 +25,14 @@ describe('mergeUi', () => {
     custom.ui.tabs = custom.ui.tabs.slice(0, 1)
     expect(mergeUi(ui, custom.ui).tabs).toHaveLength(1)
   })
+
+  it('fills the new Admin profile copy into a stale Atlas doc', () => {
+    const stale = JSON.parse(JSON.stringify({ ui }))
+    delete stale.ui.staff.adminProfile
+    expect(() => uiSchema.parse(stale.ui)).toThrow()
+    const merged = mergeUi(ui, stale.ui)
+    expect(() => uiSchema.parse(merged)).not.toThrow()
+    expect(merged.staff.adminProfile.heading).toBe('Your profile')
+    expect(merged.staffTabs.some((tab) => tab.href === '/admin/profile' && tab.adminOnly === true)).toBe(true)
+  })
 })

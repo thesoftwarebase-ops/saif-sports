@@ -496,6 +496,38 @@ export const superAdminLoginPageSchema = z.object({
   outcome: superAdminLoginOutcomeSchema,
 })
 
+// Admin door adds a working-context panel. Kept separate so the existing
+// Super-Admin content document keeps parsing unchanged.
+export const adminLoginAsideSchema = z.object({
+  badge: z.string().max(100),
+  heading: z.string().max(200),
+  body: z.string().max(500),
+  items: z
+    .array(
+      z.object({
+        title: z.string().max(100),
+        body: z.string().max(300),
+      }),
+    )
+    .max(3),
+  helpLabel: z.string().max(100),
+  helpBody: z.string().max(300),
+  securityLabel: z.string().max(300),
+})
+
+export const adminLoginLinksSchema = z.object({
+  superAdminPrompt: z.string().max(100),
+  superAdminLabel: z.string().max(100),
+  playerPrompt: z.string().max(100),
+  playerLabel: z.string().max(100),
+  homeLabel: z.string().max(100),
+})
+
+export const adminLoginPageSchema = superAdminLoginPageSchema.extend({
+  aside: adminLoginAsideSchema,
+  links: adminLoginLinksSchema,
+})
+
 // Register page (stepped form: details → OTP → done).
 
 export const registerFormSchema = z.object({
@@ -840,9 +872,10 @@ export const uiSchema = z.object({
     z.object({
       href: z.string(),
       label: z.string().max(50),
-      icon: z.enum(['console', 'sports', 'bookings', 'money', 'players', 'enquiries', 'admins', 'superAdmins', 'settings', 'siteConfig']),
+      icon: z.enum(['console', 'sports', 'bookings', 'money', 'players', 'enquiries', 'admins', 'superAdmins', 'settings', 'siteConfig', 'profile']),
       mainOnly: z.boolean().optional(),
       superOnly: z.boolean().optional(),
+      adminOnly: z.boolean().optional(),
     }),
   ),
   staff: z.object({
@@ -853,6 +886,24 @@ export const uiSchema = z.object({
     adminHomeHeading: z.string().max(100),
     adminHomeBody: z.string().max(300),
     adminHomeOpenLabel: z.string().max(50),
+    adminProfile: z.object({
+      heading: z.string().max(100),
+      body: z.string().max(300),
+      backLabel: z.string().max(50),
+      detailsHeading: z.string().max(100),
+      nameLabel: z.string().max(50),
+      phoneLabel: z.string().max(50),
+      roleLabel: z.string().max(50),
+      roleValue: z.string().max(50),
+      joinedLabel: z.string().max(50),
+      lastLoginLabel: z.string().max(50),
+      neverSignedInLabel: z.string().max(100),
+      accountIdLabel: z.string().max(50),
+      accessHeading: z.string().max(100),
+      accessBody: z.string().max(300),
+      securityHeading: z.string().max(100),
+      securityBody: z.string().max(300),
+    }),
     menuOpenLabel: z.string().max(50),
     menuCloseLabel: z.string().max(50),
     drawerLabel: z.string().max(50),

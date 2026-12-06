@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   Trophy,
   UserCog,
+  UserRound,
   Users,
   X,
 } from 'lucide-react'
@@ -42,6 +43,7 @@ const ICONS = {
   superAdmins: ShieldCheck,
   settings: Settings,
   siteConfig: Globe2,
+  profile: UserRound,
 } as const
 
 export interface StaffTab {
@@ -50,6 +52,7 @@ export interface StaffTab {
   icon: keyof typeof ICONS
   mainOnly?: boolean
   superOnly?: boolean
+  adminOnly?: boolean
 }
 
 export interface StaffChromeCopy {
@@ -205,21 +208,25 @@ function TabList({
   pathname,
   main,
   superAdmin,
+  admin,
 }: {
   tabs: StaffTab[]
   pathname: string
   main: boolean
   superAdmin: boolean
+  admin: boolean
 }) {
   return (
     <>
       {tabs
-        .filter((tab) => (!tab.mainOnly || main) && (!tab.superOnly || superAdmin))
+        .filter((tab) => (!tab.mainOnly || main) && (!tab.superOnly || superAdmin) && (!tab.adminOnly || admin))
         .map(({ href, label, icon }) => {
         const Icon = ICONS[icon]
-        // The console root matches exactly only — prefix matching here
-        // would light it up on every staff page at once.
-        const active = pathname === href || (href !== '/super-admin' && pathname.startsWith(`${href}/`))
+        // The console roots match exactly only — prefix matching here
+        // would light them up on every staff page at once.
+        const active =
+          pathname === href ||
+          (!['/super-admin', '/admin'].includes(href) && pathname.startsWith(`${href}/`))
         return (
           <Link
             key={href}
@@ -324,6 +331,7 @@ export function StaffSidebar({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChro
           pathname={pathname}
           main={me?.main === true}
           superAdmin={me?.role === 'super-admin'}
+          admin={me?.role === 'admin'}
         />
       </nav>
       <span aria-hidden className="mx-2 mb-4 mt-4 block h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
@@ -455,6 +463,7 @@ export function StaffChrome({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChrom
               pathname={pathname}
               main={me?.main === true}
               superAdmin={me?.role === 'super-admin'}
+              admin={me?.role === 'admin'}
             />
           </nav>
           <div className="mt-auto px-4 pb-6 pt-4">

@@ -44,13 +44,18 @@ export function SuperAdminLoginForm({
   outcome,
   endpoint = '/api/super-admin/login',
   identifierKind = 'both',
+  identifierPrefix = '',
+  autoFocus = false,
 }: {
   form: SuperAdminFormCopy
   outcome: SuperAdminOutcomeCopy
   endpoint?: string
   identifierKind?: 'both' | 'email' | 'phone'
+  identifierPrefix?: string
+  autoFocus?: boolean
 }) {
   const router = useRouter()
+  const dial = identifierKind === 'phone' ? identifierPrefix.trim() : ''
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -60,6 +65,17 @@ export function SuperAdminLoginForm({
   const [slow, setSlow] = useState(false)
   const [failed, setFailed] = useState(false)
 
+  const onIdentifierChange = (raw: string) => {
+    if (!dial) {
+      setIdentifier(raw)
+      return
+    }
+    let digits = raw.replace(/\D/g, '')
+    if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2)
+    if (digits.length > 10 && digits.startsWith('0')) digits = digits.slice(1)
+    setIdentifier(digits.slice(0, 10))
+  }
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
@@ -67,7 +83,7 @@ export function SuperAdminLoginForm({
     const value = identifier.trim()
     const digits = value.replace(/\D/g, '')
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
-    const phoneOk = digits.length >= 10 && digits.length <= 15
+    const phoneOk = dial ? /^\d{10}$/.test(digits) : digits.length >= 10 && digits.length <= 15
     const validIdentifier =
       identifierKind === 'email' ? emailOk : identifierKind === 'phone' ? phoneOk : emailOk || phoneOk
     if (!value) next.identifier = form.requiredLabel
@@ -135,25 +151,41 @@ export function SuperAdminLoginForm({
             aria-hidden
             className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red/70 to-transparent"
           />
-          <form onSubmit={onSubmit} noValidate>
+          <form onSubmit={onSubmit} noValidate aria-busy={busy}>
             <label className="block">
               <span className="mb-1.5 block text-[13px] font-extrabold uppercase tracking-[0.14em] text-white/55">
                 {form.emailLabel}
               </span>
-              <input
-                type={identifierKind === 'email' ? 'email' : identifierKind === 'phone' ? 'tel' : 'text'}
-                name="identifier"
-                autoComplete={identifierKind === 'email' ? 'username' : identifierKind === 'phone' ? 'tel' : 'username'}
-                inputMode={identifierKind === 'email' ? 'email' : identifierKind === 'phone' ? 'tel' : 'text'}
-                enterKeyHint="next"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder={form.emailPlaceholder}
-                aria-invalid={Boolean(errors.identifier)}
-                suppressHydrationWarning
-                className={inputClass(Boolean(errors.identifier))}
-              />
-              {errors.identifier && <span className="mt-1.5 block text-[13px] font-bold text-red-300">{errors.identifier}</span>}
+              <span className="relative block">
+                {dial && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-y-0 left-0 flex w-14 items-center justify-center border-r border-white/10 text-[14px] font-extrabold tracking-wide text-white/55"
+                  >
+                    {dial}
+                  </span>
+                )}
+                <input
+                  type={identifierKind === 'email' ? 'email' : identifierKind === 'phone' ? 'tel' : 'text'}
+                  name="identifier"
+                  autoComplete={identifierKind === 'email' ? 'username' : identifierKind === 'phone' ? 'tel' : 'username'}
+                  inputMode={identifierKind === 'email' ? 'email' : identifierKind === 'phone' ? 'tel' : 'text'}
+                  enterKeyHint="next"
+                  value={identifier}
+                  onChange={(e) => onIdentifierChange(e.target.value)}
+                  placeholder={form.emailPlaceholder}
+                  autoFocus={autoFocus}
+                  aria-invalid={Boolean(errors.identifier)}
+                  aria-describedby={errors.identifier ? 'staff-identifier-error' : undefined}
+                  suppressHydrationWarning
+                  className={`${inputClass(Boolean(errors.identifier))} ${dial ? 'pl-[4.25rem]' : ''}`}
+                />
+              </span>
+              {errors.identifier && (
+                <span id="staff-identifier-error" className="mt-1.5 block text-[13px] font-bold text-red-300">
+                  {errors.identifier}
+                </span>
+              )}
             </label>
             <label className="mt-4 block">
               <span className="mb-1.5 block text-[13px] font-extrabold uppercase tracking-[0.14em] text-white/55">
@@ -169,6 +201,7 @@ export function SuperAdminLoginForm({
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={form.passwordPlaceholder}
                   aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? 'staff-password-error' : undefined}
                   suppressHydrationWarning
                   className={`${inputClass(Boolean(errors.password))} pr-14`}
                 />
@@ -183,7 +216,11 @@ export function SuperAdminLoginForm({
                   {showPassword ? <EyeOff aria-hidden className="h-5 w-5" /> : <Eye aria-hidden className="h-5 w-5" />}
                 </button>
               </span>
-              {errors.password && <span className="mt-1.5 block text-[13px] font-bold text-red-300">{errors.password}</span>}
+              {errors.password && (
+                <span id="staff-password-error" className="mt-1.5 block text-[13px] font-bold text-red-300">
+                  {errors.password}
+                </span>
+              )}
             </label>
 
             {formError && (
@@ -205,6 +242,7 @@ export function SuperAdminLoginForm({
             <button
               type="submit"
               disabled={busy}
+              aria-busy={busy}
               suppressHydrationWarning
               className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-b from-red to-[#a31212] px-8 text-[15px] font-bold text-white shadow-[0_10px_36px_rgba(220,38,38,0.55)] transition-all hover:scale-[1.01] hover:shadow-[0_10px_44px_rgba(220,38,38,0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
             >
