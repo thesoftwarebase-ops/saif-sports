@@ -29,9 +29,11 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   `/admin/profile` is a read-only own-details page (name, phone, role, joined, last login,
   account id, access note); password resets stay with a Super-Admin, matching the brief's
   "nothing fancy". Admin-only Console/Profile tabs are now in the staff chrome; Super-Admins
-  do not see them. Verified with a temp Admin on the production build: login → `/admin`,
-  profile → correct details, both tabs visible; Super-Admin sees neither.
-  **229/229 tests across 41 files**, `tsc`, ESLint and `build:prod` (**76 routes**) pass.
+  do not see them. Logout now returns each role to its own door: Admin → `/admin/login`,
+  Super-Admin → `/super-admin/login` (verified on the production build). Verified with a temp
+  Admin: login → `/admin`, profile → correct details, both tabs visible; Super-Admin sees
+  neither. **229/229 tests across 41 files**, `tsc`, ESLint and `build:prod` (**76 routes**)
+  pass.
 - **Scroll-progress line removed (2026-12-06):** the fixed top gradient tracker is gone from
   the public pages on owner request; `ScrollStroke` and its layout mount were deleted.
 - **Working tree:** the Razorpay Checkout pass is committed on top of **`858bf44`** (the
@@ -2429,9 +2431,13 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 - **Chrome/tabs.** `staffTabs` gains Admin-only `Console` (`/admin`) and `Profile`
   (`/admin/profile`) entries; `TabList` now filters `adminOnly` and no longer lights the
   Console root on every `/admin/*` page. Admin tabs are invisible to Super-Admins.
+- **Logout door.** The shared staff logout now routes by role: Admin → `/admin/login`,
+  Super-Admin → `/super-admin/login`; the pathname is only a first-paint fallback. Previously
+  every staff logout landed on the Super-Admin door.
 - **Content/schema sync.** `ui.staff.adminProfile` is merged from mock into stale Atlas UI
   docs; the Admin door keeps using the shared staff-login schema, with no extra content keys.
 - **Verified:** production build login as a temp Admin landed on `/admin`; `/admin/profile`
-  rendered the correct name, phone and both Admin tabs; a Super-Admin session showed neither
+  rendered the correct name, phone and both Admin tabs; Admin logout landed on `/admin/login`;
+  Super-Admin logout landed on `/super-admin/login`; a Super-Admin session showed neither
   Admin tab. Temp Admin and audit rows were removed. **229/229 tests across 41 files**,
   `tsc`, ESLint and `build:prod` (**76 routes**) pass.

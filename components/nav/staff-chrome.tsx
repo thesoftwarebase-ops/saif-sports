@@ -137,8 +137,9 @@ function useStaffMe(active: boolean) {
   return me
 }
 
-function useStaffLogout(copy: StaffChromeCopy) {
+function useStaffLogout(copy: StaffChromeCopy, role: string | undefined) {
   const router = useRouter()
+  const pathname = usePathname()
   const [busy, setBusy] = useState(false)
   const onLogout = async () => {
     if (busy) return
@@ -154,7 +155,12 @@ function useStaffLogout(copy: StaffChromeCopy) {
       // Nothing cached — nothing to clear.
     }
     toast.show({ title: copy.logoutToastTitle, body: copy.logoutToastBody, tone: 'success' })
-    router.push('/super-admin/login')
+    // Each door gets its own login. Role is authoritative; the path is a
+    // fallback for the first paint before /api/me answers.
+    const adminDoor =
+      role === 'admin' ||
+      (role !== 'super-admin' && (pathname === '/admin' || pathname.startsWith('/admin/')))
+    router.push(adminDoor ? '/admin/login' : '/super-admin/login')
   }
   return { onLogout, busy }
 }
@@ -302,7 +308,7 @@ export function StaffSidebar({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChro
     (pathname.startsWith('/admin/') && pathname !== '/admin/login')
 
   const me = useStaffMe(inStaff)
-  const { onLogout, busy } = useStaffLogout(copy)
+  const { onLogout, busy } = useStaffLogout(copy, me?.role)
 
   if (!inStaff) return null
 
@@ -362,7 +368,7 @@ export function StaffChrome({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChrom
     (pathname.startsWith('/admin/') && pathname !== '/admin/login')
 
   const me = useStaffMe(inStaff)
-  const { onLogout, busy } = useStaffLogout(copy)
+  const { onLogout, busy } = useStaffLogout(copy, me?.role)
   const [open, setOpen] = useState(false)
 
   // Drawer hygiene: Escape/backdrop close, scroll-lock, route-change close.
