@@ -3,6 +3,7 @@
 // question chosen at registration: phone → question → answer → new password.
 
 export const loginPage = {
+  backHomeLabel: 'Back to home',
   eyebrow: 'Welcome back',
   heading: 'Log in to play.',
   subheading: 'Your bookings, passes, and game history are waiting.',

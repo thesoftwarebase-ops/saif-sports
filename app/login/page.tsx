@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getLoginPage } from '@/data/site'
 import { LoginForm } from '@/components/login/login-form'
+import { LoginHomeButton } from '@/components/login/login-home-button'
 import { SectionEyebrow } from '@/components/ui/section-eyebrow'
 import { Reveal } from '@/components/ui/reveal'
 
@@ -28,6 +29,11 @@ export default async function LoginPage() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_35%_at_50%_0%,rgba(31,58,147,0.4),transparent_70%),radial-gradient(30%_25%_at_90%_40%,rgba(220,38,38,0.1),transparent_70%)]"
       />
       <div className="relative mx-auto max-w-2xl px-4 py-12 md:py-20">
+        <div className="mb-5">
+          <Reveal>
+            <LoginHomeButton label={page.backHomeLabel} />
+          </Reveal>
+        </div>
         <Reveal>
           <SectionEyebrow>{page.eyebrow}</SectionEyebrow>
         </Reveal>

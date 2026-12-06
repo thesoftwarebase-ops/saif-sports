@@ -2,6 +2,7 @@
 // Super-Admins sign in with email + password. Login-only, never self-created.
 
 export const superAdminLoginPage = {
+  backHomeLabel: 'Back to home',
   eyebrow: 'Super-Admin',
   heading: 'Super-admin login.',
   subheading: 'Sign in with your Super-Admin email and password.',
@@ -30,6 +31,7 @@ export const superAdminLoginPage = {
 }
 
 export const adminLoginPage = {
+  backHomeLabel: 'Back to home',
   eyebrow: 'Admin access',
   heading: 'Admin login.',
   subheading: 'Sign in with your phone number and password.',

@@ -450,6 +450,7 @@ export const loginForgotSchema = z.object({
 })
 
 export const loginPageSchema = z.object({
+  backHomeLabel: z.string().max(100).default('Back to home'),
   eyebrow: z.string().max(100),
   heading: z.string().max(200),
   subheading: z.string().max(500),
@@ -489,6 +490,7 @@ export const superAdminLoginOutcomeSchema = z.object({
 })
 
 export const superAdminLoginPageSchema = z.object({
+  backHomeLabel: z.string().max(100).default('Back to home'),
   eyebrow: z.string().max(100),
   heading: z.string().max(200),
   subheading: z.string().max(500),
