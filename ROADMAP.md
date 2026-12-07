@@ -2691,9 +2691,10 @@ roadmap's locked decisions.
     of reach. The console’s own pager was its inline copy — it is the
     same component now.
   - **The calendar pages the day and the pending list** — 8 order cards
-    for the selected day, 10 for the all-pending list. The page belongs
-    to the day, so picking another day starts again at page one; the
-    page change scrolls back to the list.
+    for the selected day, **5 for the all-pending list** (owner ruling:
+    five a page, so the pager shows as soon as the debts pass five). The
+    page belongs to the day, so picking another day starts again at page
+    one; the page change scrolls back to the list.
   - **One page maths for everyone.** `lib/pagination.js` decides the
     pages, the rows on a page and the range to show, and clamps a page
     request that points off the list (it can never show an empty page

@@ -32,7 +32,7 @@ import { pageOf } from '@/lib/pagination.js'
 
 /** How many order cards one page of the board holds. */
 const DAY_PAGE_SIZE = 8
-const PENDING_PAGE_SIZE = 10
+const PENDING_PAGE_SIZE = 5
 
 export interface WeekOrder {
   id: string
