@@ -460,7 +460,9 @@ export function Footer({
     pathname.startsWith('/super-admin/') ||
     pathname === '/admin' ||
     pathname.startsWith('/admin/')
-  if (inApp || inStaff) return null
+  // The player door is a clean sign-in screen - no public footer under it.
+  const inDoor = pathname === '/login'
+  if (inApp || inStaff || inDoor) return null
   return (
     <footer
       id="contact"
