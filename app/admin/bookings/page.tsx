@@ -1,7 +1,10 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getUi } from '@/data/site'
+import { getSports, getUi } from '@/data/site'
+import { venueToday } from '@/lib/venue-time.js'
+import { adminSheetCopy } from '@/lib/admin-copy.js'
 import { BookingsConsole } from '@/components/super-admin/bookings-console'
+import { NewBookingButton } from '@/components/admin/new-booking-button'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +15,10 @@ export const dynamic = 'force-dynamic'
 // the Admin: Active (ongoing bookings) and Pending (money still owed).
 // The forever history - All, Paid, Cancelled, Refund done - is a
 // Super-Admin page (BRIEF 7.2 Transactions Calendar).
+//
+// The Admin also books at the counter (STACK 15): the same walk-in sheet
+// with the cash/GPay hand and extra charges, but only on the Admin's own
+// pages.
 export default async function AdminBookingsPage({
   searchParams,
 }: {
@@ -25,7 +32,10 @@ export default async function AdminBookingsPage({
   if (session.role === 'super-admin') redirect('/super-admin/money')
   if (session.role !== 'admin') redirect('/dashboard')
 
-  const [ui, sp] = await Promise.all([getUi(), searchParams])
+  const [ui, sp, sports] = await Promise.all([getUi(), searchParams, getSports()])
+  const day =
+    typeof sp.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : venueToday()
+
   return (
     <BookingsConsole
       basePath="/admin"
@@ -34,6 +44,14 @@ export default async function AdminBookingsPage({
       tabs={['active', 'pending']}
       defaultStatus="active"
       searchParams={sp}
+      action={
+        <NewBookingButton
+          date={day}
+          sports={sports.map((s: { slug: string; name: string }) => ({ slug: s.slug, name: s.name }))}
+          copy={adminSheetCopy(ui)}
+          label={ui.staff.adminOps.newBookingLabel}
+        />
+      }
     />
   )
 }

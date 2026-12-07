@@ -10,7 +10,7 @@
 
 import Link from 'next/link'
 import { Search, X, CircleCheck, Clock, Undo2, Wallet, Phone, Hash, ChevronRight, Store, CirclePlus } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { CancelOrderButton } from '@/components/super-admin/cancel-order-button'
 import { groupInItems } from '@/lib/money-groups.js'
@@ -322,6 +322,27 @@ export function BookingsBrowser({
   // First paint is server data; every month move refetches its own
   // dots explicitly (no mount effect — it would refetch what the
   // server just painted and trip the cascading-render lint).
+
+  // A sale made at the counter (the Admin's own booking sheet) asks the
+  // list to reload, so the new order is on screen at once.
+  useEffect(() => {
+    const bump = () => {
+      if (!date) return
+      void loadRows(date, status, pageNum, term)
+    }
+    try {
+      window.addEventListener('saif-bookings-changed', bump)
+    } catch {
+      // Non-browser render: no events.
+    }
+    return () => {
+      try {
+        window.removeEventListener('saif-bookings-changed', bump)
+      } catch {
+        // Already gone.
+      }
+    }
+  }, [date, status, pageNum, term, loadRows])
 
   const moveMonth = (y: number, m: number) => {
     setYm({ y, m })

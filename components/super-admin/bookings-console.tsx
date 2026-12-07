@@ -1,4 +1,5 @@
 import { getBookingMonthCounts, getSports, getUi } from '@/data/site'
+import type { ReactNode } from 'react'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,6 +17,10 @@ function isoDay(y: number, m: number, d: number) {
  * tabs, the counter search, paging and the order rows. Shared by the
  * Super-Admin (/super-admin/bookings) and the Admin (/admin/bookings) so
  * both roles get exactly the same tooling; only the URL prefix differs.
+ *
+ * `action` is the role's own tool in the header - the Admin's counter
+ * booking. The Super-Admin passes nothing: its counter lives on the sport
+ * page.
  */
 export async function BookingsConsole({
   basePath,
@@ -24,6 +29,7 @@ export async function BookingsConsole({
   searchParams,
   tabs = ALL_TABS,
   defaultStatus = 'active',
+  action,
 }: {
   basePath: string
   heading: string
@@ -31,6 +37,7 @@ export async function BookingsConsole({
   searchParams: { page?: string; date?: string; month?: string; q?: string; phone?: string; status?: string }
   tabs?: readonly StatusFilter[]
   defaultStatus?: StatusFilter
+  action?: ReactNode
 }) {
   const sp = searchParams
   const rawStatus = typeof sp.status === 'string' ? sp.status : ''
@@ -80,8 +87,13 @@ export async function BookingsConsole({
   const { BookingsBrowser } = await import('@/components/super-admin/bookings-browser')
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
-      <h1 className="text-3xl font-black tracking-tight text-white">{heading}</h1>
-      <p className="mt-1 text-sm text-white/60">{body}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-black tracking-tight text-white">{heading}</h1>
+          <p className="mt-1 text-sm text-white/60">{body}</p>
+        </div>
+        {action}
+      </div>
       <BookingsBrowser
         basePath={basePath}
         tabs={tabs}

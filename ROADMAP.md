@@ -2505,9 +2505,9 @@ roadmap's locked decisions.
 |---|---|
 | 1. Ongoing Orders / Pending Payments (entry page) | `/admin/bookings` (**Bookings**, `/admin` redirects there) — the Super-Admin bookings console UI (month calendar with live dots, day navigation, counter search, paging, order rows with avatar/status/slots/totals/extra charges, inline cancel) scoped to the **Active** and **Pending** tabs; each row opens the shared order room |
 | "Override orders to add only extra charges" | The order room (`/admin/orders/{id}/form`) carries the extra-charge form, editable in pending **and** completed orders, recording what / how much / who / how paid |
-| 2. Weekly Calendar — bookings + pending orders per day | `/admin/calendar` — one column per day, orders with their pending/paid state, collected and due per day |
+| 2. Weekly Calendar — bookings + pending orders per day | `/admin/calendar` — a week strip of seven day cards (orders, collected, due, pending badge) with the selected day’s orders in wide console-style cards, **plus an “All pending” view**: every order that still owes money on any date, oldest first, without moving a date |
 | "today up to 7 days ahead" | Rolling **today + 6 days** on the venue clock (ROADMAP's locked window) |
-| "create a slot booking manually" | The walk-in sheet on every day column: sport → free slots → name + 10-digit phone → cash/GPay → `POST /api/super-admin/bookings/manual` |
+| "create a slot booking manually" | The walk-in sheet on every day column and on the bookings console header: date → sport → free slots → name + 10-digit phone → cash/GPay → **extra charges** (what for, how much, collected now or to pay in the app) → `POST /api/super-admin/bookings/manual` |
 | "record manual payments" | Order room + per-slot booking room (`RecordPaymentForm`) |
 | "cancel a paid booking where the player did not show up (no refund)" | Order room + booking room (`CancelOrderButton` / `CancelBookingButton`) — the pending balance leaves the player's Pending Payments |
 | "reschedule a booking into a free slot" | **Not built.** The brief asks for it; neither ROADMAP nor STACK lists it, and STACK §15 pins the staff scope to extra charges, walk-in bookings, manual payments and no-show cancels. Owner ruling needed before it is built. |
@@ -2595,3 +2595,54 @@ roadmap's locked decisions.
   caller) and is untouched. Regression-tested with a paid slot plus an open
   ₹500 charge: status Pending, due ₹500, and Paid again once the charge is
   settled.
+
+- **The Admin can see every pending payment without moving a date, and can
+  book at the counter with extras (2026-12-07).** Two owner asks.
+  - **“All pending” on the weekly calendar.** The board had one view — the
+    seven days around today — so a booking from last week that was never
+    paid was only reachable by walking the month calendar in the bookings
+    console. The calendar now carries **two views** in one hero:
+    **This week** and **All pending (n)**. The pending view reads the whole
+    history (`listOrdersForStaff({})`), keeps every order whose status is
+    `pending` — money first, so an order with an open extra charge counts
+    too — and lists them **oldest first** in the same wide order cards, each
+    naming its own day (“Cricket / Football · Mon · 23 Nov”), its slots, its
+    open extras, what was paid, what is still due and an **Open order**
+    button into the shared order room. The dates never move: the pending
+    view has no date picker at all. The hero totals switch with the view
+    (pending orders · slots · collected · due).
+  - **The Admin books at the counter, with the Super-Admin’s extras.** The
+    bookings console (`/admin/bookings`) carries a **New booking** button in
+    its header. It opens the same walk-in sheet the calendar uses, now with
+    the counter’s **extra charges**: what for, how much in ₹, and how it is
+    settled — **to pay in app**, **cash** or **GPay**. The rules are the
+    counter’s rules, not new ones: a walk-in has no app account, so its
+    extras are collected with the slot hand and must use the sale’s own
+    method; a registered player (the staff-only phone lookup decides) may
+    leave a charge for the app. The sheet posts to
+    `POST /api/super-admin/bookings/manual` — admin + super-admin, one
+    order, the extras as order-level charge lines, never folded into the
+    slot figures.
+  - **The sheet was extracted and can move its day.** `BookingSheet` lives in
+    `components/admin/booking-sheet.tsx` and is shared by the calendar and
+    the console. It opens on the day the console shows and carries a **date**
+    field, so a full day is one tap away instead of a dead end. The
+    availability is still warmed in the background, so the sheet opens with
+    its slots in hand.
+  - **The console reloads itself after a counter sale.** The browser island
+    listens for `saif-bookings-changed`, so the new order is on screen at
+    once instead of after a manual refresh.
+  - **One read for every charge and refund.** `listOrdersForStaff` read
+    charges and refunds once per booking — hundreds of queries for a week.
+    It now reads them in one batch each (`getExtraChargesByBookings`,
+    `getRefundsByBookings`), which is what makes the whole-history pending
+    read cheap enough to sit on every calendar load.
+  - **Verified on the production build with a temp Admin:** the calendar
+    showed “This week | All pending (8)” over the live data (8 pending
+    orders from 23–30 Nov, ₹9,570 due, oldest first, each card naming its
+    day and its due), and a counter sale on the console booked a slot plus a
+    ₹150 “Borrowed Bat” extra for a walk-in — `201`, `extrasTotal` ₹150,
+    `pendingTotal` ₹0 (collected with the cash hand), the order carrying the
+    extra as its own charge line. Every temp Admin, booking, payment,
+    charge, order and audit row was removed afterwards. **244/244 tests
+    across 45 files**, `tsc`, ESLint and `build:prod` pass.
