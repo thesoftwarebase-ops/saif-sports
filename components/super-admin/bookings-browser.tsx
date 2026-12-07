@@ -13,7 +13,9 @@ import { Search, X, CircleCheck, Clock, Undo2, Wallet, Phone, Hash, ChevronRight
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { CancelOrderButton } from '@/components/super-admin/cancel-order-button'
+import { Pager } from '@/components/ui/pager'
 import { groupInItems } from '@/lib/money-groups.js'
+import { pageRange } from '@/lib/pagination.js'
 import { venueToday } from '@/lib/venue-time.js'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -113,6 +115,9 @@ export interface BrowserCopy {
   refundDoneLabel: string
   prevPageLabel: string
   nextPageLabel: string
+  pagerLabel: string
+  pagerShowingLabel: string
+  pagerOfLabel: string
   loadingLabel: string
   searchLabel: string
   searchPlaceholder: string
@@ -206,6 +211,7 @@ export function BookingsBrowser({
   copy,
   basePath = '/super-admin',
   tabs = ALL_TABS,
+  pageSize = 5,
 }: {
   initial: {
     year: number
@@ -224,6 +230,8 @@ export function BookingsBrowser({
   copy: BrowserCopy
   basePath?: string
   tabs?: readonly StatusFilter[]
+  /** How many orders one page holds - the pager counts with it. */
+  pageSize?: number
 }) {
   const [ym, setYm] = useState({ y: initial.year, m: initial.month })
   const [date, setDate] = useState<string | null>(initial.date)
@@ -444,6 +452,7 @@ export function BookingsBrowser({
   const pageNums = [...new Set([1, pages, pageNum - 1, pageNum, pageNum + 1])]
     .filter((n) => n >= 1 && n <= pages)
     .sort((a, b) => a - b)
+  const range = pageRange(pageNum, pageSize, total)
   const dimmed = loadingRows || loadingCal
 
   const renderAvatar = (name: string, avatar: string | null, status: string) => {
@@ -1110,61 +1119,19 @@ export function BookingsBrowser({
             {rows.map((o) => renderOrderCard(o))}
           </ul>
           {pages > 1 && (
-            <nav className="mt-5 flex items-center justify-center gap-1.5" aria-label={copy.calendarLabel}>
-              <button
-                suppressHydrationWarning
-                type="button"
-                onClick={() => pageNum > 1 && goPage(pageNum - 1)}
-                aria-label={copy.prevPageLabel}
-                disabled={pageNum <= 1}
-                className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full ring-1 transition-all active:scale-[0.97] disabled:opacity-40 ${
-                  pageNum <= 1 ? 'text-white/25 ring-white/[0.08]' : 'text-white/65 ring-white/10 hover:bg-white/[0.05] hover:text-white'
-                }`}
-              >
-                <span aria-hidden className="text-lg font-black leading-none">‹</span>
-              </button>
-              {[...new Set([1, pages, pageNum - 1, pageNum, pageNum + 1])]
-                .filter((n) => n >= 1 && n <= pages)
-                .sort((a, b) => a - b)
-                .map((n, i, arr) => {
-                  const showGap = i > 0 && n - arr[i - 1]! > 1
-                  return (
-                    <span key={n} className="flex items-center gap-1.5">
-                      {showGap && (
-                        <span aria-hidden className="px-0.5 text-[12px] font-black text-white/30">
-                          …
-                        </span>
-                      )}
-                      <button
-                        suppressHydrationWarning
-                        type="button"
-                        onClick={() => goPage(n)}
-                        aria-label={`${n}`}
-                        aria-current={n === pageNum ? 'page' : undefined}
-                        className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[12px] font-extrabold tabular-nums transition-all active:scale-[0.97] ${
-                          n === pageNum
-                            ? 'bg-red text-white'
-                            : 'text-white/55 ring-1 ring-white/[0.08] hover:bg-white/[0.04] hover:text-white'
-                        }`}
-                      >
-                        {n}
-                      </button>
-                    </span>
-                  )
-                })}
-              <button
-                suppressHydrationWarning
-                type="button"
-                onClick={() => pageNum < pages && goPage(pageNum + 1)}
-                aria-label={copy.nextPageLabel}
-                disabled={pageNum >= pages}
-                className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full ring-1 transition-all active:scale-[0.97] disabled:opacity-40 ${
-                  pageNum >= pages ? 'text-white/25 ring-white/[0.08]' : 'text-white/65 ring-white/10 hover:bg-white/[0.06] hover:text-white'
-                }`}
-              >
-                <span aria-hidden className="text-lg font-black leading-none">›</span>
-              </button>
-            </nav>
+            <Pager
+              page={pageNum}
+              pages={pages}
+              from={range.from}
+              to={range.to}
+              total={total}
+              onPage={(n) => goPage(n)}
+              ariaLabel={copy.pagerLabel}
+              prevLabel={copy.prevPageLabel}
+              nextLabel={copy.nextPageLabel}
+              showingLabel={copy.pagerShowingLabel}
+              ofLabel={copy.pagerOfLabel}
+            />
           )}
         </>
       )}

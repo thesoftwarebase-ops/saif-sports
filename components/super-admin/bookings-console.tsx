@@ -102,6 +102,7 @@ export async function BookingsConsole({
       <BookingsBrowser
         basePath={basePath}
         tabs={tabs}
+        pageSize={PAGE_SIZE}
         initial={{
           year,
           month,
@@ -141,6 +142,9 @@ export async function BookingsConsole({
         refundDoneLabel: s.bookingsRefundDoneLabel,
         prevPageLabel: s.bookingsPrevPageLabel,
         nextPageLabel: s.bookingsNextPageLabel,
+        pagerLabel: s.pagerLabel,
+        pagerShowingLabel: s.pagerShowingLabel,
+        pagerOfLabel: s.pagerOfLabel,
         loadingLabel: s.bookingsLoadingLabel,
         searchLabel: s.bookingsSearchLabel,
         searchPlaceholder: s.bookingsSearchPlaceholder,

@@ -26,7 +26,13 @@ import { useRouter } from 'next/navigation'
 import { CalendarDays, ChevronRight, Clock, Plus, RefreshCw } from 'lucide-react'
 import { BookingSheet } from '@/components/admin/booking-sheet'
 import type { BookingCourt, BookingSheetCopy } from '@/components/admin/booking-sheet'
+import { Pager } from '@/components/ui/pager'
 import { authedFetch } from '@/components/lib/authed-fetch'
+import { pageOf } from '@/lib/pagination.js'
+
+/** How many order cards one page of the board holds. */
+const DAY_PAGE_SIZE = 8
+const PENDING_PAGE_SIZE = 10
 
 export interface WeekOrder {
   id: string
@@ -96,6 +102,11 @@ export interface WeekBoardCopy {
   statusCancelled: string
   statusRefundDone: string
   refreshLabel: string
+  pagerLabel: string
+  pagerShowingLabel: string
+  pagerOfLabel: string
+  prevPageLabel: string
+  nextPageLabel: string
 }
 
 const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
@@ -241,7 +252,28 @@ export function WeekBoard({
   const [selected, setSelected] = useState(days[0]?.date ?? '')
   const [warm, setWarm] = useState<{ key: string; courts: BookingCourt[] } | null>(null)
   const [view, setView] = useState<'week' | 'pending'>('week')
+  // One page per list. The page belongs to the day (or to the pending
+  // list), so picking another day starts again at page one.
+  const [dayPager, setDayPager] = useState({ key: '', page: 1 })
+  const [pendingPager, setPendingPager] = useState({ key: 'pending', page: 1 })
   const selectedDay = days.find((d) => d.date === selected) ?? days[0] ?? null
+
+  const dayKey = selectedDay?.date ?? ''
+  // A new day starts at page one (React's documented way to adjust state
+  // when an input changes - no effect, no extra render pass).
+  if (dayPager.key !== dayKey) setDayPager({ key: dayKey, page: 1 })
+
+  // One page of the day's orders, and one page of the pending list. The
+  // page math is shared with the bookings console.
+  const day = pageOf(selectedDay?.orders ?? [], dayPager.key === dayKey ? dayPager.page : 1, DAY_PAGE_SIZE)
+  const owedPage = pageOf(pending, pendingPager.page, PENDING_PAGE_SIZE)
+  const scrollTo = (id: string) => {
+    try {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } catch {
+      // Scrolling is decoration; the page already moved.
+    }
+  }
 
   // Availability is the slow read (a few seconds over Atlas), so the
   // selected day is warmed in the background: the walk-in sheet then opens
@@ -517,15 +549,31 @@ export function WeekBoard({
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-2.5">
-                  {selectedDay.orders.length === 0 ? (
+                <div id="week-orders" className="mt-4 space-y-2.5">
+                  {day.total === 0 ? (
                     <p className="rounded-2xl bg-white/[0.02] px-4 py-8 text-center text-[12px] font-semibold text-white/35">
                       {copy.dayEmpty}
                     </p>
                   ) : (
-                    selectedDay.orders.map((order) => <WeekOrderCard key={order.id} order={order} copy={copy} />)
+                    day.rows.map((order) => <WeekOrderCard key={order.id} order={order} copy={copy} />)
                   )}
                 </div>
+                <Pager
+                  page={day.page}
+                  pages={day.pages}
+                  from={day.from}
+                  to={day.to}
+                  total={day.total}
+                  onPage={(n) => {
+                    setDayPager({ key: dayKey, page: n })
+                    scrollTo('week-orders')
+                  }}
+                  ariaLabel={copy.pagerLabel}
+                  prevLabel={copy.prevPageLabel}
+                  nextLabel={copy.nextPageLabel}
+                  showingLabel={copy.pagerShowingLabel}
+                  ofLabel={copy.pagerOfLabel}
+                />
               </div>
             </div>
           )}
@@ -554,15 +602,31 @@ export function WeekBoard({
               </button>
             </div>
 
-            <div className="mt-4 space-y-2.5">
-              {pending.length === 0 ? (
+            <div id="pending-orders" className="mt-4 space-y-2.5">
+              {owedPage.total === 0 ? (
                 <p className="rounded-2xl bg-white/[0.02] px-4 py-8 text-center text-[12px] font-semibold text-white/35">
                   {copy.pendingEmpty}
                 </p>
               ) : (
-                pending.map((order) => <WeekOrderCard key={order.id} order={order} copy={copy} />)
+                owedPage.rows.map((order) => <WeekOrderCard key={order.id} order={order} copy={copy} />)
               )}
             </div>
+            <Pager
+              page={owedPage.page}
+              pages={owedPage.pages}
+              from={owedPage.from}
+              to={owedPage.to}
+              total={owedPage.total}
+              onPage={(n) => {
+                setPendingPager({ key: 'pending', page: n })
+                scrollTo('pending-orders')
+              }}
+              ariaLabel={copy.pagerLabel}
+              prevLabel={copy.prevPageLabel}
+              nextLabel={copy.nextPageLabel}
+              showingLabel={copy.pagerShowingLabel}
+              ofLabel={copy.pagerOfLabel}
+            />
           </div>
         </div>
       )}
