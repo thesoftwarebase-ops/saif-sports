@@ -191,6 +191,7 @@ function todayIso() {
 export function BookingsBrowser({
   initial,
   copy,
+  basePath = '/super-admin',
 }: {
   initial: {
     year: number
@@ -207,6 +208,7 @@ export function BookingsBrowser({
     truncated: boolean
   }
   copy: BrowserCopy
+  basePath?: string
 }) {
   const [ym, setYm] = useState({ y: initial.year, m: initial.month })
   const [date, setDate] = useState<string | null>(initial.date)
@@ -236,11 +238,11 @@ export function BookingsBrowser({
       if (d) q.set('date', d)
       if (s !== 'active') q.set('status', s)
       if (search) q.set('q', search)
-      window.history.replaceState(null, '', `/super-admin/bookings?${q.toString()}`)
+      window.history.replaceState(null, '', `${basePath}/bookings?${q.toString()}`)
     } catch {
       // Shareability is decoration; the view already moved.
     }
-  }, [])
+  }, [basePath])
 
   const loadRows = useCallback(
     async (d: string | null, s: StatusFilter, p: number, search: string) => {
@@ -708,7 +710,7 @@ export function BookingsBrowser({
                 </div>
               </div>
               <Link
-                href={`/super-admin/orders/${o.id}`}
+                href={`${basePath}/orders/${o.id}`}
                 className="group/link flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-red to-[#b91c1c] px-5 text-[12px] font-black text-white shadow-[0_10px_24px_-12px_rgba(220,38,38,0.8)] ring-1 ring-white/10 transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 active:scale-[0.99] sm:w-auto"
               >
                 {copy.orderOpenLabel}

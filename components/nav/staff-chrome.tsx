@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import {
+  CalendarDays,
   ClipboardList,
   Globe2,
   IndianRupee,
@@ -44,6 +45,7 @@ const ICONS = {
   settings: Settings,
   siteConfig: Globe2,
   profile: UserRound,
+  calendar: CalendarDays,
 } as const
 
 export interface StaffTab {

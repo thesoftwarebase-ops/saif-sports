@@ -44,6 +44,19 @@ const eslintConfig = [
     },
   },
 
+  // Staff rooms are SERVER components that live with the other staff
+  // components (no 'use client'): they read the doorway on the server
+  // and hand plain props to the client islands, exactly like a page.
+  {
+    files: [
+      'components/super-admin/order-room.tsx',
+      'components/super-admin/order-form.tsx',
+      'components/super-admin/booking-room.tsx',
+      'components/super-admin/bookings-console.tsx',
+    ],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+
   // Tests exercise the doorway directly.
   {
     files: ['tests/**/*.{ts,tsx,js,jsx}'],

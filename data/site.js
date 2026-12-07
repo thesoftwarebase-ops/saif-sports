@@ -558,8 +558,8 @@ export async function getBookingsByIds(ids) {
   return bookings.filter((b) => wanted.includes(b.id)).map((b) => bookingSchema.parse(b))
 }
 
-/** @param {{ statuses: string[], page?: number, limit?: number, date?: string | null, phone?: string | null, splitCharges?: boolean }} args */
-export async function getBookingsPage({ statuses, page = 1, limit = 20, date = null, phone = null, splitCharges = false }) {
+/** @param {{ statuses: string[], page?: number, limit?: number, date?: string | null, phone?: string | null, splitCharges?: boolean, from?: string | null, to?: string | null }} args */
+export async function getBookingsPage({ statuses, page = 1, limit = 20, date = null, phone = null, splitCharges = false, from = null, to = null }) {
   // Numbered pages need offsets, not cursors: jumping to page N must
   // not walk N-1 pages first. The (date + status + _id) index keeps
   // skip+limit instant into the thousands — staff tooling, not a feed.
@@ -573,7 +573,8 @@ export async function getBookingsPage({ statuses, page = 1, limit = 20, date = n
   const activeSet = statuses.length === 1 && statuses[0] === 'pending'
   const buildQuery = () => {
     const base = {}
-    if (date) base.date = date
+    if (from && to) base.date = { $gte: from, $lte: to }
+    else if (date) base.date = date
     if (phone) base.userPhone = phone
     if (!splitCharges) return { ...base, status: { $in: statuses } }
     if (activeSet) {
@@ -588,7 +589,9 @@ export async function getBookingsPage({ statuses, page = 1, limit = 20, date = n
     }
   }
   const matches = (b) => {
-    if (date && b.date !== date) return false
+    if (from && to) {
+      if (b.date < from || b.date > to) return false
+    } else if (date && b.date !== date) return false
     if (phone && b.userPhone !== phone) return false
     if (!splitCharges) return statuses.includes(b.status)
     if (activeSet) return statuses.includes(b.status) || (b.status === 'paid' && b.hasPendingCharges === true)

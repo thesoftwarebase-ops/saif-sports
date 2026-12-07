@@ -21,8 +21,27 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 
 ---
 
-## Current status — 2026-12-06
+## Current status — 2026-12-07
 
+- **Admin dashboard shipped (2026-12-07, BRIEF §7.1):** the Admin role now has its
+  own console with the three pages the brief asks for. `/admin` is the
+  **Ongoing Orders / Pending Payments** entry page (pending first, then live
+  bookings, each row opening the order room with the extra-charge, manual
+  payment, no-show cancel and refund-done tools). `/admin/calendar` is the
+  **weekly calendar** — today + 6 days on the venue clock, one column per day
+  with bookings, pending orders, collected and due, and a walk-in booking sheet
+  that reads the same `/api/availability` the players see. `/admin/profile` is
+  the Admin's own details plus self-service password rotation (current password
+  proven, other sessions revoked, audited). `/admin/bookings` runs the very same
+  bookings console as the Super-Admin (month calendar with live dots, status
+  tabs, search, paging, order rooms) and `/admin/players` is the read-only
+  player directory. Order rooms and booking rooms are shared components, so
+  the Admin and the Super-Admin see identical tooling. The Admin console has
+  its own tabs (Console, Calendar, Bookings, Players, Profile); sport config
+  stays Super-Admin-only per BRIEF §8. **One brief line is not built:
+  rescheduling a booking into a free slot — it appears in the brief but in
+  neither ROADMAP nor STACK, so it stays out of scope until the owner rules
+  on it.**
 - **Admin door + profile (2026-12-06):** `/admin/login` stays the clean single-column staff
   door — the existing phone + password form, a fixed `+91` prefix and paste normalization.
   The added marketing panel, cross-door copy and back-link were removed on owner request.
@@ -332,8 +351,17 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   and launch work.
   1. Admin weekly calendar + Admin profile.
      - ~~Admin login enhancement + Admin profile~~ **Done 2026-12-06** — clean Admin door
-       with phone prefix, read-only own-details profile, Admin-only tabs. Weekly calendar remains.
+       with phone prefix, own-details profile, Admin-only tabs.
+     - ~~Admin dashboard~~ **Done 2026-12-07** — `/admin` (Ongoing Orders / Pending
+       Payments entry), `/admin/calendar` (weekly board, today + 6 days, walk-in
+       booking sheet), `/admin/profile` (own details + self-service password).
   2. Admin-specific `/admin/bookings`, `/admin/players`, `/admin/sports` routes.
+     - ~~Bookings + players~~ **Done 2026-12-07** — `/admin/bookings` runs the very
+       same bookings console as the Super-Admin (month calendar with live dots,
+       status tabs, search, paging, order rooms) on the Admin URL.
+     - ~~Sports~~ **Dropped 2026-12-07** — the brief makes sports/courts/pricing
+       Super-Admin configuration (BRIEF §8); the Admin API was already
+       Super-Admin-only, so the Admin tab would have shown dead buttons.
   3. ~~Public-page content CRUD under Site Config + Events content.~~ **Done 2026-12-04** — Home/About/Enquiry/Footer/Events editors with live previews, APIs, schema validation, audit and mock + Atlas persistence.
   4. ~~Enquiries list~~ **Done 2026-12-05** (`/super-admin/enquiries` with statuses,
      read/archive and detail sheet). Player/admin password-viewing policy still open.
@@ -2446,3 +2474,53 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
   Super-Admin logout landed on `/super-admin/login`; a Super-Admin session showed neither
   Admin tab. Temp Admin and audit rows were removed. **232/232 tests across 42 files**,
   `tsc`, ESLint and `build:prod` (**76 routes**) pass.
+
+---
+
+### 2026-12-07 - Admin dashboard (BRIEF §7.1)
+
+The Admin role finally has its own console. Everything below was checked line by
+line against `resources/project-features.pdf` §7.1 and §6 and against this
+roadmap's locked decisions.
+
+| Brief line (PDF §7.1) | Where it lives now |
+|---|---|
+| 1. Ongoing Orders / Pending Payments (entry page) | `/admin` — pending payments first, then live bookings, each row opening the order room |
+| "Override orders to add only extra charges" | The order room (`/admin/orders/{id}/form`) carries the extra-charge form, editable in pending **and** completed orders, recording what / how much / who / how paid |
+| 2. Weekly Calendar — bookings + pending orders per day | `/admin/calendar` — one column per day, orders with their pending/paid state, collected and due per day |
+| "today up to 7 days ahead" | Rolling **today + 6 days** on the venue clock (ROADMAP's locked window) |
+| "create a slot booking manually" | The walk-in sheet on every day column: sport → free slots → name + 10-digit phone → cash/GPay → `POST /api/super-admin/bookings/manual` |
+| "record manual payments" | Order room + per-slot booking room (`RecordPaymentForm`) |
+| "cancel a paid booking where the player did not show up (no refund)" | Order room + booking room (`CancelOrderButton` / `CancelBookingButton`) — the pending balance leaves the player's Pending Payments |
+| "reschedule a booking into a free slot" | **Not built.** The brief asks for it; neither ROADMAP nor STACK lists it, and STACK §15 pins the staff scope to extra charges, walk-in bookings, manual payments and no-show cancels. Owner ruling needed before it is built. |
+| "Must stay in sync with the players' calendar and slots" | The walk-in sheet reads `/api/availability` — the same never-cached source the player's board reads |
+| 3. Profile — own details, "nothing fancy" | `/admin/profile` — name, phone, role, joined, last login, account id, plus self-service password rotation (current password proven with bcrypt, other sessions revoked, audited) |
+| Walk-in booking: name + phone, no account, visible to the player | `POST /api/super-admin/bookings/manual` — no account is created; a registered player's account name wins, a walk-in keeps the typed name |
+| Admin scope: no per-sport / per-Admin restriction | No scope filter anywhere on the Admin-visible APIs |
+
+- **Super-Admin parity, not a thinner copy.** The bookings console, the order
+  room, the order form and the booking room became shared server components
+  (`components/super-admin/bookings-console.tsx`, `order-room.tsx`,
+  `order-form.tsx`, `booking-room.tsx`) with a `basePath`, so the Admin gets the
+  identical screens, filters, paging, live calendar dots and money tools on
+  `/admin` while the Super-Admin keeps `/super-admin`. The Admin console has
+  its own tabs: Console, Calendar, Bookings, Players, Profile.
+- **Sport config is not an Admin page.** BRIEF §8 makes sports, courts, timings
+  and prices Super-Admin configuration, and the Admin APIs were already
+  Super-Admin-only — the Admin Sports tab would have shown dead buttons. It is
+  gone from the Admin tabs.
+- **Range read for the week.** `listOrdersForStaff({ from, to })` and
+  `getBookingsPage({ from, to })` read the whole week in one indexed range
+  query instead of seven day scans.
+- **New Admin self-service API.** `POST /api/admin/profile/password` — Admin
+  only, CSRF, rate-limited, current password proven, new password hashed at
+  cost 12, every other session revoked, audit logged.
+- **Verified on the production build with a temp Admin:** the console shows the
+  pending and ongoing sections; the weekly board shows seven day columns; the
+  walk-in sheet listed free slots and created a cash booking ("Booking
+  created."); the Admin tabs were Console/Calendar/Bookings/Players/Profile
+  with no Sports tab; the profile password change succeeded; the Super-Admin
+  console, money calendar and players pages still render. Every temp Admin,
+  walk-in booking, order, payment, idempotency row and audit entry was removed
+  afterwards. **239/239 tests across 44 files**, `tsc`, ESLint and `build:prod`
+  (**77 routes**) pass.
