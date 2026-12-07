@@ -2510,7 +2510,7 @@ roadmap's locked decisions.
 | "create a slot booking manually" | The walk-in sheet on every day column and on the bookings console header: date → sport → free slots → name + 10-digit phone → cash/GPay → **extra charges** (what for, how much, collected now or to pay in the app) → `POST /api/super-admin/bookings/manual` |
 | "record manual payments" | Order room + per-slot booking room (`RecordPaymentForm`) |
 | "cancel a paid booking where the player did not show up (no refund)" | Order room + booking room (`CancelOrderButton` / `CancelBookingButton`) — the pending balance leaves the player's Pending Payments |
-| "reschedule a booking into a free slot" | **Not built.** The brief asks for it; neither ROADMAP nor STACK lists it, and STACK §15 pins the staff scope to extra charges, walk-in bookings, manual payments and no-show cancels. Owner ruling needed before it is built. |
+| "reschedule a booking into a free slot" | **Dropped by owner ruling (2026-12-08).** The brief asks for it; neither ROADMAP nor STACK lists it, and STACK §15 pins the staff scope to extra charges, walk-in bookings, manual payments and no-show cancels. The owner chose to leave it out — no work planned. |
 | "Must stay in sync with the players' calendar and slots" | The walk-in sheet reads `/api/availability` — the same never-cached source the player's board reads |
 | 3. Profile — own details, "nothing fancy" | `/admin/profile` — name, phone, role, joined, last login, account id. Read-only: the Admin never edits their own username, phone or password from the console; a Super-Admin does that on the Admins screen. |
 | Walk-in booking: name + phone, no account, visible to the player | `POST /api/super-admin/bookings/manual` — no account is created; a registered player's account name wins, a walk-in keeps the typed name |
@@ -2570,7 +2570,8 @@ roadmap's locked decisions.
   bookings console). A phone scrolls the week strip sideways; md+ grids it.
   The shared staff chrome also stopped naming a role it had not read yet —
   an Admin no longer sees “Super Admin” flash before `/api/me` answers.
-  The brief line still open: rescheduling a booking into a free slot.
+  The one brief line the owner chose to drop: rescheduling a booking into a
+  free slot (ruling 2026-12-08). The remaining launch work lives in `TODO.md`.
 
 - **The player's “Paid” chip was mislabelled.** It counts **paid + upcoming**
   orders (its section title already said “Paid upcoming”), so a player whose
