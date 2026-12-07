@@ -2681,6 +2681,32 @@ roadmap's locked decisions.
   booking was cancelled (staff only, the player path is untouched) — the
   slot is free again, and the counter can see it was taken before.
 
+- **Pagination where the lists are long (2026-12-08).** The Admin's calendar
+  had two unbounded lists — the orders of the selected day and the
+  all-pending list — and both now page.
+  - **One pager for the whole staff console.** `components/ui/pager.tsx`
+    is a single control used by the bookings console and the calendar:
+    it says where the staff are (“Showing 9–16 of 24”) and keeps the
+    first, the last and the neighbouring page numbers, so no page is out
+    of reach. The console’s own pager was its inline copy — it is the
+    same component now.
+  - **The calendar pages the day and the pending list** — 8 order cards
+    for the selected day, 10 for the all-pending list. The page belongs
+    to the day, so picking another day starts again at page one; the
+    page change scrolls back to the list.
+  - **One page maths for everyone.** `lib/pagination.js` decides the
+    pages, the rows on a page and the range to show, and clamps a page
+    request that points off the list (it can never show an empty page
+    with rows behind it). It is pure and unit-tested.
+  - **No new API calls.** The calendar’s lists are already loaded for
+    the board, so paging is over the rows in hand — nothing is fetched
+    again.
+  - Verified on production with a busy day: the day list showed
+    “Showing 1–8 of 9” then “Showing 9–9 of 9” on page two, the pending
+    list “Showing 1–10 of 14”, and the console “Showing 1–5 of 9” with
+    the page carried in the URL. Every seeded booking, order and payment
+    was removed afterwards.
+
 - **An app-wide route loader (2026-12-07).** Every page transition now
   answers with a calm, on-brand signal instead of a blank wait.
   - **A hairline progress bar** at the top of the screen: a light sweeps
