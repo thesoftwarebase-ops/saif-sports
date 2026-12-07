@@ -248,7 +248,40 @@ export function WeekBoard({
   const router = useRouter()
   const [sheetDate, setSheetDate] = useState<string | null>(null)
   const [selected, setSelected] = useState(days[0]?.date ?? '')
+  const [warm, setWarm] = useState<{ key: string; courts: Court[] } | null>(null)
   const selectedDay = days.find((d) => d.date === selected) ?? days[0] ?? null
+
+  // Availability is the slow read (a few seconds over Atlas), so the
+  // selected day is warmed in the background: the walk-in sheet then opens
+  // with its slots already in hand.
+  useEffect(() => {
+    const slug = sports[0]?.slug
+    if (!slug || !selected) return
+    let live = true
+    const key = `${slug}|${selected}`
+    void (async () => {
+      try {
+        const res = await authedFetch(`/api/availability?sport=${encodeURIComponent(slug)}&date=${selected}`, {
+          session: true,
+        })
+        const data = await res.json().catch(() => null)
+        if (!live) return
+        setWarm({
+          key,
+          courts: (data?.courts ?? []).map((c: { id: string; name: string; slots: Slot[] }) => ({
+            id: c.id,
+            name: c.name,
+            slots: c.slots ?? [],
+          })),
+        })
+      } catch {
+        // The sheet fetches for itself if the warm-up failed.
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [sports, selected])
 
   const totals = days.reduce(
     (acc, day) => ({
@@ -432,6 +465,7 @@ export function WeekBoard({
           date={sheetDate}
           sports={sports}
           copy={copy}
+          warm={warm}
           onClose={() => setSheetDate(null)}
           onCreated={() => {
             setSheetDate(null)
@@ -447,12 +481,14 @@ function BookingSheet({
   date,
   sports,
   copy,
+  warm,
   onClose,
   onCreated,
 }: {
   date: string
   sports: Array<{ slug: string; name: string }>
   copy: WeekBoardCopy
+  warm: { key: string; courts: Court[] } | null
   onClose: () => void
   onCreated: () => void
 }) {
@@ -497,12 +533,19 @@ function BookingSheet({
 
   useEffect(() => {
     let live = true
+    const warmKey = warm && warm.key === `${sport}|${date}` ? warm : null
     const run = async () => {
       if (!sport) {
         setCourts([])
         setLoading(false)
         return
       }
+      if (warmKey) {
+        setCourts(warmKey.courts)
+        setLoading(false)
+        return
+      }
+      setLoading(true)
       try {
         const res = await authedFetch(`/api/availability?sport=${encodeURIComponent(sport)}&date=${date}`, {
           session: true,
@@ -526,7 +569,7 @@ function BookingSheet({
     return () => {
       live = false
     }
-  }, [sport, date])
+  }, [sport, date, warm])
 
   useEffect(() => {
     const previous = document.body.style.overflow
