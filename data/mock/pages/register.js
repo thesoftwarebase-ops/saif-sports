@@ -3,6 +3,7 @@
 // Field validation shapes live in data/schemas.js (registerInputSchema, otpInputSchema).
 
 export const registerPage = {
+  backHomeLabel: 'Back to home',
   eyebrow: 'Join Saif Sports',
   heading: 'Create your player account.',
   subheading: 'One account for bookings, passes, and your game history.',

@@ -460,8 +460,8 @@ export function Footer({
     pathname.startsWith('/super-admin/') ||
     pathname === '/admin' ||
     pathname.startsWith('/admin/')
-  // The player door is a clean sign-in screen - no public footer under it.
-  const inDoor = pathname === '/login'
+  // The player doors (login, register) are clean form screens - no public footer under them.
+  const inDoor = pathname === '/login' || pathname === '/register'
   if (inApp || inStaff || inDoor) return null
   return (
     <footer

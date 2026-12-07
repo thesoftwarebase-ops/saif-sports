@@ -2681,7 +2681,7 @@ roadmap's locked decisions.
   booking was cancelled (staff only, the player path is untouched) — the
   slot is free again, and the counter can see it was taken before.
 
-- **The player door is a clean sign-in screen (2026-12-08).** The public
+- **The player doors are clean sign-in screens (2026-12-08).** The public
   navbar and the public footer came with `/login`, so the page that
   leads to the player dashboard was a marketing page with a sign-in form
   in the middle of it. Both chrome pieces now step aside there — the
@@ -2690,8 +2690,11 @@ roadmap's locked decisions.
   navigation swaps them instantly. The page keeps its own **back to
   home** button, so the way back is one tap. The navbar also stops
   probing `/api/me` on that route: no CTA renders there, so the call was
-  never needed. `/register` keeps the public chrome for now (owner
-  ruling pending).
+  never needed. **`/register` follows the same rule** (owner ruling): no
+  public bar or footer, the same **back to home** button at the top, and
+  no `/api/me` probe. Its label lives in the register-page document
+  (`backHomeLabel`) like the login doors', so the Super-Admin can edit
+  it.
 - **Pagination where the lists are long (2026-12-08).** The Admin's calendar
   had two unbounded lists — the orders of the selected day and the
   all-pending list — and both now page.

@@ -603,6 +603,7 @@ export function Navbar({
       activeHref.startsWith('/orders/') ||
       activeHref === '/profile' ||
       activeHref === '/login' ||
+      activeHref === '/register' ||
       activeHref === '/super-admin' ||
       activeHref.startsWith('/super-admin/') ||
       activeHref === '/admin' ||
@@ -648,8 +649,8 @@ export function Navbar({
     activeHref.startsWith('/super-admin/') ||
     activeHref === '/admin' ||
     activeHref.startsWith('/admin/')
-  // The player door is a clean sign-in screen - no public bar above it.
-  const inDoor = activeHref === '/login'
+  // The player doors (login, register) are clean form screens - no public bar above them.
+  const inDoor = activeHref === '/login' || activeHref === '/register'
   if (inApp || inStaff || inDoor) return null
 
   return (

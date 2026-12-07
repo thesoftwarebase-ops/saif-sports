@@ -553,6 +553,7 @@ export const registerOutcomeSchema = z.object({
 })
 
 export const registerPageSchema = z.object({
+  backHomeLabel: z.string().max(100).default('Back to home'),
   eyebrow: z.string().max(100),
   heading: z.string().max(200),
   subheading: z.string().max(500),
