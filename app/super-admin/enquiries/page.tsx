@@ -30,7 +30,7 @@ export default async function SuperAdminEnquiriesPage() {
     (await refreshBoost(jar.get(refreshCookieName())?.value))
   if (!session) redirect('/super-admin/login')
   if (session.role !== 'super-admin') {
-    redirect(session.role === 'admin' ? '/admin' : '/dashboard')
+    redirect(session.role === 'admin' ? '/admin/bookings' : '/dashboard')
   }
 
   const [ui, rows, integrations] = await Promise.all([

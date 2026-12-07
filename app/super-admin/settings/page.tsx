@@ -17,7 +17,7 @@ export default async function SuperAdminSettingsPage() {
     (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
   if (!session || session.role !== 'super-admin') {
     // Settings are Super-Admin only; admins return to their console.
-    redirect(session ? '/admin' : '/super-admin/login')
+    redirect(session ? '/admin/bookings' : '/super-admin/login')
   }
 
   const [ui, settings, integrations] = await Promise.all([

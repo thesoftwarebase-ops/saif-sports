@@ -15,7 +15,7 @@ export default async function SuperAdminLoginPage() {
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
   const session =
     (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
-  if (session?.role === 'admin') redirect('/admin')
+  if (session?.role === 'admin') redirect('/admin/bookings')
   if (session?.role === 'super-admin') redirect('/super-admin/money')
   // Players have their own door — never the staff one.
   if (session) redirect('/dashboard')

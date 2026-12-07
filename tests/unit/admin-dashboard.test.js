@@ -53,7 +53,7 @@ describe('Admin dashboard', () => {
     const parsed = uiSchema.parse(ui)
     const adminTabs = parsed.staffTabs.filter((t) => t.adminOnly)
     // BRIEF 7.1: ongoing orders / pending payments, weekly calendar, profile.
-    expect(adminTabs.map((t) => t.href)).toEqual(['/admin', '/admin/calendar', '/admin/profile'])
+    expect(adminTabs.map((t) => t.href)).toEqual(['/admin/bookings', '/admin/calendar', '/admin/profile'])
     for (const href of ['/super-admin/money', '/super-admin/sports', '/super-admin/settings']) {
       expect(parsed.staffTabs.find((t) => t.href === href)?.superOnly).toBe(true)
     }
@@ -69,6 +69,6 @@ describe('Admin dashboard', () => {
 
   it('names the Admin entry page Bookings in the sidebar', () => {
     const parsed = uiSchema.parse(ui)
-    expect(parsed.staffTabs.find((t) => t.href === '/admin')?.label).toBe('Bookings')
+    expect(parsed.staffTabs.find((t) => t.href === '/admin/bookings')?.label).toBe('Bookings')
   })
 })

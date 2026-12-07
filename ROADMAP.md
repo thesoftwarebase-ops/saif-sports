@@ -24,7 +24,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 ## Current status — 2026-12-07
 
 - **Admin dashboard shipped (2026-12-07, BRIEF §7.1):** the Admin role now has its
-  own console with the three pages the brief asks for. `/admin` is
+  own console with the three pages the brief asks for. `/admin/bookings` is
   **Bookings** — BRIEF §7.1's “Ongoing Orders / Pending Payments (entry page)”,
   running the very same console the Super-Admin uses: month calendar with live
   dots, day navigation, counter search, paging, order rows with avatar, status
@@ -45,7 +45,8 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   else: BRIEF §7.1 says "Admins use the pages above as described in this
   report", while the forever bookings history (§7.2 Transactions Calendar) and
   the users/players list (§7.2 Users List) are Super-Admin pages, so the Admin
-  has neither an `/admin/bookings` history nor an `/admin/players` directory.
+  gets neither the history tabs (All, Paid, Cancelled, Refund done) nor an
+  `/admin/players` directory. `/admin` redirects to `/admin/bookings`.
   The Admin reaches every order the brief gives them — live ones from the
   bookings console and the weekly board, with the shared order rooms carrying
   the extra-charge, manual-payment, no-show-cancel and refund-done tools. Sport
@@ -364,8 +365,9 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   1. Admin weekly calendar + Admin profile.
      - ~~Admin login enhancement + Admin profile~~ **Done 2026-12-06** — clean Admin door
        with phone prefix, own-details profile, Admin-only tabs.
-     - ~~Admin dashboard~~ **Done 2026-12-07** — `/admin` (**Bookings**: the
-       Super-Admin bookings console scoped to Active + Pending), `/admin/calendar`
+     - ~~Admin dashboard~~ **Done 2026-12-07** — `/admin/bookings` (**Bookings**:
+       the Super-Admin bookings console scoped to Active + Pending; `/admin`
+       redirects there), `/admin/calendar`
        (weekly board, today + 6 days, walk-in booking sheet), `/admin/profile`
        (own details, read-only).
   2. Admin-specific `/admin/bookings`, `/admin/players`, `/admin/sports` routes.
@@ -2501,7 +2503,7 @@ roadmap's locked decisions.
 
 | Brief line (PDF §7.1) | Where it lives now |
 |---|---|
-| 1. Ongoing Orders / Pending Payments (entry page) | `/admin` (**Bookings**) — the Super-Admin bookings console UI (month calendar with live dots, day navigation, counter search, paging, order rows with avatar/status/slots/totals/extra charges, inline cancel) scoped to the **Active** and **Pending** tabs; each row opens the shared order room |
+| 1. Ongoing Orders / Pending Payments (entry page) | `/admin/bookings` (**Bookings**, `/admin` redirects there) — the Super-Admin bookings console UI (month calendar with live dots, day navigation, counter search, paging, order rows with avatar/status/slots/totals/extra charges, inline cancel) scoped to the **Active** and **Pending** tabs; each row opens the shared order room |
 | "Override orders to add only extra charges" | The order room (`/admin/orders/{id}/form`) carries the extra-charge form, editable in pending **and** completed orders, recording what / how much / who / how paid |
 | 2. Weekly Calendar — bookings + pending orders per day | `/admin/calendar` — one column per day, orders with their pending/paid state, collected and due per day |
 | "today up to 7 days ahead" | Rolling **today + 6 days** on the venue clock (ROADMAP's locked window) |

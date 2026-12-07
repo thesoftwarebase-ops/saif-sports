@@ -15,7 +15,7 @@ export default async function NewPlayerPage({
   const session =
     (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
   if (!session) redirect('/super-admin/login')
-  if (session.role !== 'super-admin') redirect('/admin')
+  if (session.role !== 'super-admin') redirect('/admin/bookings')
 
   const sp = await searchParams
   const initialName = typeof sp.name === 'string' ? sp.name.trim().slice(0, 100) : ''

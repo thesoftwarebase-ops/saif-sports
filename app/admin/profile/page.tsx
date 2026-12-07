@@ -54,7 +54,7 @@ export default async function AdminProfilePage() {
   return (
     <section className="mx-auto max-w-4xl px-4 py-6">
       <Link
-        href="/admin"
+        href="/admin/bookings"
         className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-2 text-[13px] font-bold text-white/50 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
       >
         <ArrowLeft aria-hidden className="h-4 w-4" />

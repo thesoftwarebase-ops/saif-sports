@@ -24,7 +24,7 @@ export const ui = {
     { href: '/profile', label: 'Profile', icon: 'profile' },
   ],
   staffTabs: [
-    { href: '/admin', label: 'Bookings', icon: 'console', adminOnly: true },
+    { href: '/admin/bookings', label: 'Bookings', icon: 'console', adminOnly: true },
     { href: '/admin/calendar', label: 'Calendar', icon: 'calendar', adminOnly: true },
     { href: '/admin/profile', label: 'Profile', icon: 'profile', adminOnly: true },
     { href: '/super-admin/money', label: 'Money', icon: 'money', superOnly: true },

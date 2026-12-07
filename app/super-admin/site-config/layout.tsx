@@ -10,6 +10,6 @@ export default async function SiteConfigLayout({ children }: { children: ReactNo
   const session =
     (await sessionUser(jar.get('saif_access')?.value)) ?? (await refreshBoost(jar.get(refreshCookieName())?.value))
   if (!session) redirect('/super-admin/login')
-  if (session.role !== 'super-admin') redirect('/admin')
+  if (session.role !== 'super-admin') redirect('/admin/bookings')
   return <section className="mx-auto max-w-6xl px-4 py-6">{children}</section>
 }
