@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic'
 const PAGE_SIZE = 5
 const STATUS_FILTERS = ['all', 'active', 'paid', 'pending', 'cancelled', 'refund-done'] as const
 type StatusFilter = (typeof STATUS_FILTERS)[number]
+const ALL_TABS: readonly StatusFilter[] = STATUS_FILTERS
 
 function isoDay(y: number, m: number, d: number) {
   return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
@@ -21,17 +22,22 @@ export async function BookingsConsole({
   heading,
   body,
   searchParams,
+  tabs = ALL_TABS,
+  defaultStatus = 'active',
 }: {
   basePath: string
   heading: string
   body: string
   searchParams: { page?: string; date?: string; month?: string; q?: string; phone?: string; status?: string }
+  tabs?: readonly StatusFilter[]
+  defaultStatus?: StatusFilter
 }) {
   const sp = searchParams
   const rawStatus = typeof sp.status === 'string' ? sp.status : ''
-  const status: StatusFilter = (STATUS_FILTERS as readonly string[]).includes(rawStatus)
-    ? (rawStatus as StatusFilter)
-    : 'active'
+  const status: StatusFilter =
+    (STATUS_FILTERS as readonly string[]).includes(rawStatus) && tabs.includes(rawStatus as StatusFilter)
+      ? (rawStatus as StatusFilter)
+      : defaultStatus
   const now0 = new Date()
   const todayIso0 = `${now0.getFullYear()}-${String(now0.getMonth() + 1).padStart(2, '0')}-${String(now0.getDate()).padStart(2, '0')}`
   const date = typeof sp.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : todayIso0
@@ -78,6 +84,7 @@ export async function BookingsConsole({
       <p className="mt-1 text-sm text-white/60">{body}</p>
       <BookingsBrowser
         basePath={basePath}
+        tabs={tabs}
         initial={{
           year,
           month,

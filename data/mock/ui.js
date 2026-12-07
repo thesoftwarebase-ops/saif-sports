@@ -24,7 +24,7 @@ export const ui = {
     { href: '/profile', label: 'Profile', icon: 'profile' },
   ],
   staffTabs: [
-    { href: '/admin', label: 'Console', icon: 'console', adminOnly: true },
+    { href: '/admin', label: 'Bookings', icon: 'console', adminOnly: true },
     { href: '/admin/calendar', label: 'Calendar', icon: 'calendar', adminOnly: true },
     { href: '/admin/profile', label: 'Profile', icon: 'profile', adminOnly: true },
     { href: '/super-admin/money', label: 'Money', icon: 'money', superOnly: true },
@@ -64,12 +64,8 @@ export const ui = {
       securityBody: 'Your password is stored as a hash and cannot be read. A Super-Admin resets it from the Admins screen.',
     },
     adminOps: {
-      entryHeading: 'Ongoing orders & pending payments',
-      entryBody: 'Every live order, what is still owed, and what needs a follow-up today.',
-      pendingHeading: 'Pending payments',
-      pendingEmpty: 'Nothing is pending right now.',
-      ongoingHeading: 'Ongoing bookings',
-      ongoingEmpty: 'No live bookings in this list.',
+      bookingsHeading: 'Bookings',
+      bookingsBody: 'Ongoing orders and pending payments.',
       orderLabel: 'Order',
       customerLabel: 'Customer',
       dueLabel: 'Due',

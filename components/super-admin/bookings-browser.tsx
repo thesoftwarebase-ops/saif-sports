@@ -19,6 +19,18 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 type StatusFilter = 'all' | 'active' | 'paid' | 'pending' | 'cancelled' | 'refund-done'
 
+// Every status the console can show. A role that only owns the live
+// orders (the Admin: BRIEF 7.1 "Ongoing Orders / Pending Payments") passes
+// a shorter list, so the forever history stays out of its reach.
+const ALL_TABS: readonly StatusFilter[] = [
+  'all',
+  'active',
+  'paid',
+  'pending',
+  'cancelled',
+  'refund-done',
+]
+
 interface StatusCounts {
   all: number
   active: number
@@ -192,6 +204,7 @@ export function BookingsBrowser({
   initial,
   copy,
   basePath = '/super-admin',
+  tabs = ALL_TABS,
 }: {
   initial: {
     year: number
@@ -209,6 +222,7 @@ export function BookingsBrowser({
   }
   copy: BrowserCopy
   basePath?: string
+  tabs?: readonly StatusFilter[]
 }) {
   const [ym, setYm] = useState({ y: initial.year, m: initial.month })
   const [date, setDate] = useState<string | null>(initial.date)
@@ -994,7 +1008,9 @@ export function BookingsBrowser({
               { id: 'cancelled', label: copy.cancelledLabel, count: counts.cancelled, dot: 'bg-white/35' },
               { id: 'refund-done', label: copy.refundDoneLabel, count: counts.refundDone, dot: 'bg-teal-300' },
             ] as const
-          ).map((f) => {
+          )
+            .filter((f) => tabs.includes(f.id))
+            .map((f) => {
             const on = f.id === status
             return (
               <button

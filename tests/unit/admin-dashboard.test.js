@@ -63,7 +63,12 @@ describe('Admin dashboard', () => {
     const parsed = uiSchema.parse(ui)
     expect(parsed.staff.adminOps.calendarHeading).toBeTruthy()
     expect(parsed.staff.adminOps.newBookingLabel).toBeTruthy()
-    expect(parsed.staff.adminOps.entryHeading).toBeTruthy()
+    expect(parsed.staff.adminOps.bookingsHeading).toBe('Bookings')
     expect(parsed.staff.adminProfile.securityHeading).toBeTruthy()
+  })
+
+  it('names the Admin entry page Bookings in the sidebar', () => {
+    const parsed = uiSchema.parse(ui)
+    expect(parsed.staffTabs.find((t) => t.href === '/admin')?.label).toBe('Bookings')
   })
 })
