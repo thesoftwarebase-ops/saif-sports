@@ -159,10 +159,10 @@ export function RouteLoader({ label, brandName }: { label: string; brandName: st
         <div className="absolute inset-0 bg-[#03081a]/70 backdrop-blur-[6px]" />
         <div className="absolute inset-x-0 top-0 h-[42vh] bg-[radial-gradient(70%_100%_at_50%_0%,rgba(31,58,147,0.5),transparent_72%)]" />
         <div className="absolute inset-x-0 top-0 h-[42vh] bg-[radial-gradient(45%_85%_at_16%_0%,rgba(220,38,38,0.3),transparent_70%)]" />
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-6">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6">
           <div className="relative">
-            <span className="absolute inset-2 rounded-full bg-red/25 blur-2xl motion-reduce:animate-none route-loader-halo" />
-            <svg viewBox="0 0 100 100" className="relative h-20 w-20 motion-reduce:animate-none route-loader-ring">
+            <span className="absolute inset-3 rounded-full bg-red/25 blur-2xl motion-reduce:animate-none route-loader-halo" />
+            <svg viewBox="0 0 100 100" className="relative h-24 w-24 motion-reduce:animate-none route-loader-ring">
               <defs>
                 <linearGradient id={RING_ID} x1="0" y1="0" x2="1" y2="1">
                   <stop offset="0%" stopColor="#dc2626" />
@@ -170,14 +170,15 @@ export function RouteLoader({ label, brandName }: { label: string; brandName: st
                   <stop offset="100%" stopColor="#dc2626" />
                 </linearGradient>
               </defs>
-              <circle cx="50" cy="50" r="42" fill="none" stroke={`url(#${RING_ID})`} strokeWidth="6" strokeLinecap="round" strokeDasharray="64 200" />
-              <circle cx="50" cy="50" r="31" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="2" />
-              <circle cx="50" cy="50" r="20" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="1.5" />
+              <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
+              <circle cx="50" cy="50" r="40" fill="none" stroke={`url(#${RING_ID})`} strokeWidth="7" strokeLinecap="round" strokeDasharray="82 170" />
+              <circle cx="50" cy="50" r="29" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1.5" strokeDasharray="3 9" />
+              <circle cx="50" cy="50" r="21" fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="1.5" />
             </svg>
           </div>
           <div className="text-center">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.36em] text-white/85">{brandName}</p>
-            <p className="mt-2 text-[13px] font-semibold text-white/50">{label}</p>
+            <p className="text-[12px] font-extrabold uppercase tracking-[0.38em] text-white/90">{brandName}</p>
+            <p className="mt-2.5 text-[13px] font-semibold text-white/50">{label}</p>
           </div>
         </div>
       </div>
