@@ -46,7 +46,9 @@ export default async function AdminCalendarPage() {
   const weekday = (date: string) =>
     new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })
   const dayNumber = (date: string) =>
-    new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', timeZone: 'UTC' })
+  const monthLabel = (date: string) =>
+    new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })
   const firstSlot = (times: string[]) => times[0]?.slice(0, 5) ?? '99:99'
 
   const days = dates.map((date, index) => {
@@ -63,31 +65,55 @@ export default async function AdminCalendarPage() {
       date,
       label: weekday(date),
       dayNumber: dayNumber(date),
+      monthLabel: monthLabel(date),
       isToday: index === 0,
       isTomorrow: index === 1,
-      orders: orders.map((o) => ({
-        id: o.id,
-        customerName: o.customerName,
-        sportName: o.sportName,
-        date: o.date,
-        slotTimes: o.slotTimes,
-        slots: o.slots,
-        status: o.status,
-        paid: o.paid,
-        due: o.due,
-        total: o.total,
-        chargeLines: o.chargeLines,
-      })),
+      orders: orders.map((o: {
+        id: string
+        customerName: string
+        playerName?: string
+        avatar?: string | null
+        sportName: string
+        slotTimes: string[]
+        slots: number
+        status: string
+        paid: number
+        due: number
+        total: number
+        chargeLines: Array<{ status: string; amountPaise: number }>
+      }) => {
+        const openCharges = o.chargeLines.filter((x: { status: string }) => x.status === 'pending')
+        return {
+          id: o.id,
+          customerName: o.customerName,
+          playerName: o.playerName || o.customerName,
+          avatar: o.avatar ?? null,
+          sportName: o.sportName,
+          slotTimes: o.slotTimes,
+          slots: o.slots,
+          status: o.status,
+          paid: o.paid,
+          due: o.due,
+          total: o.total,
+          chargesDue: openCharges.reduce((n: number, x: { amountPaise: number }) => n + x.amountPaise, 0),
+          chargesCount: openCharges.length,
+        }
+      }),
       collectedPaise: orders.reduce((n, o) => n + (o.paid ?? 0), 0),
       duePaise: orders.reduce((n, o) => n + (o.due ?? 0), 0),
+      slotsCount: orders.reduce((n, o) => n + (o.slots ?? 0), 0),
+      pendingCount: orders.filter((o) => o.status === 'pending').length,
     }
   })
+
+  const rangeLabel = `${dayNumber(from)} – ${dayNumber(to)} ${monthLabel(to)}`
 
   return (
     <WeekBoard
       days={days}
       sports={sports.map((s: { slug: string; name: string }) => ({ slug: s.slug, name: s.name }))}
       copy={c}
+      rangeLabel={rangeLabel}
     />
   )
 }

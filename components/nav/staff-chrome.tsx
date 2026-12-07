@@ -411,11 +411,17 @@ export function StaffChrome({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChrom
             <Menu aria-hidden className="h-5 w-5" />
           </button>
           <span className="min-w-0 flex-1 truncate text-[17px] font-extrabold tracking-tight text-white">
-            {me?.role === 'admin' ? copy.roleAdminLabel : copy.title}
+            {me ? (me.role === 'admin' ? copy.roleAdminLabel : copy.title) : null}
           </span>
-          <span className="shrink-0 rounded-full bg-red/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-red-200 ring-1 ring-red/40">
-            {roleLabelFor(me, copy)}
-          </span>
+          {me ? (
+            <span className="shrink-0 rounded-full bg-red/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-red-200 ring-1 ring-red/40">
+              {roleLabelFor(me, copy)}
+            </span>
+          ) : (
+            // Never name a role we have not read yet - an Admin must not
+            // see "Super Admin" flash before /api/me answers.
+            <span aria-hidden className="h-5 w-20 shrink-0 animate-pulse rounded-full bg-white/[0.07]" />
+          )}
           <span
             aria-hidden
             className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-gradient-to-r from-transparent via-red/60 to-transparent"

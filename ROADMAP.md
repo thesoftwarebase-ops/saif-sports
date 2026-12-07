@@ -2555,6 +2555,23 @@ roadmap's locked decisions.
   afterwards. **240/240 tests across 44 files**, `tsc`, ESLint and `build:prod`
   (**77 routes**) pass.
 
+- **Admin weekly calendar rebuilt (2026-12-07).** The first pass was a
+  seven-column board and it read badly: the stat tiles collided
+  (“BOOKINGCOLLECTEDDUE”), the empty state printed twice, the h1 was the body
+  sentence, and the order rows were too thin (no avatar, status, slots, extras
+  or “Open order”). It is now the console’s visual language: a gradient hero
+  with the week’s range and totals (orders, slots, collected, due), a **week
+  strip** of seven day cards with the numbers stacked (orders, collected, due,
+  a pending badge), and the **selected day** listed below in the same wide
+  order cards as the bookings console — avatar, status pill, slot chips, open
+  extra charges, paid / due and an “Open order” button into the shared order
+  room. Every day carries **New booking** (the walk-in sheet, which reads the
+  same `/api/availability` the players see) and **Open day** (that date in the
+  bookings console). A phone scrolls the week strip sideways; md+ grids it.
+  The shared staff chrome also stopped naming a role it had not read yet —
+  an Admin no longer sees “Super Admin” flash before `/api/me` answers.
+  The brief line still open: rescheduling a booking into a free slot.
+
 - **The player's “Paid” chip was mislabelled.** It counts **paid + upcoming**
   orders (its section title already said “Paid upcoming”), so a player whose
   bookings are all in the past saw “Paid 0” while their paid bookings sat in
