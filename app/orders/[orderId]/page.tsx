@@ -237,6 +237,7 @@ export default async function OrderPage({
   const { orderStatus } = await import('@/lib/orders.js')
   const status = orderStatus(
     receipt.bookings as Array<{ status: string; amountPaise: number; paidPaise: number }>,
+    chargesDue > 0,
   )
   const paidExtras = chargeLines
     .filter((c) => c.status === 'paid')

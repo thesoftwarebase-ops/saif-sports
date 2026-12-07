@@ -126,7 +126,7 @@ export async function OrderForm({
   const balance = open.reduce((n, b) => n + Math.max(0, b.amountPaise - b.paidPaise), 0)
   const dueNow = balance + chargesDue
   const { orderStatus } = await import('@/lib/orders.js')
-  const status = orderStatus(bookings) as 'paid' | 'pending' | 'cancelled' | 'refund-done' | 'created'
+  const status = orderStatus(bookings, chargesDue > 0) as 'paid' | 'pending' | 'cancelled' | 'refund-done' | 'created'
   // A reason belongs to the slots it was given to. It is shown as the
   // ORDER's reason only when every closed slot carries that same reason
   // (a whole-order cancel); a single cancelled slot shows it on its row.

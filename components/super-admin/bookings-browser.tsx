@@ -510,7 +510,6 @@ export function BookingsBrowser({
           : o.status === 'refund-done'
             ? 'bg-teal-300/[0.05]'
             : 'bg-white/[0.025]'
-    const paidPct = o.total > 0 ? Math.max(0, Math.min(100, Math.round((o.paid / o.total) * 100))) : 0
     const barTone = !live
       ? 'from-white/25 to-white/15'
       : o.due > 0
@@ -524,6 +523,13 @@ export function BookingsBrowser({
     const chargeIsClosed = (c: BrowserOrder['chargeLines'][number]) =>
       c.status !== 'paid' && !(c.onOrder ? live : c.slotLive)
     const closedCharges = o.chargeLines.filter(chargeIsClosed)
+    // Money still owed counts against the bar: an order whose slots are
+    // paid but that still carries an open extra charge is not 100% paid.
+    const openChargesDue = o.chargeLines
+      .filter((c) => c.status === 'pending' && !chargeIsClosed(c))
+      .reduce((n, c) => n + c.amountPaise, 0)
+    const moneyTotal = o.total + openChargesDue
+    const paidPct = moneyTotal > 0 ? Math.max(0, Math.min(100, Math.round((o.paid / moneyTotal) * 100))) : 0
     return (
       <li
         key={o.id}

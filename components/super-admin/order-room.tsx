@@ -155,7 +155,10 @@ export async function OrderRoom({
   const balance = total - paid
   const dueNow = balance + chargesDue
   const { orderStatus } = await import('@/lib/orders.js')
-  const status = orderStatus(receipt.bookings as Array<{ status: string; amountPaise: number; paidPaise: number }>) as
+  const status = orderStatus(
+    receipt.bookings as Array<{ status: string; amountPaise: number; paidPaise: number }>,
+    chargesDue > 0,
+  ) as
     | 'paid'
     | 'pending'
     | 'cancelled'

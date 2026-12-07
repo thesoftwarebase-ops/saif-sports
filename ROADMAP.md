@@ -2552,5 +2552,20 @@ roadmap's locked decisions.
   Bookings or Players tab; the Super-Admin
   console, money calendar and players pages still render. Every temp Admin,
   walk-in booking, order, payment, idempotency row and audit entry was removed
-  afterwards. **235/235 tests across 43 files**, `tsc`, ESLint and `build:prod`
+  afterwards. **240/240 tests across 44 files**, `tsc`, ESLint and `build:prod`
   (**77 routes**) pass.
+
+- **Open extra charges now keep an order PENDING (money truth).** The order
+  status was derived from the bookings only, so an order whose slots were
+  fully paid but that carried an open extra charge (the ₹500 “He Broke Bat”
+  charge on `order_U8GorE51DUxzhB`) still read **Paid** while ₹500 was owed.
+  `orderStatus(bookings, hasOpenCharges)` now takes the open charges into
+  account, and the staff list, the order room, the order form and the
+  player's receipt all pass them in: the order reads **Pending** with the
+  ₹500 due until the charge is settled or the slot closes. The collected bar
+  counts the open charge in its denominator, so a half-settled order can no
+  longer read “100%”. The “Final due” figure was already correct (slot-level
+  charges ride in `chargesPaise`, order-level charges are added by the
+  caller) and is untouched. Regression-tested with a paid slot plus an open
+  ₹500 charge: status Pending, due ₹500, and Paid again once the charge is
+  settled.
