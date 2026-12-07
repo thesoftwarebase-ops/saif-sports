@@ -1,9 +1,8 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { ArrowLeft, CalendarDays, Phone, UserRound } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Phone, ShieldCheck, UserRound } from 'lucide-react'
 import { getUi } from '@/data/site'
-import { AdminPasswordForm } from '@/components/admin/admin-password-form'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,9 +29,10 @@ function asDate(value: unknown) {
   return Number.isFinite(parsed.getTime()) ? parsed : null
 }
 
-// Admin profile: own account details and the Admin's own password. The
-// Super-Admin keeps account management (name, phone, resets) on the Admins
-// screen; an Admin never edits another account from here.
+// Admin profile: own account details, read-only. The brief asks for
+// "nothing fancy" here, and account changes (name, phone, password) stay
+// with a Super-Admin on the Admins screen - an Admin never edits their
+// own credentials from the console.
 export default async function AdminProfilePage() {
   const jar = await cookies()
   const { sessionUser, refreshBoost, refreshCookieName } = await import('@/lib/auth.js')
@@ -136,29 +136,14 @@ export default async function AdminProfilePage() {
           </dl>
         </div>
 
-        <AdminPasswordForm
-          copy={{
-            heading: c.passwordHeading,
-            body: c.passwordBody,
-            currentPasswordLabel: c.currentPasswordLabel,
-            currentPasswordPlaceholder: c.currentPasswordPlaceholder,
-            newPasswordLabel: c.newPasswordLabel,
-            newPasswordPlaceholder: c.newPasswordPlaceholder,
-            passwordSaveLabel: c.passwordSaveLabel,
-            passwordSavingLabel: c.passwordSavingLabel,
-            passwordSavedTitle: c.passwordSavedTitle,
-            passwordSavedBody: c.passwordSavedBody,
-            passwordInvalidCurrent: c.passwordInvalidCurrent,
-            passwordInvalidNew: c.passwordInvalidNew,
-            showPasswordLabel: c.showPasswordLabel,
-            hidePasswordLabel: c.hidePasswordLabel,
-          }}
-        />
+        <div className="rounded-[24px] bg-amber-400/[0.05] p-5 ring-1 ring-amber-300/20">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck aria-hidden className="h-4 w-4 text-amber-200" />
+            <h2 className="text-lg font-extrabold tracking-tight text-white">{c.securityHeading}</h2>
+          </div>
+          <p className="mt-3 text-[13px] font-semibold leading-relaxed text-amber-100/65">{c.securityBody}</p>
+        </div>
       </div>
-
-      <p className="mt-4 rounded-2xl bg-amber-400/[0.05] px-4 py-3 text-[12px] font-semibold leading-relaxed text-amber-100/65 ring-1 ring-amber-300/20">
-        {c.securityBody}
-      </p>
     </section>
   )
 }

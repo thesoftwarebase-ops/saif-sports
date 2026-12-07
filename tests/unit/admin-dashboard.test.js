@@ -64,6 +64,6 @@ describe('Admin dashboard', () => {
     expect(parsed.staff.adminOps.calendarHeading).toBeTruthy()
     expect(parsed.staff.adminOps.newBookingLabel).toBeTruthy()
     expect(parsed.staff.adminOps.entryHeading).toBeTruthy()
-    expect(parsed.staff.adminProfile.passwordHeading).toBeTruthy()
+    expect(parsed.staff.adminProfile.securityHeading).toBeTruthy()
   })
 })
