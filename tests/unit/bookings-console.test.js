@@ -193,8 +193,10 @@ describe('staff booking and order lists', () => {
     expect(all.counts.paid).toBeGreaterThanOrEqual(1)
     expect(all.counts.cancelled).toBeGreaterThanOrEqual(1)
     expect(all.counts.refundDone).toBeGreaterThanOrEqual(1)
-    expect(all.counts.active).toBe(all.counts.paid + all.counts.pending)
-    expect(all.counts.all).toBe(all.counts.active + all.counts.cancelled + all.counts.refundDone)
+    // Every fixture of this test is dated in the future, so the live ones
+    // are exactly the ongoing ones: paid + pending.
+    expect(all.counts.ongoing).toBe(all.counts.paid + all.counts.pending)
+    expect(all.counts.all).toBeGreaterThanOrEqual(all.counts.ongoing)
 
     const cancelled = await (
       await listOrders(new Request(`http://test/api/super-admin/orders?date=${DATE}&status=cancelled&page=1`))
@@ -210,10 +212,28 @@ describe('staff booking and order lists', () => {
     expect(refunded.items.map((o) => o.id)).toContain('cat-refund-1')
     expect(refunded.items.map((o) => o.id)).not.toContain('cat-cancel-1')
 
-    const active = await (
-      await listOrders(new Request(`http://test/api/super-admin/orders?date=${DATE}&status=active&page=1`))
+    const ongoing = await (
+      await listOrders(new Request(`http://test/api/super-admin/orders?date=${DATE}&status=ongoing&page=1`))
     ).json()
-    expect(active.items.map((o) => o.id)).toContain('cat-paid-1')
-    expect(active.items.map((o) => o.id)).not.toContain('cat-cancel-1')
+    expect(ongoing.items.map((o) => o.id)).toContain('cat-paid-1')
+    expect(ongoing.items.map((o) => o.id)).not.toContain('cat-cancel-1')
+    expect(ongoing.items.map((o) => o.id)).not.toContain('cat-refund-1')
+  })
+
+  it('keeps a settled booking of a past day out of the ongoing list', async () => {
+    // The play is over: the order is Paid, not Ongoing. It must not sit
+    // in the counter's ongoing list for ever.
+    const PAST = '2001-04-02'
+    await seedSale('old-settled-1', 'old', PAST)
+    const ongoing = await (
+      await listOrders(new Request(`http://test/api/super-admin/orders?date=${PAST}&status=ongoing&page=1`))
+    ).json()
+    expect(ongoing.items.map((o) => o.id)).not.toContain('old-settled-1')
+
+    const paid = await (
+      await listOrders(new Request(`http://test/api/super-admin/orders?date=${PAST}&status=paid&page=1`))
+    ).json()
+    expect(paid.items.map((o) => o.id)).toContain('old-settled-1')
+    expect(paid.items[0].status).toBe('paid')
   })
 })

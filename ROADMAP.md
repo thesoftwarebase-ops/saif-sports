@@ -2646,3 +2646,37 @@ roadmap's locked decisions.
     extra as its own charge line. Every temp Admin, booking, payment,
     charge, order and audit row was removed afterwards. **244/244 tests
     across 45 files**, `tsc`, ESLint and `build:prod` pass.
+
+- **“Active” is gone — the console says “Ongoing”, and a paid order is not a
+  live one (2026-12-07).** Owner-reported: a counter sale for the next day
+  showed **Paid**, **100%**, **Final due ₹0** — and still sat under a chip
+  called **Active**. The chip was the problem, not the money: *active* had
+  been the union of “paid + pending”, i.e. every booking that was never
+  cancelled — a name that says nothing about money and a set that grew
+  for ever. Now:
+  - **Ongoing** is the time truth: the order still has a slot to play
+    (today or later, on the venue clock). `listOrdersForStaff` carries the
+    flag per order (`ongoing`), so a settled booking of last week is
+    history, not “live”. The chip is named after the brief’s own word
+    (BRIEF §7.1 “Ongoing Orders”).
+  - **Paid** and **Pending** stay money-honest and unchanged: settled /
+    owed. A paid order that is still to come is both Ongoing and Paid —
+    the chips answer two different questions (is the play coming? is the
+    money in?), and the row itself shows the day, the status pill and the
+    100% bar.
+  - The **Admin** console now carries **Ongoing · Paid · Pending**: the
+    Paid chip is what keeps a *completed* order reachable for the extra
+    charge BRIEF §7.1 asks for (“extra charges can be edited in pending
+    orders and after the order is completed”) — and it is where a fully
+    paid order lives.
+  - Picking a **past day** while Ongoing is on now switches the list to
+    Paid (the Super-Admin falls back to All) instead of showing an empty
+    screen.
+  - The old id `?status=active` still answers — it is the same list.
+- **The manual booking sheet now says what every slot is.** The counter
+  grid showed taken slots as a struck-through time with no reason. Each
+  slot now carries its state — **Booked**, **Cancelled**, **Held**,
+  **Closed**, **Past** — with a legend line above the courts. “Cancelled”
+  is new and honest: `/api/availability` now reports a slot whose
+  booking was cancelled (staff only, the player path is untouched) — the
+  slot is free again, and the counter can see it was taken before.

@@ -72,6 +72,11 @@ export async function GET(request: Request) {
     const courtIds = courts.map((c: { id: string }) => c.id)
     let holds: Array<{ courtId: string; slotStart: string; userPhone?: string; orderId?: string; expiresAt?: Date; mode?: string }> = []
     let taken: Array<{ courtId: string; slotStart: string }> = []
+    // Staff only: a slot whose booking was cancelled is free again, but
+    // the counter needs to see that it was taken before - so the manual
+    // booking sheet can say "Cancelled" instead of a plain free slot.
+    let freed: Array<{ courtId: string; slotStart: string }> = []
+    const isStaff = session.role === 'admin' || session.role === 'super-admin'
     const priceByBlock = new Map<string, { pricePaise: number }>()
     if (process.env.DATA_PROVIDER === 'atlas') {
       const { getDb } = await import('@/lib/db')
@@ -85,6 +90,12 @@ export async function GET(request: Request) {
         .collection('bookings')
         .find({ courtId: { $in: courtIds }, date, status: { $in: ['pending', 'paid'] } })
         .toArray()) as typeof taken
+      if (isStaff) {
+        freed = (await db
+          .collection('bookings')
+          .find({ courtId: { $in: courtIds }, date, status: { $in: ['cancelled', 'refund-done'] } })
+          .toArray()) as typeof freed
+      }
       const prices = (await db
         .collection('slotPrices')
         .find({ courtId: { $in: courtIds }, date })
@@ -94,6 +105,15 @@ export async function GET(request: Request) {
       const { slotPrices } = await import('@/data/mock/catalog/slot-prices.js')
       for (const p of slotPrices) {
         if (p.date === date && courtIds.includes(p.courtId)) priceByBlock.set(`${p.courtId}|${p.slotStart}`, p)
+      }
+      if (isStaff) {
+        const { bookings } = await import('@/data/mock/booking/bookings.js')
+        freed = bookings.filter(
+          (b: { courtId: string; date: string; status: string }) =>
+            b.date === date &&
+            courtIds.includes(b.courtId) &&
+            (b.status === 'cancelled' || b.status === 'refund-done'),
+        )
       }
     }
 
@@ -137,6 +157,10 @@ export async function GET(request: Request) {
           peak: peak.pricePaise !== null && isPeakSlot({ slotStart: b.start, window: peak.window }),
           special: override !== null,
           status,
+          // The booking on this slot was cancelled: the slot is free
+          // again, but the counter can see it was taken before.
+          cancelled:
+            status === 'free' && freed.some((f) => f.courtId === court.id && f.slotStart === b.start),
           note: shut ? (shut as { note: string }).note : null,
           mine: myHold !== undefined,
           orderId: myHold?.orderId ?? null,

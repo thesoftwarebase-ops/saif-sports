@@ -140,4 +140,14 @@ describe('Admin counter booking and the pending list', () => {
     expect(c.pendingOrdersLabel).toBeTruthy()
     expect(c.pendingEmpty).toBeTruthy()
   })
+
+  it('calls the ongoing tab "Ongoing" and names every slot state', () => {
+    const parsed = uiSchema.parse(ui)
+    // BRIEF 7.1 calls the Admin's first tab "Ongoing Orders" - not
+    // "Active", which read wrong on a paid order.
+    expect(parsed.staff.bookingsTabOngoingLabel).toBe('Ongoing')
+    expect(parsed.staff.slotCancelledLabel).toBe('Cancelled')
+    expect(parsed.staff.slotPastLabel).toBe('Past')
+    expect(parsed.staff.manualBookedLabel).toBe('Booked')
+  })
 })

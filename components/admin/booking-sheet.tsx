@@ -28,6 +28,8 @@ export interface BookingSlot {
   end: string
   pricePaise: number
   status: 'free' | 'held' | 'booked' | 'past' | 'closed'
+  /** The booking on this slot was cancelled - the slot is free again. */
+  cancelled?: boolean
 }
 
 export interface BookingCourt {
@@ -95,11 +97,47 @@ export interface BookingSheetCopy {
   extrasMethodErr: string
   nameErr: string
   phoneErr: string
+  // The slot states of the counter grid.
+  slotFreeLabel: string
+  slotBookedLabel: string
+  slotCancelledLabel: string
+  slotHeldLabel: string
+  slotClosedLabel: string
+  slotPastLabel: string
 }
 
 const MAX_EXTRAS = 20
 
 const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+
+/**
+ * What a slot is right now, in the counter's words: booked by someone,
+ * held by a payment in flight, closed by the venue, past, or free again
+ * because the booking on it was cancelled.
+ */
+function slotState(slot: BookingSlot, copy: BookingSheetCopy) {
+  if (slot.status === 'booked') {
+    return { label: copy.slotBookedLabel, tone: 'bg-red/[0.07] text-red-100/70 ring-1 ring-red/300/20', ink: 'text-red-200/70' }
+  }
+  if (slot.status === 'held') {
+    return { label: copy.slotHeldLabel, tone: 'bg-amber-300/[0.07] text-amber-100/70 ring-1 ring-amber-300/20', ink: 'text-amber-100/70' }
+  }
+  if (slot.status === 'closed') {
+    return { label: copy.slotClosedLabel, tone: 'bg-slate-500/10 text-slate-300/60 ring-1 ring-slate-400/20', ink: 'text-slate-300/70' }
+  }
+  if (slot.status === 'past') {
+    return { label: copy.slotPastLabel, tone: 'bg-white/[0.02] text-white/30 ring-1 ring-white/[0.04]', ink: 'text-white/30' }
+  }
+  if (slot.cancelled) {
+    // Free again - the earlier booking on it was cancelled.
+    return {
+      label: copy.slotCancelledLabel,
+      tone: 'bg-teal-400/[0.07] text-teal-100/75 ring-1 ring-teal-300/25 hover:bg-teal-400/[0.12]',
+      ink: 'text-teal-200/80',
+    }
+  }
+  return { label: copy.slotFreeLabel, tone: '', ink: '' }
+}
 
 export function BookingSheet({
   date,
@@ -539,6 +577,27 @@ export function BookingSheet({
             </span>
             <span className="text-[12px] font-extrabold text-white tabular-nums">{inr(slotsTotal)}</span>
           </div>
+          {/* What each slot means, in one line. */}
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {(
+              [
+                { dot: 'bg-emerald-400', label: copy.slotFreeLabel },
+                { dot: 'bg-red', label: copy.slotBookedLabel },
+                { dot: 'bg-teal-300', label: copy.slotCancelledLabel },
+                { dot: 'bg-amber-300', label: copy.slotHeldLabel },
+                { dot: 'bg-slate-400', label: copy.slotClosedLabel },
+                { dot: 'bg-white/25', label: copy.slotPastLabel },
+              ] as const
+            ).map((l) => (
+              <span
+                key={l.label}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.03] px-2.5 py-1 text-[10px] font-extrabold text-white/60 ring-1 ring-white/10"
+              >
+                <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${l.dot}`} />
+                {l.label}
+              </span>
+            ))}
+          </div>
           {loading ? (
             <p className="mt-2 flex items-center gap-2 rounded-2xl bg-white/[0.03] px-4 py-4 text-[13px] font-semibold text-white/50">
               <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
@@ -553,21 +612,32 @@ export function BookingSheet({
                     {court.slots.map((slot) => {
                       const on = picks.some((p) => p.courtId === court.id && p.start === slot.start)
                       const free = slot.status === 'free'
+                      // Every slot says what it is: booked, cancelled,
+                      // held, closed or past. A slot whose booking was
+                      // cancelled is free again - and says so.
+                      const state = slotState(slot, copy)
                       return (
                         <button
                           key={`${court.id}-${slot.start}`}
                           type="button"
                           disabled={!free}
                           onClick={() => toggle(court, slot)}
-                          className={`min-h-[38px] rounded-xl px-2.5 text-[11px] font-extrabold tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+                          className={`flex min-h-[44px] min-w-[62px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-extrabold tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
                             on
                               ? 'bg-red text-white'
-                              : free
-                                ? 'bg-white/[0.05] text-white/70 ring-1 ring-white/10 hover:bg-white/[0.1]'
-                                : 'bg-white/[0.02] text-white/25 line-through'
+                              : state.tone
+                                ? state.tone
+                                : 'bg-white/[0.05] text-white/70 ring-1 ring-white/10 hover:bg-white/[0.1]'
                           }`}
                         >
-                          {slot.start}
+                          <span>{slot.start}</span>
+                          <span
+                            className={`text-[8px] font-extrabold uppercase tracking-[0.08em] ${
+                              on ? 'text-white/80' : free ? 'text-white/30' : state.ink
+                            }`}
+                          >
+                            {state.label}
+                          </span>
                         </button>
                       )
                     })}

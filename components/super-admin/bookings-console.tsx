@@ -4,7 +4,10 @@ import type { ReactNode } from 'react'
 export const dynamic = 'force-dynamic'
 
 const PAGE_SIZE = 5
-const STATUS_FILTERS = ['all', 'active', 'paid', 'pending', 'cancelled', 'refund-done'] as const
+// 'ongoing' is the brief's word for the orders that are still to come;
+// the old id 'active' is still accepted so old links land in the same
+// list.
+const STATUS_FILTERS = ['all', 'ongoing', 'paid', 'pending', 'cancelled', 'refund-done'] as const
 type StatusFilter = (typeof STATUS_FILTERS)[number]
 const ALL_TABS: readonly StatusFilter[] = STATUS_FILTERS
 
@@ -28,7 +31,7 @@ export async function BookingsConsole({
   body,
   searchParams,
   tabs = ALL_TABS,
-  defaultStatus = 'active',
+  defaultStatus = 'ongoing',
   action,
 }: {
   basePath: string
@@ -41,9 +44,11 @@ export async function BookingsConsole({
 }) {
   const sp = searchParams
   const rawStatus = typeof sp.status === 'string' ? sp.status : ''
+  // 'active' was the old name of 'ongoing'.
+  const wanted = rawStatus === 'active' ? 'ongoing' : rawStatus
   const status: StatusFilter =
-    (STATUS_FILTERS as readonly string[]).includes(rawStatus) && tabs.includes(rawStatus as StatusFilter)
-      ? (rawStatus as StatusFilter)
+    (STATUS_FILTERS as readonly string[]).includes(wanted) && tabs.includes(wanted as StatusFilter)
+      ? (wanted as StatusFilter)
       : defaultStatus
   const now0 = new Date()
   const todayIso0 = `${now0.getFullYear()}-${String(now0.getMonth() + 1).padStart(2, '0')}-${String(now0.getDate()).padStart(2, '0')}`
@@ -69,8 +74,8 @@ export async function BookingsConsole({
   const firstList =
     status === 'all'
       ? first.items
-      : status === 'active'
-        ? first.items.filter((o) => o.status === 'paid' || o.status === 'pending')
+      : status === 'ongoing'
+        ? first.items.filter((o) => o.ongoing === true)
         : first.items.filter((o) => o.status === status)
   const firstPages = Math.max(1, Math.ceil(firstList.length / PAGE_SIZE))
   const firstPage = Math.min(Math.max(1, rawPage), firstPages)
@@ -123,7 +128,7 @@ export async function BookingsConsole({
         paidRowLabel: s.bookingsPaidRowLabel,
         dueLabel: ui.money.dueLabel,
         shutLabel: s.bookingsShutLabel,
-        tabActiveLabel: s.bookingsTabActiveLabel,
+        tabOngoingLabel: s.bookingsTabOngoingLabel,
         tabCompletedLabel: s.bookingsTabCompletedLabel,
         allLabel: s.bookingsTabAllLabel,
         filterLabel: s.bookingsFilterLabel,

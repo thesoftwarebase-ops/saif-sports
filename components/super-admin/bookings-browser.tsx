@@ -14,17 +14,18 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { CancelOrderButton } from '@/components/super-admin/cancel-order-button'
 import { groupInItems } from '@/lib/money-groups.js'
+import { venueToday } from '@/lib/venue-time.js'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-type StatusFilter = 'all' | 'active' | 'paid' | 'pending' | 'cancelled' | 'refund-done'
+type StatusFilter = 'all' | 'ongoing' | 'paid' | 'pending' | 'cancelled' | 'refund-done'
 
 // Every status the console can show. A role that only owns the live
 // orders (the Admin: BRIEF 7.1 "Ongoing Orders / Pending Payments") passes
 // a shorter list, so the forever history stays out of its reach.
 const ALL_TABS: readonly StatusFilter[] = [
   'all',
-  'active',
+  'ongoing',
   'paid',
   'pending',
   'cancelled',
@@ -33,14 +34,14 @@ const ALL_TABS: readonly StatusFilter[] = [
 
 interface StatusCounts {
   all: number
-  active: number
+  ongoing: number
   paid: number
   pending: number
   cancelled: number
   refundDone: number
 }
 
-const ZERO_COUNTS: StatusCounts = { all: 0, active: 0, paid: 0, pending: 0, cancelled: 0, refundDone: 0 }
+const ZERO_COUNTS: StatusCounts = { all: 0, ongoing: 0, paid: 0, pending: 0, cancelled: 0, refundDone: 0 }
 
 export interface BrowserBooking {
   id: string
@@ -99,7 +100,7 @@ export interface BrowserCopy {
   prevYearLabel: string
   nextYearLabel: string
   pickerLabel: string
-  tabActiveLabel: string
+  tabOngoingLabel: string
   tabCompletedLabel: string
   allLabel: string
   filterLabel: string
@@ -250,7 +251,7 @@ export function BookingsBrowser({
       const q = new URLSearchParams()
       q.set('month', `${y}-${String(m + 1).padStart(2, '0')}`)
       if (d) q.set('date', d)
-      if (s !== 'active') q.set('status', s)
+      if (s !== 'ongoing') q.set('status', s)
       if (search) q.set('q', search)
       window.history.replaceState(null, '', `${basePath}/bookings?${q.toString()}`)
     } catch {
@@ -357,8 +358,19 @@ export function BookingsBrowser({
     setQuery('')
     setCalOpen(false)
     setPickerOpen(false)
-    syncUrl(ym.y, ym.m, d, status, '')
-    void loadRows(d, status, 1, '')
+    // A past day has nothing ongoing - show what that day does have
+    // instead of an empty list.
+    const next =
+      status === 'ongoing' && d < venueToday()
+        ? tabs.includes('paid')
+          ? 'paid'
+          : tabs.includes('all')
+            ? 'all'
+            : 'pending'
+        : status
+    if (next !== status) setStatus(next)
+    syncUrl(ym.y, ym.m, d, next, '')
+    void loadRows(d, next, 1, '')
   }
 
   const switchStatus = (next: StatusFilter) => {
@@ -1029,7 +1041,7 @@ export function BookingsBrowser({
           {(
             [
               { id: 'all', label: copy.allLabel, count: counts.all, dot: '' },
-              { id: 'active', label: copy.tabActiveLabel, count: counts.active, dot: '' },
+              { id: 'ongoing', label: copy.tabOngoingLabel, count: counts.ongoing, dot: '' },
               { id: 'paid', label: copy.paidLabel, count: counts.paid, dot: 'bg-emerald-400' },
               { id: 'pending', label: copy.pendingLabel, count: counts.pending, dot: 'bg-red' },
               { id: 'cancelled', label: copy.cancelledLabel, count: counts.cancelled, dot: 'bg-white/35' },
@@ -1082,7 +1094,7 @@ export function BookingsBrowser({
         </p>
       ) : rows.length === 0 ? (
         <p className="mt-4 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
-          {status === 'all' || status === 'active' ? copy.emptyLabel : copy.emptyFilterLabel}
+          {status === 'all' || status === 'ongoing' ? copy.emptyLabel : copy.emptyFilterLabel}
         </p>
       ) : (
         <>

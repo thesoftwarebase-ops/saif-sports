@@ -41,8 +41,8 @@ export default async function AdminBookingsPage({
       basePath="/admin"
       heading={ui.staff.adminOps.bookingsHeading}
       body={ui.staff.adminOps.bookingsBody}
-      tabs={['active', 'pending']}
-      defaultStatus="active"
+      tabs={['ongoing', 'paid', 'pending']}
+      defaultStatus="ongoing"
       searchParams={sp}
       action={
         <NewBookingButton

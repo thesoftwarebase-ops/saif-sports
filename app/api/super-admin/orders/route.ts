@@ -32,10 +32,11 @@ export async function GET(request: Request) {
   const date = searchParams.get('date') ?? ''
   const tab = searchParams.get('tab') === 'completed' ? 'completed' : 'active'
   // The counter's category chips. 'closed' exists only so the old
-  // ?tab=completed links still mean what they used to.
-  const STATUS_FILTERS = new Set(['all', 'active', 'paid', 'pending', 'cancelled', 'refund-done', 'closed'])
+  // ?tab=completed links still mean what they used to, and 'active' is
+  // the old name of 'ongoing' - old links still land on the same list.
+  const STATUS_FILTERS = new Set(['all', 'ongoing', 'active', 'paid', 'pending', 'cancelled', 'refund-done', 'closed'])
   const rawStatus = searchParams.get('status') ?? ''
-  const status = STATUS_FILTERS.has(rawStatus) ? rawStatus : tab === 'completed' ? 'closed' : 'active'
+  const status = STATUS_FILTERS.has(rawStatus) ? rawStatus : tab === 'completed' ? 'closed' : 'ongoing'
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1)
   // A counter search is a NAME or the LAST DIGITS of the phone — staff
   // rarely have the full number, and one digit is enough to start (the
@@ -54,8 +55,10 @@ export async function GET(request: Request) {
     const list =
       status === 'all'
         ? items
-        : status === 'active'
-          ? items.filter(isLive)
+        : status === 'ongoing' || status === 'active'
+          ? // Ongoing: the order still has a slot to play - today or
+            // later. Money is a separate question (the Pending chip).
+            items.filter((o) => o.ongoing === true)
           : status === 'closed'
             ? items.filter((o) => !isLive(o))
             : items.filter((o) => o.status === status)
