@@ -35,4 +35,14 @@ describe('mergeUi', () => {
     expect(merged.staff.adminProfile.heading).toBe('Your profile')
     expect(merged.staffTabs.some((tab) => tab.href === '/admin/profile' && tab.adminOnly === true)).toBe(true)
   })
+
+  it('keeps the player chip label honest when Atlas only overrides part of it', () => {
+    // The live UI doc stores a partial stubs.pending block; the merged copy
+    // must still carry the chip label that says what the chip counts.
+    const partial = JSON.parse(JSON.stringify({ ui }))
+    partial.ui.stubs.pending = { historyTitle: 'History' }
+    const merged = mergeUi(ui, partial.ui)
+    expect(merged.stubs.pending.paidChipLabel).toBe('Upcoming')
+    expect(merged.stubs.pending.emptyPaidLabel).toBe('No upcoming paid bookings.')
+  })
 })

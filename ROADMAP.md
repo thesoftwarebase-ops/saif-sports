@@ -2555,6 +2555,15 @@ roadmap's locked decisions.
   afterwards. **240/240 tests across 44 files**, `tsc`, ESLint and `build:prod`
   (**77 routes**) pass.
 
+- **The player's “Paid” chip was mislabelled.** It counts **paid + upcoming**
+  orders (its section title already said “Paid upcoming”), so a player whose
+  bookings are all in the past saw “Paid 0” while their paid bookings sat in
+  History — it read like missing money. The chip now reads **“Upcoming”**
+  (empty state “No upcoming paid bookings.”), so the count matches the label.
+  Verified live with a temp player holding one fully-paid upcoming booking:
+  the chip shows the booking, and past paid bookings stay in History where they
+  belong.
+
 - **Open extra charges now keep an order PENDING (money truth).** The order
   status was derived from the bookings only, so an order whose slots were
   fully paid but that carried an open extra charge (the ₹500 “He Broke Bat”
