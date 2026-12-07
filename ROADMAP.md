@@ -35,12 +35,14 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   and account id. The Admin never edits their own username, phone or password
   from the console; account changes and resets stay with a Super-Admin on the
   Admins screen. The Admin sidebar carries exactly
-  the three pages BRIEF §7.1 names — Console, Calendar, Profile. The bookings
-  history (`/admin/bookings`, the very same console the Super-Admin uses:
-  month calendar with live dots, status tabs, search, paging, order rooms) and
-  the read-only player directory (`/admin/players`) are tools one click away
-  inside the console, not extra pages. Order rooms and booking rooms are shared
-  components, so the Admin and the Super-Admin see identical tooling; sport
+  the three pages BRIEF §7.1 names — Console, Calendar, Profile, and nothing
+  else: BRIEF §7.1 says "Admins use the pages above as described in this
+  report", while the forever bookings history (§7.2 Transactions Calendar) and
+  the users/players list (§7.2 Users List) are Super-Admin pages, so the Admin
+  has neither an `/admin/bookings` history nor an `/admin/players` directory.
+  The Admin reaches every order the brief gives them — live ones from the
+  console and the weekly board, with the shared order rooms carrying the
+  extra-charge, manual-payment, no-show-cancel and refund-done tools. Sport
   config stays Super-Admin-only per BRIEF §8. **One brief line is not built:
   rescheduling a booking into a free slot — it appears in brief but in
   neither ROADMAP nor STACK, so it stays out of scope until the owner rules
@@ -360,11 +362,12 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
        Payments entry), `/admin/calendar` (weekly board, today + 6 days, walk-in
        booking sheet), `/admin/profile` (own details, read-only).
   2. Admin-specific `/admin/bookings`, `/admin/players`, `/admin/sports` routes.
-     - ~~Bookings + players~~ **Done 2026-12-07** — `/admin/bookings` runs the very
-       same bookings console as the Super-Admin (month calendar with live dots,
-       status tabs, search, paging, order rooms) on the Admin URL, and
-       `/admin/players` is the read-only directory. Both are tools inside the
-       console — the Admin sidebar keeps only the three BRIEF §7.1 pages.
+     - ~~Bookings + players~~ **Dropped 2026-12-07** — BRIEF §7.1 gives the Admin
+       only three pages ("Admins use the pages above as described in this
+       report"), and BRIEF §7.2 makes the forever bookings history and the
+       users/players list Super-Admin pages. Both were built, then removed on
+       owner order; the Admin reaches live orders from the console and the
+       weekly board.
      - ~~Sports~~ **Dropped 2026-12-07** — the brief makes sports/courts/pricing
        Super-Admin configuration (BRIEF §8); the Admin API was already
        Super-Admin-only, so the Admin tab would have shown dead buttons.
@@ -2504,15 +2507,18 @@ roadmap's locked decisions.
 | Walk-in booking: name + phone, no account, visible to the player | `POST /api/super-admin/bookings/manual` — no account is created; a registered player's account name wins, a walk-in keeps the typed name |
 | Admin scope: no per-sport / per-Admin restriction | No scope filter anywhere on the Admin-visible APIs |
 
-- **Super-Admin parity, not a thinner copy.** The bookings console, the order
-  room, the order form and the booking room became shared server components
-  (`components/super-admin/bookings-console.tsx`, `order-room.tsx`,
-  `order-form.tsx`, `booking-room.tsx`) with a `basePath`, so the Admin gets the
-  identical screens, filters, paging, live calendar dots and money tools on
+- **Super-Admin parity where the brief allows it.** The order room, the order
+  form and the booking room became shared server components
+  (`components/super-admin/order-room.tsx`, `order-form.tsx`,
+  `booking-room.tsx`) with a `basePath`, so the Admin gets the identical money
+  tools — extra charges, manual payment, no-show cancel, refund-done — on
   `/admin` while the Super-Admin keeps `/super-admin`. The Admin sidebar has
-  exactly the three BRIEF §7.1 pages — Console, Calendar, Profile — and the
-  bookings history plus the player directory sit one click away inside the
-  console.
+  exactly the three BRIEF §7.1 pages — Console, Calendar, Profile. The bookings
+  history console (`/super-admin/bookings`, with the month calendar, status
+  tabs, search and paging) and the players directory (`/super-admin/players`)
+  stay Super-Admin pages, because BRIEF §7.1 gives the Admin three pages and
+  BRIEF §7.2 gives the forever history and the users list to the Super-Admin.
+  Both Admin routes were built and then removed on owner order.
 - **Sport config is not an Admin page.** BRIEF §8 makes sports, courts, timings
   and prices Super-Admin configuration, and the Admin APIs were already
   Super-Admin-only — the Admin Sports tab would have shown dead buttons. It is
@@ -2528,8 +2534,8 @@ roadmap's locked decisions.
 - **Verified on the production build with a temp Admin:** the console shows the
   pending and ongoing sections; the weekly board shows seven day columns; the
   walk-in sheet listed free slots and created a cash booking ("Booking
-  created."); the Admin tabs were Console/Calendar/Profile (Bookings and
-  Players live inside the console as tools) with no Sports tab; the Super-Admin
+  created."); the Admin tabs were Console/Calendar/Profile with no Sports,
+  Bookings or Players tab; the Super-Admin
   console, money calendar and players pages still render. Every temp Admin,
   walk-in booking, order, payment, idempotency row and audit entry was removed
   afterwards. **235/235 tests across 43 files**, `tsc`, ESLint and `build:prod`

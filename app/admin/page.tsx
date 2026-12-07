@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { CalendarDays, ClipboardList, Users, Wallet } from 'lucide-react'
+import { CalendarDays, ClipboardList, Wallet } from 'lucide-react'
 import { getUi } from '@/data/site'
 import { venueToday } from '@/lib/venue-time.js'
 import { AdminOrderRow } from '@/components/admin/admin-order-row'
@@ -93,20 +93,6 @@ export default async function AdminConsolePage() {
             >
               <CalendarDays aria-hidden className="h-4 w-4" />
               {c.calendarHeading}
-            </Link>
-            <Link
-              href="/admin/bookings"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl bg-white/[0.05] px-4 text-[13px] font-extrabold text-white/75 ring-1 ring-white/10 transition-all hover:bg-white/[0.09] hover:text-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
-            >
-              <ClipboardList aria-hidden className="h-4 w-4" />
-              {c.bookingsHeading}
-            </Link>
-            <Link
-              href="/admin/players"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl bg-white/[0.05] px-4 text-[13px] font-extrabold text-white/75 ring-1 ring-white/10 transition-all hover:bg-white/[0.09] hover:text-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
-            >
-              <Users aria-hidden className="h-4 w-4" />
-              {ui.staff.players.heading}
             </Link>
           </div>
         </div>
