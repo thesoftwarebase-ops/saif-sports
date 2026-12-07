@@ -1602,6 +1602,7 @@ export const ui = {
     name: 'Saif Sports',
     shortName: 'Saif Sports',
     tagline: 'Be Sportive Be Healthy',
+    loadingLabel: 'Loading…',
     description:
       'Book sports slots online at Saif Sports, Thanjavur. Pay an advance or the full amount, and track pending payments.',
   },

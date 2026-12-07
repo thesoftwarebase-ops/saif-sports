@@ -2396,6 +2396,7 @@ export const uiSchema = z.object({
     name: z.string().max(200),
     shortName: z.string().max(100),
     tagline: z.string().max(200),
+    loadingLabel: z.string().max(100),
     description: z.string().max(500),
   }),
 })

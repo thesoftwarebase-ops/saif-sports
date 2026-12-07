@@ -2680,3 +2680,31 @@ roadmap's locked decisions.
   is new and honest: `/api/availability` now reports a slot whose
   booking was cancelled (staff only, the player path is untouched) — the
   slot is free again, and the counter can see it was taken before.
+
+- **An app-wide route loader (2026-12-07).** Every page transition now
+  answers with a calm, on-brand signal instead of a blank wait.
+  - **A hairline progress bar** at the top of the screen: a light sweeps
+    across the brand gradient (navy → red) while the route loads, then
+    the bar fills and fades out.
+  - **A branded veil** — a soft blur over the page with the venue mark
+    turning inside a red-to-navy ring and the venue name under it —
+    appears only when a route really takes a moment.
+  - **It is quiet when it should be.** The bar waits 90ms and the veil
+    260ms, so a prefetched, instant transition shows nothing at all; a
+    slow one gets the full screen.
+  - **It knows what a navigation is.** A click on an internal link starts
+    it, and the route committing ends it (`usePathname()` /
+    `useSearchParams()` — the way Next documents navigation events; the
+    old `router.events` no longer exists in Next 16). Same-page links,
+    hash jumps, external links, `mailto:`/`tel:`, downloads, new tabs and
+    modified clicks are all ignored. The rules live in
+    `lib/navigation-intent.js`, pure and unit-tested.
+  - **It cannot get stuck and cannot break anything.** It never fetches
+    (it only listens), it never blocks a click (the veil is
+    `pointer-events-none`), a hard stop clears it if a navigation never
+    lands, reduced motion is respected, and screen readers get a polite
+    status line. It lives in the root layout inside its own Suspense
+    boundary, so it cannot hold a page back.
+  - **No route-level `loading.tsx` on purpose:** a root fallback would
+    blank the page on every `router.refresh()` (after a payment, a
+    charge, a cancel) — the loader only ever reacts to real navigations.

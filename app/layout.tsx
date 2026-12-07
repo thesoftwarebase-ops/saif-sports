@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import { Suspense } from 'react'
 import localFont from 'next/font/local'
 import './globals.css'
 import { Navbar } from '@/components/nav/navbar'
@@ -7,6 +8,7 @@ import { BottomNav } from '@/components/nav/bottom-nav'
 import { AppTopBar } from '@/components/nav/app-topbar'
 import { StaffChrome, StaffSidebar } from '@/components/nav/staff-chrome'
 import { DashboardSidebar } from '@/components/nav/dashboard-sidebar'
+import { RouteLoader } from '@/components/nav/route-loader'
 import { Toaster } from '@/components/ui/toaster'
 import { SessionGuard } from '@/components/lib/session-guard'
 import { getSettings, getUi } from '@/data/site'
@@ -146,6 +148,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           socials={ui.footer.socials}
         />
         <BottomNav tabs={ui.tabs} label={ui.navigation.primaryLabel} />
+        {/* The route loader for every page transition. It reads the URL
+            only - it never fetches - so it sits in its own Suspense
+            boundary and cannot hold a page back. */}
+        <Suspense fallback={null}>
+          <RouteLoader label={ui.app.loadingLabel} brandName={settings.venueName} />
+        </Suspense>
         <Toaster />
         <SessionGuard />
       </body>

@@ -330,3 +330,84 @@ h3 {
     animation: none;
   }
 }
+
+/* Route loader: the hairline progress bar. A light sweeps across the
+ * brand gradient while the route loads, then the bar fills and fades. */
+@keyframes route-bar-sweep {
+  0% {
+    background-position: -70% 0;
+  }
+  100% {
+    background-position: 170% 0;
+  }
+}
+
+.route-bar-run {
+  background-image: linear-gradient(90deg, transparent 0%, #1f3a93 22%, #dc2626 58%, #f97316 78%, transparent 100%);
+  background-size: 55% 100%;
+  background-repeat: no-repeat;
+  animation: route-bar-sweep 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes route-bar-finish {
+  0% {
+    opacity: 1;
+    transform: scaleX(0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+.route-bar-done {
+  background-image: linear-gradient(90deg, #1f3a93, #dc2626);
+  transform-origin: left center;
+  animation: route-bar-finish 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Route loader: the branded mark - a ring that turns, a halo that
+ * breathes. Transform/opacity only. */
+@keyframes route-loader-turn {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.route-loader-ring {
+  animation: route-loader-turn 1.05s linear infinite;
+  filter: drop-shadow(0 6px 24px rgba(31, 58, 147, 0.55));
+}
+
+@keyframes route-loader-halo {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.08);
+  }
+}
+
+.route-loader-halo {
+  animation: route-loader-halo 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-bar-run {
+    animation: none;
+    background-position: 40% 0;
+  }
+  .route-bar-done {
+    animation-duration: 1ms;
+  }
+  .route-loader-ring,
+  .route-loader-halo {
+    animation: none;
+  }
+}
