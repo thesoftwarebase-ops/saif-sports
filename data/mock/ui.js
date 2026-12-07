@@ -26,8 +26,6 @@ export const ui = {
   staffTabs: [
     { href: '/admin', label: 'Console', icon: 'console', adminOnly: true },
     { href: '/admin/calendar', label: 'Calendar', icon: 'calendar', adminOnly: true },
-    { href: '/admin/bookings', label: 'Bookings', icon: 'bookings', adminOnly: true },
-    { href: '/admin/players', label: 'Players', icon: 'players', adminOnly: true },
     { href: '/admin/profile', label: 'Profile', icon: 'profile', adminOnly: true },
     { href: '/super-admin/money', label: 'Money', icon: 'money', superOnly: true },
     { href: '/super-admin/sports', label: 'Sports', icon: 'sports', superOnly: true },

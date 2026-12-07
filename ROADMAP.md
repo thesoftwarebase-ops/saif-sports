@@ -32,14 +32,15 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   with bookings, pending orders, collected and due, and a walk-in booking sheet
   that reads the same `/api/availability` the players see. `/admin/profile` is
   the Admin's own details plus self-service password rotation (current password
-  proven, other sessions revoked, audited). `/admin/bookings` runs the very same
-  bookings console as the Super-Admin (month calendar with live dots, status
-  tabs, search, paging, order rooms) and `/admin/players` is the read-only
-  player directory. Order rooms and booking rooms are shared components, so
-  the Admin and the Super-Admin see identical tooling. The Admin console has
-  its own tabs (Console, Calendar, Bookings, Players, Profile); sport config
-  stays Super-Admin-only per BRIEF §8. **One brief line is not built:
-  rescheduling a booking into a free slot — it appears in the brief but in
+  proven, other sessions revoked, audited). The Admin sidebar carries exactly
+  the three pages BRIEF §7.1 names — Console, Calendar, Profile. The bookings
+  history (`/admin/bookings`, the very same console the Super-Admin uses:
+  month calendar with live dots, status tabs, search, paging, order rooms) and
+  the read-only player directory (`/admin/players`) are tools one click away
+  inside the console, not extra pages. Order rooms and booking rooms are shared
+  components, so the Admin and the Super-Admin see identical tooling; sport
+  config stays Super-Admin-only per BRIEF §8. **One brief line is not built:
+  rescheduling a booking into a free slot — it appears in brief but in
   neither ROADMAP nor STACK, so it stays out of scope until the owner rules
   on it.**
 - **Admin door + profile (2026-12-06):** `/admin/login` stays the clean single-column staff
@@ -47,7 +48,8 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   The added marketing panel, cross-door copy and back-link were removed on owner request.
   `/admin/profile` is a read-only own-details page (name, phone, role, joined, last login,
   account id, access note); password resets stay with a Super-Admin, matching the brief's
-  "nothing fancy". Admin-only Console/Profile tabs are now in the staff chrome; Super-Admins
+  "nothing fancy". Admin-only Console/Profile tabs are now in the staff chrome (the weekly
+  calendar joined them on 2026-12-07); Super-Admins
   do not see them. Logout now returns each role to its own door: Admin → `/admin/login`,
   Super-Admin → `/super-admin/login` (verified on the production build). All three login
   doors now carry the same **Back to home** pill, driven by their page copy. Verified with a
@@ -358,7 +360,9 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
   2. Admin-specific `/admin/bookings`, `/admin/players`, `/admin/sports` routes.
      - ~~Bookings + players~~ **Done 2026-12-07** — `/admin/bookings` runs the very
        same bookings console as the Super-Admin (month calendar with live dots,
-       status tabs, search, paging, order rooms) on the Admin URL.
+       status tabs, search, paging, order rooms) on the Admin URL, and
+       `/admin/players` is the read-only directory. Both are tools inside the
+       console — the Admin sidebar keeps only the three BRIEF §7.1 pages.
      - ~~Sports~~ **Dropped 2026-12-07** — the brief makes sports/courts/pricing
        Super-Admin configuration (BRIEF §8); the Admin API was already
        Super-Admin-only, so the Admin tab would have shown dead buttons.
@@ -2503,8 +2507,10 @@ roadmap's locked decisions.
   (`components/super-admin/bookings-console.tsx`, `order-room.tsx`,
   `order-form.tsx`, `booking-room.tsx`) with a `basePath`, so the Admin gets the
   identical screens, filters, paging, live calendar dots and money tools on
-  `/admin` while the Super-Admin keeps `/super-admin`. The Admin console has
-  its own tabs: Console, Calendar, Bookings, Players, Profile.
+  `/admin` while the Super-Admin keeps `/super-admin`. The Admin sidebar has
+  exactly the three BRIEF §7.1 pages — Console, Calendar, Profile — and the
+  bookings history plus the player directory sit one click away inside the
+  console.
 - **Sport config is not an Admin page.** BRIEF §8 makes sports, courts, timings
   and prices Super-Admin configuration, and the Admin APIs were already
   Super-Admin-only — the Admin Sports tab would have shown dead buttons. It is

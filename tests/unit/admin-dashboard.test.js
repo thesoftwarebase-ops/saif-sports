@@ -49,16 +49,11 @@ describe('Admin dashboard', () => {
     expect(items.map((o) => o.id)).toEqual(['ord-week-in'])
   })
 
-  it('gives the Admin its own console tabs and keeps the Super-Admin ones', () => {
+  it('gives the Admin exactly the three pages the brief asks for', () => {
     const parsed = uiSchema.parse(ui)
     const adminTabs = parsed.staffTabs.filter((t) => t.adminOnly)
-    expect(adminTabs.map((t) => t.href)).toEqual([
-      '/admin',
-      '/admin/calendar',
-      '/admin/bookings',
-      '/admin/players',
-      '/admin/profile',
-    ])
+    // BRIEF 7.1: ongoing orders / pending payments, weekly calendar, profile.
+    expect(adminTabs.map((t) => t.href)).toEqual(['/admin', '/admin/calendar', '/admin/profile'])
     for (const href of ['/super-admin/money', '/super-admin/sports', '/super-admin/settings']) {
       expect(parsed.staffTabs.find((t) => t.href === href)?.superOnly).toBe(true)
     }
