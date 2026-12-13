@@ -16,6 +16,7 @@ import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
 import { RefundBox, RefundExpander } from '@/components/super-admin/refund-box'
 import { slotDisplayState } from '@/lib/slot-state.js'
+import { addDays, isSlotElapsed, venueToday } from '@/lib/venue-time.js'
 
 type ExtraMode = 'pending' | 'cash' | 'online'
 type PlayerLookup = 'idle' | 'checking' | 'player' | 'walkin' | 'error'
@@ -202,11 +203,6 @@ const field =
 const btn =
   'flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-bold ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] disabled:opacity-60'
 
-function todayLocal() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 export function SlotsGrid({
   sportSlug,
   courtId,
@@ -225,7 +221,7 @@ export function SlotsGrid({
   manualBooking?: boolean
   copy: SlotsGridCopy
 }) {
-  const [date, setDate] = useState(todayLocal)
+  const [date, setDate] = useState(venueToday)
   const [courts, setCourts] = useState<CourtSlots[] | null>(null)
   const [disabledNote, setDisabledNote] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -392,10 +388,7 @@ export function SlotsGrid({
   }
 
   const advanceDay = useCallback(() => {
-    const [y, m, d] = date.split('-').map(Number)
-    const t = new Date(y!, m! - 1, d!)
-    t.setDate(t.getDate() + 1)
-    setDate(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`)
+    setDate(addDays(date, 1))
   }, [date])
 
   const togglePick = (court: CourtSlots, s: SlotBlock) => {
@@ -556,16 +549,12 @@ export function SlotsGrid({
             ? { label: copy.slotPassedLabel, ink: 'text-white/50' }
             : null
 
-  // Elapsed blocks are history: past dates, or today's blocks already started.
-  const todayStr = todayLocal()
-  const nowMin = new Date().getHours() * 60 + new Date().getMinutes()
-  const toMin = (t: string) => {
-    const [h, m] = t.split(':').map(Number)
-    return h! * 60 + m!
-  }
+  // Elapsed blocks are history: past dates, or today's blocks already
+  // started. The clock is the venue's (Asia/Kolkata), so the server render
+  // and the browser agree — never the device timezone.
+  const todayStr = venueToday()
   const isElapsed = useCallback(
-    (s: SlotBlock) => date < todayStr || (date === todayStr && toMin(s.start) < nowMin),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- todayStr/nowMin are render-time clocks, date is the real input
+    (s: SlotBlock) => date < venueToday() || isSlotElapsed(date, s.start),
     [date],
   )
 
@@ -573,7 +562,7 @@ export function SlotsGrid({
   // day already started, step to the next day instead of showing a dead
   // grid. Viewing (mode off) never jumps.
   useEffect(() => {
-    if (!manualOn || !courts || date !== todayLocal()) return
+    if (!manualOn || !courts || date !== venueToday()) return
     const all = courts.flatMap((c) => c.slots)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time date step when the day is fully elapsed, same mount-sync class as the drawer close
     if (all.length > 0 && all.every((s) => isElapsed(s))) advanceDay()
