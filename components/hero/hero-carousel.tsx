@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { usePrefersReducedMotion, useCoarsePointer } from '../ui/media-hooks'
 import { PwaInstallButton } from './pwa-install-button'
 import { SectionEyebrow } from '../ui/section-eyebrow'
+import { assetUrl } from '@/lib/asset-url.js'
 
 export interface HeroSlide {
   id: string
@@ -203,7 +204,7 @@ export function HeroCarousel({
                 muted
                 playsInline
                 preload="auto"
-                poster={slide.poster ?? undefined}
+                poster={slide.poster ? assetUrl(slide.poster, { width: 1280, quality: 75 }) : undefined}
                 data-slide-id={slide.id}
                 onLoadedMetadata={onLoadedMetadata}
                 onTimeUpdate={onTimeUpdate}

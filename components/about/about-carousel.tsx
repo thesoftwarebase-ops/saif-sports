@@ -23,6 +23,7 @@ import type { TouchEvent } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { usePrefersReducedMotion, useCoarsePointer } from '../ui/media-hooks'
 import { SectionEyebrow } from '../ui/section-eyebrow'
+import { AssetImage } from '@/components/ui/asset-image'
 
 export interface AboutSlide {
   id: string
@@ -62,12 +63,17 @@ function AboutSlide({ slide, active, position }: { slide: AboutSlide; active: bo
         transition: 'opacity 900ms ease-out',
       }}
     >
-      {/* Full-bleed cover, biased to the top of frame so faces stay in. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      {/* Full-bleed cover, biased to the top of frame so faces stay in.
+          Delivery transform only — the owner's original file is untouched. */}
+      <AssetImage
         src={slide.image}
         alt={slide.caption}
+        widths={[640, 960, 1280, 1600]}
+        sizes="100vw"
+        baseWidth={1280}
+        quality={75}
         loading={active ? 'eager' : 'lazy'}
+        fetchPriority={active ? 'high' : undefined}
         decoding="async"
         className="absolute inset-0 h-full w-full object-cover [object-position:center_20%]"
       />

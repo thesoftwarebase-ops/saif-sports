@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
+import { AssetImage } from '@/components/ui/asset-image'
 
 export interface NavbarLink {
   href: string
@@ -400,8 +401,13 @@ export function NavbarConfigEditor({
             <div className="mt-4 flex flex-col gap-4 sm:flex-row">
               <div className="shrink-0">
                 <div className="relative h-28 w-28 overflow-hidden rounded-full bg-white p-2 ring-2 ring-emerald-400/30">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={logo} alt={draft.venueName || copy.brandNamePlaceholder} className="h-full w-full rounded-full object-contain" />
+                  <AssetImage
+                    src={logo}
+                    alt={draft.venueName || copy.brandNamePlaceholder}
+                    baseWidth={224}
+                    quality={85}
+                    className="h-full w-full rounded-full object-contain"
+                  />
                   {uploading && (
                     <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55">
                       <Loader2 aria-hidden className="h-6 w-6 animate-spin text-white" />
@@ -711,8 +717,14 @@ export function NavbarConfigEditor({
               <div className="rounded-2xl bg-[#060f28] p-3 ring-1 ring-white/10">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 ring-1 ring-red/40">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={logo} alt="" aria-hidden className="h-full w-full rounded-full object-contain" />
+                    <AssetImage
+                      src={logo}
+                      alt=""
+                      aria-hidden
+                      baseWidth={96}
+                      quality={85}
+                      className="h-full w-full rounded-full object-contain"
+                    />
                   </span>
                   <div className="order-3 flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-white/[0.06] pt-2 sm:order-none sm:ml-auto sm:w-auto sm:justify-end sm:border-0 sm:pt-0">
                     {draft.links
@@ -735,8 +747,14 @@ export function NavbarConfigEditor({
               <div className="mx-auto max-w-[250px] rounded-[22px] bg-[#060f28] p-3 ring-1 ring-white/10">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 ring-1 ring-red/40">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={logo} alt="" aria-hidden className="h-full w-full rounded-full object-contain" />
+                    <AssetImage
+                      src={logo}
+                      alt=""
+                      aria-hidden
+                      baseWidth={96}
+                      quality={85}
+                      className="h-full w-full rounded-full object-contain"
+                    />
                   </span>
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[10px] font-bold text-white/60 ring-1 ring-white/10">
                     ☰

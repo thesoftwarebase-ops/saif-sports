@@ -33,6 +33,8 @@ import {
   X,
 } from 'lucide-react'
 import { Reveal } from '@/components/ui/reveal'
+import { AssetImage } from '@/components/ui/asset-image'
+import { videoPoster } from '@/lib/asset-url.js'
 
 export interface EventsVideo {
   id: string
@@ -177,12 +179,13 @@ function EventFeature({
           className="relative block aspect-[16/10] w-full overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red md:aspect-auto md:min-h-[390px]"
         >
           {loadCover ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <AssetImage
               src={cover.image}
               alt=""
               width={1200}
               height={800}
+              baseWidth={960}
+              quality={80}
               loading="lazy"
               decoding="async"
               className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
@@ -255,11 +258,12 @@ function EventFeature({
                   className="group/reel relative col-span-2 row-span-2 min-w-0 overflow-hidden rounded-2xl bg-[#0B1F4D] ring-1 ring-white/10 transition-all hover:ring-red/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
                 >
                   {loadCover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <AssetImage
                       src={cover.image}
                       alt=""
                       aria-hidden
+                      baseWidth={960}
+                      quality={80}
                       loading="lazy"
                       decoding="async"
                       className="absolute inset-0 h-full w-full object-cover object-[50%_38%] brightness-[0.72] saturate-[1.08] transition-transform duration-700 ease-out group-hover/reel:scale-[1.04]"
@@ -303,11 +307,12 @@ function EventFeature({
                   className="group/reel relative min-w-0 overflow-hidden rounded-xl bg-[#0B1F4D] ring-1 ring-white/10 transition-all hover:ring-red/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
                 >
                   {loadCover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <AssetImage
                       src={cover.image}
                       alt=""
                       aria-hidden
+                      baseWidth={960}
+                      quality={80}
                       loading="lazy"
                       decoding="async"
                       className={`absolute inset-0 h-full w-full object-cover brightness-[0.62] saturate-[1.14] transition-transform duration-700 ease-out group-hover/reel:scale-[1.06] ${
@@ -684,17 +689,21 @@ function MediaViewer({
               autoPlay
               playsInline
               preload="metadata"
+              poster={videoPoster(currentVideo.src, { width: 720 })}
               onTimeUpdate={(event) => capPlayback(event.currentTarget)}
               onLoadedMetadata={(event) => capPlayback(event.currentTarget)}
               onPlay={(event) => capPlayback(event.currentTarget)}
               className="max-h-[min(56svh,640px)] max-w-full rounded-2xl bg-black shadow-[0_30px_100px_rgba(0,0,0,0.7)] ring-1 ring-white/10"
             />
           ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <AssetImage
               key={currentPhoto.image}
               src={currentPhoto.image}
               alt={currentPhoto.caption}
+              widths={[640, 960, 1280]}
+              sizes="(min-width: 1024px) 1024px, 100vw"
+              baseWidth={960}
+              quality={80}
               decoding="async"
               className="max-h-[min(56svh,640px)] max-w-full rounded-2xl object-contain shadow-[0_30px_100px_rgba(0,0,0,0.7)]"
             />
@@ -763,10 +772,11 @@ function MediaViewer({
                     }`}
                   >
                     {near ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <AssetImage
                         src={photo.image}
                         alt=""
+                        baseWidth={160}
+                        quality={70}
                         loading="lazy"
                         decoding="async"
                         className="h-full w-full object-cover"

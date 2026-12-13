@@ -4,6 +4,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { venueToday } from '@/lib/venue-time.js'
 import { getSports, getUi } from '@/data/site'
+import { AssetImage } from '@/components/ui/asset-image'
 
 // Player dashboard landing: cinematic sport cards (cover, price hero,
 // hours/courts/advance chips) plus the pending-payments summary strip.
@@ -70,7 +71,7 @@ export default async function DashboardPage() {
         )}
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          {sports.map((sport: { slug: string; name: string; image: string | null }) => (
+          {sports.map((sport: { slug: string; name: string; image: string | null }, index: number) => (
             <Link
               key={sport.slug}
               href={`/dashboard/${sport.slug}`}
@@ -78,11 +79,15 @@ export default async function DashboardPage() {
               className="group relative flex min-h-[340px] items-end overflow-hidden rounded-[28px] ring-1 ring-white/10 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_70px_rgba(0,0,0,0.55)] hover:ring-white/25 active:scale-[0.99]"
             >
               {sport.image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <AssetImage
                   src={sport.image}
                   alt=""
                   aria-hidden
+                  widths={[480, 640, 800, 1200]}
+                  sizes="(min-width: 640px) 50vw, 100vw"
+                  loading={index === 0 ? 'eager' : 'lazy'}
+                  fetchPriority={index === 0 ? 'high' : undefined}
+                  decoding="async"
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
                 />
               ) : (

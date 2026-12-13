@@ -17,6 +17,8 @@ import {
 } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
+import { AssetImage } from '@/components/ui/asset-image'
+import { videoPoster } from '@/lib/asset-url.js'
 import {
   AccentLine,
   AddButton,
@@ -938,8 +940,14 @@ export function AboutConfigEditor({ initial, copy }: { initial: AboutConfig; cop
             <MiniSection label={copy.heroLabel}>
               <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-[#16295e] via-[#0B1F4D] to-[#060f28] p-3">
                 {firstSlide?.image && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={firstSlide.image} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-30" />
+                  <AssetImage
+                    src={firstSlide.image}
+                    alt=""
+                    aria-hidden
+                    baseWidth={640}
+                    quality={70}
+                    className="absolute inset-0 h-full w-full object-cover opacity-30"
+                  />
                 )}
                 <div className="relative">
                   <p className="text-[7px] font-extrabold uppercase tracking-[0.18em] text-amber-200/70">{hero.eyebrow}</p>
@@ -969,7 +977,8 @@ export function AboutConfigEditor({ initial, copy }: { initial: AboutConfig; cop
               {video.video.src ? (
                 <video
                   controls
-                  preload="metadata"
+                  preload="none"
+                  poster={videoPoster(video.video.src, { width: 480 })}
                   src={video.video.src}
                   className="mt-2 max-h-32 w-full rounded-lg bg-black/40 ring-1 ring-white/10"
                 />
@@ -985,8 +994,14 @@ export function AboutConfigEditor({ initial, copy }: { initial: AboutConfig; cop
               <div className="flex gap-2">
                 <span className="h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-[#0B1F4D]">
                   {owner.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={owner.image} alt="" aria-hidden className="h-full w-full object-cover" />
+                    <AssetImage
+                      src={owner.image}
+                      alt=""
+                      aria-hidden
+                      baseWidth={160}
+                      quality={70}
+                      className="h-full w-full object-cover"
+                    />
                   ) : null}
                 </span>
                 <div className="min-w-0">

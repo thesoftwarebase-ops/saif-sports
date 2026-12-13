@@ -24,6 +24,7 @@ import {
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { SOCIAL_ICONS } from '@/components/ui/brand-glyphs'
 import { toast } from '@/components/ui/toaster'
+import { AssetImage } from '@/components/ui/asset-image'
 
 export type FooterSocialId = 'instagram' | 'youtube' | 'facebook'
 
@@ -467,8 +468,13 @@ export function FooterConfigEditor({
             <div className="mt-4 flex flex-col gap-4 sm:flex-row">
               <div className="shrink-0">
                 <div className="relative h-28 w-28 overflow-hidden rounded-full bg-white p-2 ring-2 ring-sky-400/30">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={logo} alt={draft.venueName || copy.brandNamePlaceholder} className="h-full w-full rounded-full object-contain" />
+                  <AssetImage
+                    src={logo}
+                    alt={draft.venueName || copy.brandNamePlaceholder}
+                    baseWidth={224}
+                    quality={85}
+                    className="h-full w-full rounded-full object-contain"
+                  />
                   {uploading && (
                     <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55">
                       <Loader2 aria-hidden className="h-6 w-6 animate-spin text-white" />
@@ -859,8 +865,14 @@ export function FooterConfigEditor({
                   <div className="col-span-5 min-w-0">
                     <span className="inline-block rounded-lg">
                       <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-white p-2 ring-2 ring-red/80 shadow-[0_0_14px_rgba(220,38,38,0.4)]">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={logo} alt="" aria-hidden className="h-full w-full object-contain" />
+                        <AssetImage
+                          src={logo}
+                          alt=""
+                          aria-hidden
+                          baseWidth={160}
+                          quality={85}
+                          className="h-full w-full object-contain"
+                        />
                       </span>
                     </span>
                     <p className="mt-2 flex items-center gap-1 text-[6px] font-bold tracking-wide text-white/45">

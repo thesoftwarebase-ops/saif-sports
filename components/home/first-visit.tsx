@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Reveal } from '@/components/ui/reveal'
 import { AccentHeading } from '@/components/ui/accent-heading'
 import { SectionEyebrow } from '@/components/ui/section-eyebrow'
+import { AssetImage } from '@/components/ui/asset-image'
 
 export interface FirstVisitPoint {
   id: string
@@ -91,12 +92,15 @@ export function FirstVisit({ section }: { section: FirstVisitSection }) {
                     <div
                       className="relative aspect-[4/5] overflow-hidden bg-transparent">
                       {point.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <AssetImage
                           src={point.image}
                           alt={`${point.heading} at Saif Sports`}
                           width={800}
                           height={1000}
+                          widths={[400, 640, 800]}
+                          sizes="(min-width: 768px) 50vw, 100vw"
+                          baseWidth={640}
+                          quality={75}
                           loading="lazy"
                           decoding="async"
                           className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"

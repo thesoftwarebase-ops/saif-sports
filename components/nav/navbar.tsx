@@ -30,6 +30,7 @@ import type { RefObject } from 'react'
 import { ArrowRight, ArrowUpRight, Menu, X } from 'lucide-react'
 import { PwaInstallButton } from '@/components/hero/pwa-install-button'
 import { getMe } from '@/components/lib/me'
+import { AssetImage } from '@/components/ui/asset-image'
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -187,12 +188,13 @@ function BrandBlock({ brandName, brandLogo }: BrandBlockProps) {
     >
       <span aria-hidden className="relative shrink-0">
         <span className="block h-28 w-28 overflow-hidden rounded-full bg-white p-2 ring-2 ring-red/80 shadow-[0_0_30px_rgba(220,38,38,0.45)] transition-transform duration-300 group-hover:scale-105 group-active:scale-95">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <AssetImage
             src={brandLogo}
             alt=""
             width={160}
             height={160}
+            baseWidth={224}
+            quality={85}
             className="h-full w-full object-contain"
           />
         </span>
@@ -467,12 +469,13 @@ function MobileDrawer({
         <div className="flex shrink-0 items-center justify-between px-5 pb-4 pt-5">
           <span aria-hidden className="relative shrink-0">
             <span className="block h-12 w-12 overflow-hidden rounded-full bg-white p-0.5 ring-2 ring-red/80 shadow-[0_0_20px_rgba(220,38,38,0.4)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <AssetImage
                 src={brandLogo}
                 alt=""
                 width={96}
                 height={96}
+                baseWidth={96}
+                quality={85}
                 className="h-full w-full object-contain"
               />
             </span>

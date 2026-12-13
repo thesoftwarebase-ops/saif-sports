@@ -12,6 +12,7 @@
 
 import { Reveal } from '@/components/ui/reveal'
 import { SectionEyebrow } from '@/components/ui/section-eyebrow'
+import { AssetImage } from '@/components/ui/asset-image'
 
 export interface AboutOwnerSection {
   eyebrow: string
@@ -30,12 +31,15 @@ function OwnerPortrait({ image, alt }: { image: string; alt: string }) {
     <Reveal>
       <figure className="mx-auto w-full max-w-[210px]">
         <span className="relative block overflow-hidden rounded-[20px] ring-1 ring-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.55)]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <AssetImage
             src={image}
             alt={alt}
             width={420}
             height={560}
+            widths={[210, 420, 630]}
+            sizes="210px"
+            baseWidth={420}
+            quality={78}
             loading="lazy"
             decoding="async"
             className="aspect-[3/4] w-full object-cover object-top"

@@ -153,6 +153,20 @@ export async function POST(request: Request) {
       } catch {
         // Keep the original format if sharp cannot decode it.
       }
+    } else if (isSportCover && mime !== 'image/gif' && mime !== 'image/svg+xml') {
+      // Sport covers never render larger than a console/dashboard card.
+      // Compress future uploads only — existing covers stay untouched and
+      // are served through delivery transforms.
+      try {
+        const sharp = (await import('sharp')).default
+        bytes = await sharp(bytes)
+          .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 82 })
+          .toBuffer()
+        mime = 'image/webp'
+      } catch {
+        // Unknown image codec: ImageKit still gets the original bytes.
+      }
     } else if (
       isSiteImage &&
       compressImage &&
@@ -187,7 +201,7 @@ export async function POST(request: Request) {
     // Mock mode has no CDN: keep a compact data URL so local previews and the
     // public page still show the uploaded media. Live mode uses ImageKit.
     const url =
-      (isBrandLogo || isSiteImage) && saved.url.startsWith('/media/')
+      (isBrandLogo || isSiteImage || isSportCover) && saved.url.startsWith('/media/')
         ? `data:${mime};base64,${bytes.toString('base64')}`
         : saved.url
     const { logAudit } = await import('@/lib/audit.js')

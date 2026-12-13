@@ -15,6 +15,7 @@ import { ArrowUpRight, Plus } from 'lucide-react'
 import { Reveal } from '@/components/ui/reveal'
 import { toast } from '@/components/ui/toaster'
 import { authedFetch } from '@/components/lib/authed-fetch'
+import { AssetImage } from '@/components/ui/asset-image'
 import { resolveCourtView } from '@/lib/pricing.js'
 import { SportFormFields } from '@/components/super-admin/sport-form-fields'
 import type { SportFormState } from '@/components/super-admin/sport-form-fields'
@@ -330,10 +331,13 @@ export function SportsManager({
                 className="group relative flex h-full min-h-[380px] flex-col justify-end overflow-hidden rounded-[24px] ring-1 ring-white/10 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_80px_rgba(220,38,38,0.35)] hover:ring-red/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
               >
                 {sport.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <AssetImage
                     src={sport.image}
                     alt=""
+                    widths={[480, 800]}
+                    sizes="(min-width: 640px) 50vw, 100vw"
+                    baseWidth={640}
+                    quality={78}
                     loading="lazy"
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />

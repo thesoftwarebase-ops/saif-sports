@@ -1,5 +1,7 @@
 'use client'
 
+import { AssetImage } from '@/components/ui/asset-image'
+
 /*
  * Shared sport form fields — landscape layout.
  *
@@ -184,10 +186,11 @@ export function SportFormFields({
               className="sr-only"
             />
             {form.image.trim() !== '' && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <AssetImage
                 src={form.image.trim()}
                 alt=""
+                baseWidth={96}
+                quality={70}
                 className="h-[52px] w-[52px] shrink-0 rounded-2xl object-cover ring-1 ring-white/15"
                 loading="lazy"
               />

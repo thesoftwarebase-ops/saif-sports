@@ -24,6 +24,7 @@ import { ArrowLeft, Clock, Percent, SquareStack, Trash2, X } from 'lucide-react'
 import { Reveal } from '@/components/ui/reveal'
 import { toast } from '@/components/ui/toaster'
 import { authedFetch } from '@/components/lib/authed-fetch'
+import { AssetImage } from '@/components/ui/asset-image'
 import { SportFormFields } from '@/components/super-admin/sport-form-fields'
 import type { SportFormState, SportFormLabels } from '@/components/super-admin/sport-form-fields'
 
@@ -307,8 +308,15 @@ export function SportDetail({
       <div className="relative -mx-4 -mt-2 overflow-hidden rounded-b-[32px] ring-1 ring-white/10 sm:mx-0 sm:mt-0 sm:rounded-[32px]">
         <div className="absolute inset-0">
           {form.image.trim() !== '' ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={form.image.trim()} alt="" className="h-full w-full object-cover" />
+            <AssetImage
+              src={form.image.trim()}
+              alt=""
+              widths={[640, 1200]}
+              sizes="100vw"
+              baseWidth={1200}
+              quality={75}
+              className="h-full w-full object-cover"
+            />
           ) : (
             <div
               aria-hidden

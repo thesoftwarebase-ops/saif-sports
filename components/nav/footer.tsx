@@ -10,6 +10,7 @@ import {
   SOCIAL_ICONS,
   type SocialId,
 } from '@/components/ui/brand-glyphs'
+import { AssetImage } from '@/components/ui/asset-image'
 import type { NavLink } from './navbar'
 
 /*
@@ -124,12 +125,13 @@ function FooterBrand({
         {/* The circular clip lives on the wrapper: clipping the padded
             <img> itself shaves the right edge of the "Be Healthy" line. */}
         <span className="inline-flex h-36 w-36 items-center justify-center overflow-hidden rounded-full bg-white p-4 ring-2 ring-red/80 shadow-[0_0_28px_rgba(220,38,38,0.4)] transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-95 md:h-40 md:w-40 md:p-5">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <AssetImage
             src={brandLogo}
             alt={`${brandName} logo`}
             width={192}
             height={192}
+            baseWidth={320}
+            quality={85}
             loading="lazy"
             decoding="async"
             className="h-full w-full object-contain"

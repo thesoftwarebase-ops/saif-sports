@@ -5,15 +5,17 @@
  * One self-contained component owns the whole section:
  *
  *   1. Copy column  — eyebrow, accent heading, body, red-tick checklist.
- *   2. VideoFrame   — portrait panel in a gradient ring, metadata-only
- *                     preload so the 4MB file never downloads until play.
+ *   2. VideoFrame   — portrait panel in a gradient ring, poster frame
+ *                     derived on the CDN, `preload="none"` so the 4MB file
+ *                     never downloads until play.
  *   3. CenterPlay   — oversized play button over the paused frame.
  *   4. ControlBar   — play/pause pill, mute/unmute pill, elapsed/total
  *                     time, and a thin progress sweep.
  *
- * Performance: no autoplay, `preload="metadata"`, transform/opacity-only
- * motion, timer-free progress (driven by `timeupdate`). Starts muted;
- * sound is one explicit tap away (browsers require the gesture anyway).
+ * Performance: no autoplay, `preload="none"` plus a derived poster beneath
+ * the play button, transform/opacity-only motion, timer-free progress
+ * (driven by `timeupdate`). Starts muted; sound is one explicit tap away
+ * (browsers require the gesture anyway).
  *
  * Every word arrives via props from `data/site.js` — nothing hardcoded.
  */
@@ -24,6 +26,7 @@ import { Clock, Pause, Play, Volume2, VolumeX } from 'lucide-react'
 import { Reveal } from '@/components/ui/reveal'
 import { SectionEyebrow } from '@/components/ui/section-eyebrow'
 import { AccentHeading } from '@/components/ui/accent-heading'
+import { videoPoster } from '@/lib/asset-url.js'
 
 export interface AboutVideoSection {
   eyebrow: string
@@ -210,7 +213,8 @@ export function AboutVideo({ section }: { section: AboutVideoSection }) {
                   src={section.video.src}
                   aria-label={section.videoLabel}
                   playsInline
-                  preload="metadata"
+                  preload="none"
+                  poster={videoPoster(section.video.src, { width: 576 })}
                   onPlay={() => setPlaying(true)}
                   onPause={() => setPlaying(false)}
                   onEnded={() => setPlaying(false)}

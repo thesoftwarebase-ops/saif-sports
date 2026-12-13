@@ -23,6 +23,8 @@ import {
 } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
+import { AssetImage } from '@/components/ui/asset-image'
+import { assetUrl, videoPoster } from '@/lib/asset-url.js'
 
 export interface HomeSlide {
   id: string
@@ -508,8 +510,14 @@ export function ImageField({
       <div className="flex items-start gap-3">
         <span className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-white/10">
           {value ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={value} alt="" aria-hidden className="h-full w-full object-cover" />
+            <AssetImage
+              src={value}
+              alt=""
+              aria-hidden
+              baseWidth={160}
+              quality={70}
+              className="h-full w-full object-cover"
+            />
           ) : (
             <ImageIcon aria-hidden className="h-6 w-6 text-white/20" />
           )}
@@ -1175,8 +1183,12 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
                     <div className="sm:col-span-2">
                       <video
                         controls
-                        preload="metadata"
-                        poster={slide.poster ?? undefined}
+                        preload="none"
+                        poster={
+                          slide.poster
+                            ? assetUrl(slide.poster, { width: 480, quality: 75 })
+                            : videoPoster(slide.videoMp4 ?? slide.videoWebm ?? '', { width: 480 })
+                        }
                         src={slide.videoMp4 ?? slide.videoWebm ?? undefined}
                         className="max-h-44 w-full rounded-xl bg-black/40 ring-1 ring-white/10"
                       />
@@ -1707,11 +1719,12 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
             <MiniSection label={copy.heroLabel}>
               <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-[#16295e] via-[#0B1F4D] to-[#060f28] p-3">
                 {hero.slides[0]?.poster && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <AssetImage
                     src={hero.slides[0].poster}
                     alt=""
                     aria-hidden
+                    baseWidth={640}
+                    quality={70}
                     className="absolute inset-0 h-full w-full object-cover opacity-25"
                   />
                 )}
@@ -1749,8 +1762,14 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
               <div className="flex gap-2">
                 <span className="h-[84px] w-[64px] shrink-0 overflow-hidden rounded-lg bg-white/[0.04]">
                   {experience.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={experience.image} alt="" aria-hidden className="h-full w-full object-cover" />
+                    <AssetImage
+                      src={experience.image}
+                      alt=""
+                      aria-hidden
+                      baseWidth={160}
+                      quality={70}
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <span
                       aria-hidden
@@ -1841,11 +1860,12 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
                 <div className="mt-1.5 flex gap-1.5 rounded-lg bg-white/[0.04] p-1.5 ring-1 ring-white/10">
                   <span className="h-14 w-11 shrink-0 overflow-hidden rounded-md bg-[#0B1F4D]">
                     {firstVisit.points[0].image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <AssetImage
                         src={firstVisit.points[0].image}
                         alt=""
                         aria-hidden
+                        baseWidth={128}
+                        quality={70}
                         className="h-full w-full object-cover"
                       />
                     ) : null}

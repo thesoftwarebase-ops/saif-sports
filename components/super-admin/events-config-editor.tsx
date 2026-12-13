@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
+import { AssetImage } from '@/components/ui/asset-image'
 import {
   AddButton,
   ItemActions,
@@ -1377,11 +1378,12 @@ export function EventsConfigEditor({
                                       >
                                         <div className="relative aspect-[4/3] overflow-hidden bg-[#0B1F4D]">
                                           {photo.image ? (
-                                            // eslint-disable-next-line @next/next/no-img-element
-                                            <img
+                                            <AssetImage
                                               src={photo.image}
                                               alt=""
                                               aria-hidden
+                                              baseWidth={480}
+                                              quality={75}
                                               loading="lazy"
                                               decoding="async"
                                               className="absolute inset-0 h-full w-full object-cover"
@@ -1858,11 +1860,12 @@ export function EventsConfigEditor({
                 <div className="overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-white/10">
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0B1F4D]">
                     {cover?.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <AssetImage
                         src={cover.image}
                         alt=""
                         aria-hidden
+                        baseWidth={480}
+                        quality={75}
                         className="absolute inset-0 h-full w-full object-cover"
                       />
                     ) : null}
