@@ -2750,3 +2750,43 @@ roadmap's locked decisions.
   - **No route-level `loading.tsx` on purpose:** a root fallback would
     blank the page on every `router.refresh()` (after a payment, a
     charge, a cancel) — the loader only ever reacts to real navigations.
+
+- **Owner assets travel light without being touched (2026-12-13).** The
+  app was serving every upload at full library size: no responsive
+  sources, no transforms, and the 4.3 MB About video downloaded on every
+  About visit even while paused. This pass changes **delivery only** —
+  no owner file was replaced, re-encoded, moved or deleted. The client's
+  ImageKit migration stays a later handover step.
+  - **One pure helper, one wrapper.** `lib/asset-url.js` builds ImageKit
+    delivery URLs (`w-…,q-…,f-webp,c-at_max`), responsive `srcset` lists
+    and video poster frames; `components/ui/asset-image.tsx` is the
+    shared `<img>` for owner media. Local paths, data URLs, avatars, SVGs
+    and GIFs pass straight through untouched. `f-webp` is deliberate:
+    `f-auto` returned PNGs without an `Accept` header. `c-at_max` stops
+    ImageKit enlarging the 432 px home photos into heavier files than the
+    originals.
+  - **About is the headline.** The video keeps its exact original bytes,
+    but now uses `preload="none"` and a poster frame derived on the CDN
+    (`/ik-thumbnail.jpg`, 56 KB) under the play button. About went from
+    **4.86 MB to 0.31 MB per visit** — roughly a 94% cut.
+  - **Every public surface is wired:** About hero carousel and owner
+    portrait, home first-visit and experience photos, the hero poster,
+    player sport cards, event covers/photos/reel tiles and video posters,
+    and the navbar/footer logos. Console previews (sports manager, sport
+    detail, sport form, home/about/events/navbar/footer config editors)
+    use the same wrapper, so staff see the same delivery the public gets.
+  - **Measured on production (fresh mobile load):** home **0.76 → 0.74
+    MB** (its 648 KB hero video is the remaining weight; video transforms
+    make files larger — a `w-640` request returned 11.5 MB — so videos are
+    never transformed), About **4.86 → 0.31 MB**, events **0.63 MB** (its
+    current images are local demo placeholders, not ImageKit; real
+    uploads will transform automatically). Every transformed request
+    returned 200; no broken images.
+  - **Future sport covers are compressed too.** 1200 px WebP q82 through
+    the existing sharp pipeline. Existing covers are only served
+    transformed — not reprocessed.
+  - **Handover still needed:** create the client's ImageKit account,
+    upload the 14 Saif files (9.16 MB) under the same paths, rewrite the
+    absolute URLs stored in `siteContent` and `sports`, and swap the
+    endpoint and keys. The render helper makes the endpoint change
+    cosmetic, but the stored absolute URLs still need the rewrite.

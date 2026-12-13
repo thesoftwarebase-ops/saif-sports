@@ -3,7 +3,7 @@
 > Everything still to do before launch, in one place. `ROADMAP.md` stays the
 > build log and decision record; `STACK.md` and `resources/project-features.pdf`
 > stay the laws. Tick items here as they land, and record the completed work in
-> ROADMAP. Last updated: 2026-12-08.
+> ROADMAP. Last updated: 2026-12-13.
 
 ## 1. Owner decisions
 
@@ -39,6 +39,21 @@
   - [ ] One real ₹ payment end-to-end (UPI QR + card).
   - [ ] Verify webhook capture, receipt, pending balance and refund path.
   - [ ] Confirm the live QR renders at checkout.
+
+### ImageKit handover (client account)
+
+- **Status:** testing on the agency's shared account (`thesoftwarebase`).
+  The Saif library is **14 files / 9.16 MB**; delivery now uses transforms
+  and a derived video poster, and **no owner file was replaced or re-encoded**.
+- [ ] Create the client's ImageKit account (client email) and swap the
+      endpoint, public key and private key in Super-Admin → Settings.
+- [ ] Upload the 14 existing Saif files under the same paths, then rewrite
+      the absolute ImageKit URLs stored in `siteContent` and `sports`.
+- [ ] Turn on usage alerts (bandwidth 15 GB, storage 2.5 GB) on the client
+      account. The free plan is 20 GB / 3 GB; current Saif usage is tiny.
+- [ ] After the switch, verify a real upload from every console surface:
+      brand logo, sport cover, site image, event photo/video, hero video.
+- [ ] Re-measure home/about/events page weights on the client endpoint.
 
 ## 3. Code still to do
 
