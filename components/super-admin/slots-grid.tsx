@@ -15,6 +15,7 @@ import { Plus, X } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
 import { RefundBox, RefundExpander } from '@/components/super-admin/refund-box'
+import { slotDisplayState } from '@/lib/slot-state.js'
 
 type ExtraMode = 'pending' | 'cash' | 'online'
 type PlayerLookup = 'idle' | 'checking' | 'player' | 'walkin' | 'error'
@@ -56,6 +57,10 @@ export interface SlotsGridCopy {
   disabledLabel: string
   elapsedLabel: string
   loadingLabel: string
+  slotClosedLabel: string
+  slotBookedLabel: string
+  slotHeldLabel: string
+  slotPassedLabel: string
   cancelLabel: string
   savingLabel: string
   reopenLabel: string
@@ -537,6 +542,19 @@ export function SlotsGrid({
   const rowRefunds = !(editable && courtId)
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+
+  // One badge per tile. The state order lives in lib/slot-state.js so the
+  // grid never has to decide which claim wins; this only picks the words.
+  const stateBadge = (state: string) =>
+    state === 'closed'
+      ? { label: copy.slotClosedLabel, ink: 'text-slate-300' }
+      : state === 'booked'
+        ? { label: copy.slotBookedLabel, ink: 'text-amber-200' }
+        : state === 'held'
+          ? { label: copy.slotHeldLabel, ink: 'text-sky-200' }
+          : state === 'passed'
+            ? { label: copy.slotPassedLabel, ink: 'text-white/50' }
+            : null
 
   // Elapsed blocks are history: past dates, or today's blocks already started.
   const todayStr = todayLocal()
@@ -1042,7 +1060,8 @@ export function SlotsGrid({
                 { dot: 'bg-emerald-400', label: copy.manualFreeLabel },
                 { dot: 'bg-amber-300', label: copy.manualBookedLabel },
                 { dot: 'bg-sky-300', label: copy.manualHeldLabel },
-                { dot: 'bg-slate-400', label: copy.closedLabel },
+                { dot: 'bg-white/30', label: copy.slotPassedLabel },
+                { dot: 'bg-slate-400', label: copy.slotClosedLabel },
               ].map((l) => (
                 <span
                   key={l.label}
@@ -1346,15 +1365,27 @@ export function SlotsGrid({
                 const shut = s.closed
                 const free = !shut && !s.taken && !s.held && !elapsed
                 const picked = manualOn && picks.some((p) => p.courtId === court.id && p.start === s.start)
+                // State first, price last: a sold or shut block must never
+                // read like a free one. Colour follows the same legend the
+                // counter sheet already uses.
                 const ring = shut
                   ? 'bg-slate-500/10 ring-slate-400/30'
                   : picked
                     ? 'bg-red/15 ring-red/60'
-                    : special
-                      ? 'bg-violet-400/10 ring-violet-300/40'
-                      : s.peak
-                        ? 'bg-amber-400/10 ring-amber-300/30'
-                        : 'bg-white/[0.03] ring-white/10'
+                    : s.taken
+                      ? 'bg-amber-400/[0.07] ring-amber-300/30'
+                      : s.held
+                        ? 'bg-sky-400/[0.06] ring-sky-300/25'
+                        : elapsed
+                          ? 'bg-white/[0.015] ring-white/[0.06]'
+                          : special
+                            ? 'bg-violet-400/10 ring-violet-300/40'
+                            : s.peak
+                              ? 'bg-amber-400/10 ring-amber-300/30'
+                              : 'bg-white/[0.03] ring-white/10'
+                const state = slotDisplayState({ closed: shut, taken: s.taken, held: s.held, elapsed })
+                const badge = stateBadge(state)
+                const titleText = shut ? (s.closedNote ?? copy.slotClosedLabel) : elapsed ? copy.elapsedLabel : undefined
                 const inner = (
                   <>
                     <p className="text-[13px] font-extrabold text-white">
@@ -1362,28 +1393,30 @@ export function SlotsGrid({
                     </p>
                     {shut ? (
                       <p className="mt-0.5 text-[13px] font-bold text-slate-300">
-                        <span className="text-[11px] font-extrabold uppercase tracking-wide">· {copy.closedLabel}</span>
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide">· {copy.slotClosedLabel}</span>
                         {s.closedNote && <span className="mt-0.5 block truncate text-[11px] font-semibold text-slate-400">{s.closedNote}</span>}
                       </p>
                     ) : (
-                      <p className="mt-0.5 text-[13px] font-bold text-white/70">
-                        {inr(s.pricePaise)}
-                        {special && (
-                          <span className="ml-1.5 text-[11px] font-extrabold uppercase tracking-wide text-violet-200">
-                            · {copy.specialLabel}
-                          </span>
+                      <>
+                        <p className="mt-0.5 text-[13px] font-bold text-white/70">
+                          {inr(s.pricePaise)}
+                          {special && (
+                            <span className="ml-1.5 text-[11px] font-extrabold uppercase tracking-wide text-violet-200">
+                              · {copy.specialLabel}
+                            </span>
+                          )}
+                          {!special && s.peak && (
+                            <span className="ml-1.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-200">
+                              · {copy.peakLabel}
+                            </span>
+                          )}
+                        </p>
+                        {badge && (
+                          <p className={`mt-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] ${badge.ink}`}>
+                            {badge.label}
+                          </p>
                         )}
-                        {!special && s.peak && (
-                          <span className="ml-1.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-200">
-                            · {copy.peakLabel}
-                          </span>
-                        )}
-                      </p>
-                    )}
-                    {manualOn && !free && !shut && (
-                      <p className="mt-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white/45">
-                        {s.taken ? copy.manualBookedLabel : s.held ? copy.manualHeldLabel : copy.elapsedLabel}
-                      </p>
+                      </>
                     )}
                   </>
                 )
@@ -1414,7 +1447,7 @@ export function SlotsGrid({
                   ) : (
                     <li
                       key={s.start}
-                      title={!elapsed && !s.closed ? undefined : copy.elapsedLabel}
+                      title={titleText}
                       className={`rounded-xl px-3 py-2 ring-1 ${ring} opacity-70`}
                     >
                       {inner}
@@ -1436,8 +1469,8 @@ export function SlotsGrid({
                 ) : (
                   <li
                     key={s.start}
-                    title={gone ? copy.elapsedLabel : undefined}
-                    className={`rounded-xl px-3 py-2 ring-1 ${ring}${gone ? ' opacity-50' : ''}`}
+                    title={titleText}
+                    className={`rounded-xl px-3 py-2 ring-1 ${ring}`}
                   >
                     {inner}
                   </li>

@@ -1056,6 +1056,7 @@ export const uiSchema = z.object({
     slotsErrPriceLabel: z.string().max(200),
     slotsDisabledLabel: z.string().max(200),
     slotsElapsedLabel: z.string().max(200),
+    slotsPassedLabel: z.string().max(100),
     slotsLoadingLabel: z.string().max(100),
     closeBlockLabel: z.string().max(100),
     closeCourtLabel: z.string().max(100),

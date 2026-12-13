@@ -242,6 +242,7 @@ export const ui = {
     slotsErrPriceLabel: 'Enter a valid price in ₹ (0 or more).',
     slotsDisabledLabel: 'This date is closed — prices cannot change.',
     slotsElapsedLabel: 'This block already passed — its price cannot change.',
+    slotsPassedLabel: 'Time passed',
     slotsLoadingLabel: 'Loading blocks…',
     closeBlockLabel: 'Close this block',
     closeCourtLabel: 'Close court for this date',
