@@ -1100,6 +1100,26 @@ export function SlotsGrid({
     <section aria-label={copy.titleLabel} className="mt-6 rounded-3xl bg-white/[0.02] p-5 ring-1 ring-white/10">
       <h2 className="text-lg font-extrabold text-white">{copy.titleLabel}</h2>
       <p className="mt-1 text-[13px] leading-relaxed text-white/55">{copy.bodyLabel}</p>
+      {/* One colour per slot case. Always visible so the tiles below read
+          the same way in every mode. */}
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {[
+          { dot: 'bg-emerald-400', label: copy.manualFreeLabel },
+          { dot: 'bg-amber-300', label: copy.slotBookedLabel },
+          { dot: 'bg-sky-300', label: copy.slotHeldLabel },
+          { dot: 'bg-violet-300', label: copy.specialLabel },
+          { dot: 'bg-white/30', label: copy.slotPassedLabel },
+          { dot: 'bg-slate-400', label: copy.slotClosedLabel },
+        ].map((l) => (
+          <span
+            key={l.label}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.03] px-2.5 py-1 text-[11px] font-extrabold text-white/60 ring-1 ring-white/10"
+          >
+            <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${l.dot}`} />
+            {l.label}
+          </span>
+        ))}
+      </div>
       {manualBooking && (
         <div className="mt-3 rounded-2xl bg-white/[0.02] p-3.5 ring-1 ring-white/10">
           <button
@@ -1125,25 +1145,6 @@ export function SlotsGrid({
               />
             </span>
           </button>
-          {manualOn && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {[
-                { dot: 'bg-emerald-400', label: copy.manualFreeLabel },
-                { dot: 'bg-amber-300', label: copy.manualBookedLabel },
-                { dot: 'bg-sky-300', label: copy.manualHeldLabel },
-                { dot: 'bg-white/30', label: copy.slotPassedLabel },
-                { dot: 'bg-slate-400', label: copy.slotClosedLabel },
-              ].map((l) => (
-                <span
-                  key={l.label}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.03] px-2.5 py-1 text-[11px] font-extrabold text-white/60 ring-1 ring-white/10"
-                >
-                  <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${l.dot}`} />
-                  {l.label}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       )}
       <div className="mt-4 max-w-xs">
@@ -1437,23 +1438,26 @@ export function SlotsGrid({
                 const free = !shut && !s.taken && !s.held && !elapsed
                 const picked = manualOn && picks.some((p) => p.courtId === court.id && p.start === s.start)
                 // State first, price last: a sold or shut block must never
-                // read like a free one. Colour follows the same legend the
-                // counter sheet already uses.
+                // read like a free one. Each case owns one colour — the
+                // same colours the legend above the grid shows:
+                //   shut   slate   · picked red    · booked amber
+                //   held   sky     · passed dim   · special violet
+                //   free   emerald (peak keeps emerald, amber outline)
                 const ring = shut
-                  ? 'bg-slate-500/10 ring-slate-400/30'
+                  ? 'bg-slate-500/20 ring-slate-300/40'
                   : picked
-                    ? 'bg-red/15 ring-red/60'
+                    ? 'bg-red/20 ring-red/70'
                     : s.taken
-                      ? 'bg-amber-400/[0.07] ring-amber-300/30'
+                      ? 'bg-amber-400/[0.14] ring-amber-300/60'
                       : s.held
-                        ? 'bg-sky-400/[0.06] ring-sky-300/25'
+                        ? 'bg-sky-400/[0.12] ring-sky-300/45'
                         : elapsed
                           ? 'bg-white/[0.015] ring-white/[0.06]'
                           : special
-                            ? 'bg-violet-400/10 ring-violet-300/40'
+                            ? 'bg-violet-400/[0.12] ring-violet-300/45'
                             : s.peak
-                              ? 'bg-amber-400/10 ring-amber-300/30'
-                              : 'bg-white/[0.03] ring-white/10'
+                              ? 'bg-emerald-400/[0.07] ring-amber-300/45'
+                              : 'bg-emerald-400/[0.07] ring-emerald-300/25'
                 const state = slotDisplayState({ closed: shut, taken: s.taken, held: s.held, elapsed })
                 const badge = stateBadge(state)
                 const titleText = shut ? (s.closedNote ?? copy.slotClosedLabel) : elapsed ? copy.elapsedLabel : undefined
