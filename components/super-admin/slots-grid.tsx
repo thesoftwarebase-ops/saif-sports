@@ -251,6 +251,22 @@ interface ShutRow {
   dayCancel?: string | null
 }
 
+// One colour per slot case on the staff grid. The tile fill stays soft so
+// the time and price are easy to read. A solid bar on the left edge carries
+// the case, and the word under the price names it — so colour is never the
+// only signal. Same table feeds the tiles and the legend.
+type SlotToneKey = 'free' | 'peak' | 'special' | 'booked' | 'held' | 'closed' | 'passed' | 'picked'
+const slotTone: Record<SlotToneKey, { tile: string; bar: string; ink: string }> = {
+  free: { tile: 'bg-emerald-400/[0.05] ring-emerald-300/20', bar: 'bg-emerald-400/50', ink: 'text-emerald-200' },
+  peak: { tile: 'bg-emerald-400/[0.05] ring-emerald-300/20', bar: 'bg-amber-300/70', ink: 'text-amber-200' },
+  special: { tile: 'bg-violet-400/[0.08] ring-violet-300/30', bar: 'bg-violet-400/80', ink: 'text-violet-200' },
+  booked: { tile: 'bg-amber-400/[0.10] ring-amber-300/35', bar: 'bg-amber-300', ink: 'text-amber-200' },
+  held: { tile: 'bg-sky-400/[0.09] ring-sky-300/30', bar: 'bg-sky-300', ink: 'text-sky-200' },
+  closed: { tile: 'bg-slate-500/[0.14] ring-slate-400/25', bar: 'bg-slate-400', ink: 'text-slate-300' },
+  passed: { tile: 'bg-white/[0.02] ring-white/[0.07]', bar: 'bg-white/20', ink: 'text-white/40' },
+  picked: { tile: 'bg-red/[0.14] ring-red/55', bar: 'bg-red', ink: 'text-red-200' },
+}
+
 const label = 'mb-1.5 block text-[13px] font-extrabold uppercase tracking-[0.14em] text-white/55'
 const field =
   'min-h-[44px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white ring-1 ring-white/10 transition-all focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-red'
@@ -599,16 +615,15 @@ export function SlotsGrid({
 
   // One badge per tile. The state order lives in lib/slot-state.js so the
   // grid never has to decide which claim wins; this only picks the words.
+  // Shut blocks carry their own line, so they never reach this.
   const stateBadge = (state: string) =>
-    state === 'closed'
-      ? { label: copy.slotClosedLabel, ink: 'text-slate-300' }
-      : state === 'booked'
-        ? { label: copy.slotBookedLabel, ink: 'text-amber-200' }
-        : state === 'held'
-          ? { label: copy.slotHeldLabel, ink: 'text-sky-200' }
-          : state === 'passed'
-            ? { label: copy.slotPassedLabel, ink: 'text-white/50' }
-            : null
+    state === 'booked'
+      ? copy.slotBookedLabel
+      : state === 'held'
+        ? copy.slotHeldLabel
+        : state === 'passed'
+          ? copy.slotPassedLabel
+          : null
 
   // Elapsed blocks are history: past dates, or today's blocks already
   // started. The clock is the venue's (Asia/Kolkata), so the server render
@@ -1100,23 +1115,31 @@ export function SlotsGrid({
     <section aria-label={copy.titleLabel} className="mt-6 rounded-3xl bg-white/[0.02] p-5 ring-1 ring-white/10">
       <h2 className="text-lg font-extrabold text-white">{copy.titleLabel}</h2>
       <p className="mt-1 text-[13px] leading-relaxed text-white/55">{copy.bodyLabel}</p>
-      {/* One colour per slot case. Always visible so the tiles below read
-          the same way in every mode. */}
+      {/* One colour per slot case, drawn from the same table as the tiles.
+          Always visible so the grid reads the same way in every mode. */}
       <div className="mt-2.5 flex flex-wrap gap-1.5">
-        {[
-          { dot: 'bg-emerald-400', label: copy.manualFreeLabel },
-          { dot: 'bg-amber-300', label: copy.slotBookedLabel },
-          { dot: 'bg-sky-300', label: copy.slotHeldLabel },
-          { dot: 'bg-violet-300', label: copy.specialLabel },
-          { dot: 'bg-white/30', label: copy.slotPassedLabel },
-          { dot: 'bg-slate-400', label: copy.slotClosedLabel },
-        ].map((l) => (
+        {(
+          [
+            ['free', copy.manualFreeLabel],
+            ['peak', copy.peakLabel],
+            ['special', copy.specialLabel],
+            ['booked', copy.slotBookedLabel],
+            ['held', copy.slotHeldLabel],
+            ['passed', copy.slotPassedLabel],
+            ['closed', copy.slotClosedLabel],
+          ] as Array<[SlotToneKey, string]>
+        ).map(([key, text]) => (
           <span
-            key={l.label}
+            key={key}
             className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.03] px-2.5 py-1 text-[11px] font-extrabold text-white/60 ring-1 ring-white/10"
           >
-            <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${l.dot}`} />
-            {l.label}
+            <span
+              aria-hidden
+              className={`relative inline-block h-3 w-3 shrink-0 overflow-hidden rounded-[3px] ring-1 ${slotTone[key].tile}`}
+            >
+              <span className={`absolute inset-y-0 left-0 w-1 ${slotTone[key].bar}`} />
+            </span>
+            {text}
           </span>
         ))}
       </div>
@@ -1438,31 +1461,25 @@ export function SlotsGrid({
                 const free = !shut && !s.taken && !s.held && !elapsed
                 const picked = manualOn && picks.some((p) => p.courtId === court.id && p.start === s.start)
                 // State first, price last: a sold or shut block must never
-                // read like a free one. Each case owns one colour — the
-                // same colours the legend above the grid shows:
-                //   shut   slate   · picked red    · booked amber
-                //   held   sky     · passed dim   · special violet
-                //   free   emerald (peak keeps emerald, amber outline)
-                const ring = shut
-                  ? 'bg-slate-500/20 ring-slate-300/40'
-                  : picked
-                    ? 'bg-red/20 ring-red/70'
-                    : s.taken
-                      ? 'bg-amber-400/[0.14] ring-amber-300/60'
-                      : s.held
-                        ? 'bg-sky-400/[0.12] ring-sky-300/45'
-                        : elapsed
-                          ? 'bg-white/[0.015] ring-white/[0.06]'
-                          : special
-                            ? 'bg-violet-400/[0.12] ring-violet-300/45'
-                            : s.peak
-                              ? 'bg-emerald-400/[0.07] ring-amber-300/45'
-                              : 'bg-emerald-400/[0.07] ring-emerald-300/25'
+                // read like a free one.
+                // The counter pick wins its own tile; otherwise the shared
+                // state order (closed > booked > held > passed) picks the
+                // colour, and a free tile then shows its price case.
                 const state = slotDisplayState({ closed: shut, taken: s.taken, held: s.held, elapsed })
+                const tone = picked
+                  ? slotTone.picked
+                  : state === 'free'
+                    ? special
+                      ? slotTone.special
+                      : s.peak
+                        ? slotTone.peak
+                        : slotTone.free
+                    : slotTone[state as 'booked' | 'held' | 'closed' | 'passed']
                 const badge = stateBadge(state)
                 const titleText = shut ? (s.closedNote ?? copy.slotClosedLabel) : elapsed ? copy.elapsedLabel : undefined
                 const inner = (
                   <>
+                    <span aria-hidden className={`absolute inset-y-0 left-0 w-1 rounded-l-[inherit] ${tone.bar}`} />
                     <p className="text-[13px] font-extrabold text-white">
                       {s.start}–{s.end}
                     </p>
@@ -1487,8 +1504,8 @@ export function SlotsGrid({
                           )}
                         </p>
                         {badge && (
-                          <p className={`mt-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] ${badge.ink}`}>
-                            {badge.label}
+                          <p className={`mt-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] ${tone.ink}`}>
+                            {badge}
                           </p>
                         )}
                       </>
@@ -1505,7 +1522,7 @@ export function SlotsGrid({
                         type="button"
                         onClick={() => void openOrder(court, s)}
                         aria-label={`${court.name} ${s.start} ${copy.slotBookedLabel}`}
-                        className={`min-h-[60px] w-full rounded-xl px-3 py-2 text-left ring-1 transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${ring}`}
+                        className={`relative min-h-[60px] w-full rounded-xl py-2 pl-3.5 pr-3 text-left ring-1 transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${tone.tile}`}
                       >
                         {inner}
                       </button>
@@ -1523,7 +1540,7 @@ export function SlotsGrid({
                         onClick={() => togglePick(court, s)}
                         aria-label={`${court.name} ${s.start}`}
                         aria-pressed={picked}
-                        className={`relative min-h-[68px] w-full rounded-2xl px-3 py-2 text-left ring-1 transition-all hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${ring}`}
+                        className={`relative min-h-[68px] w-full rounded-2xl py-2 pl-3.5 pr-3 text-left ring-1 transition-all hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${tone.tile}`}
                       >
                         {picked && (
                           <span
@@ -1540,7 +1557,7 @@ export function SlotsGrid({
                     <li
                       key={s.start}
                       title={titleText}
-                      className={`rounded-xl px-3 py-2 ring-1 ${ring} opacity-70`}
+                      className={`relative rounded-xl py-2 pl-3.5 pr-3 ring-1 ${tone.tile} opacity-70`}
                     >
                       {inner}
                     </li>
@@ -1553,7 +1570,7 @@ export function SlotsGrid({
                       type="button"
                       onClick={() => openEditor(court, s)}
                       aria-label={`${court.name} ${s.start}`}
-                      className={`min-h-[60px] w-full rounded-xl px-3 py-2 text-left ring-1 transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${ring}`}
+                      className={`relative min-h-[60px] w-full rounded-xl py-2 pl-3.5 pr-3 text-left ring-1 transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${tone.tile}`}
                     >
                       {inner}
                     </button>
@@ -1562,7 +1579,7 @@ export function SlotsGrid({
                   <li
                     key={s.start}
                     title={titleText}
-                    className={`rounded-xl px-3 py-2 ring-1 ${ring}`}
+                    className={`relative rounded-xl py-2 pl-3.5 pr-3 ring-1 ${tone.tile}`}
                   >
                     {inner}
                   </li>
