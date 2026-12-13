@@ -58,6 +58,30 @@ export interface SlotsGridCopy {
   disabledLabel: string
   elapsedLabel: string
   loadingLabel: string
+  bookedOrderTitle: string
+  bookedOrderLoadingLabel: string
+  bookedOrderFailedLabel: string
+  bookedOrderEmptyLabel: string
+  bookedOrderOrderLabel: string
+  bookedOrderPlayerLabel: string
+  bookedOrderPhoneLabel: string
+  bookedOrderStatusLabel: string
+  bookedOrderSlotsLabel: string
+  bookedOrderTotalLabel: string
+  bookedOrderPaidLabel: string
+  bookedOrderDueLabel: string
+  bookedOrderChargesLabel: string
+  bookedOrderModeLabel: string
+  bookedOrderAdvanceLabel: string
+  bookedOrderFullLabel: string
+  bookedOrderSourceLabel: string
+  bookedOrderCounterLabel: string
+  bookedOrderAppLabel: string
+  bookedOrderCreatedLabel: string
+  bookedOrderUnpaidLabel: string
+  bookedOrderSettledLabel: string
+  bookedOrderReceiptLabel: string
+  bookedOrderCloseLabel: string
   slotClosedLabel: string
   slotBookedLabel: string
   slotHeldLabel: string
@@ -187,6 +211,36 @@ interface Editing {
   shutId: string | null
 }
 
+// The staff order row behind one booked slot (see /api/super-admin/bookings/slot).
+// Only the fields the popup reads are declared.
+interface SlotOrderView {
+  orderId: string | null
+  playerName: string
+  userPhone: string
+  sportName: string
+  date: string
+  status: string
+  mode: string
+  method: string | null
+  source: string
+  createdAt: string
+  total: number
+  paid: number
+  due: number
+  charges: number
+  slotTimes: string[]
+  slots: number
+}
+
+interface SlotOrderPanel {
+  courtName: string
+  start: string
+  end: string
+  loading: boolean
+  failed: boolean
+  order: SlotOrderView | null
+}
+
 interface ShutRow {
   id: string | null
   sport: string | null
@@ -226,6 +280,8 @@ export function SlotsGrid({
   const [disabledNote, setDisabledNote] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+  // A booked block opens this panel: the order behind the slot.
+  const [orderPanel, setOrderPanel] = useState<SlotOrderPanel | null>(null)
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [price, setPrice] = useState('')
@@ -535,6 +591,11 @@ export function SlotsGrid({
   const rowRefunds = !(editable && courtId)
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+  const bookedAtLabel = (iso: string) => {
+    const d = new Date(iso)
+    if (!Number.isFinite(d.getTime())) return iso
+    return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  }
 
   // One badge per tile. The state order lives in lib/slot-state.js so the
   // grid never has to decide which claim wins; this only picks the words.
@@ -636,6 +697,27 @@ export function SlotsGrid({
 
   const retry = () => {
     setReloadKey((k) => k + 1)
+  }
+
+  // Read-only: the order of one booked block, for the details popup.
+  const openOrder = async (court: CourtSlots, s: SlotBlock) => {
+    setOrderPanel({ courtName: court.name, start: s.start, end: s.end, loading: true, failed: false, order: null })
+    const mine = (prev: SlotOrderPanel | null) => prev !== null && prev.courtName === court.name && prev.start === s.start
+    try {
+      const res = await authedFetch(
+        `/api/super-admin/bookings/slot?date=${encodeURIComponent(date)}&court=${encodeURIComponent(court.id)}&start=${encodeURIComponent(s.start)}`,
+        { session: true },
+      )
+      if (!res.ok) {
+        setOrderPanel((prev) => (mine(prev) ? { ...prev!, loading: false, failed: true } : prev))
+        return
+      }
+      const data = await res.json().catch(() => null)
+      const order = (data?.order ?? null) as SlotOrderView | null
+      setOrderPanel((prev) => (mine(prev) ? { ...prev!, loading: false, failed: false, order } : prev))
+    } catch {
+      setOrderPanel((prev) => (mine(prev) ? { ...prev!, loading: false, failed: true } : prev))
+    }
   }
 
   const openEditor = (court: CourtSlots, s: SlotBlock) => {
@@ -1409,6 +1491,23 @@ export function SlotsGrid({
                     )}
                   </>
                 )
+                // A booked block opens its order — the same popup on the
+                // sport page and the court page, in every mode.
+                if (s.taken) {
+                  return (
+                    <li key={s.start}>
+                      <button
+                        suppressHydrationWarning
+                        type="button"
+                        onClick={() => void openOrder(court, s)}
+                        aria-label={`${court.name} ${s.start} ${copy.slotBookedLabel}`}
+                        className={`min-h-[60px] w-full rounded-xl px-3 py-2 text-left ring-1 transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${ring}`}
+                      >
+                        {inner}
+                      </button>
+                    </li>
+                  )
+                }
                 if (manualOn) {
                   const pickIndex = picks.findIndex((p) => p.courtId === court.id && p.start === s.start)
                   const pickedNow = pickIndex >= 0
@@ -1983,6 +2082,139 @@ export function SlotsGrid({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {orderPanel !== null && (
+        <div
+          className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={copy.bookedOrderTitle}
+        >
+          <span
+            aria-hidden
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={() => setOrderPanel(null)}
+          />
+          <div className="safe-bottom relative max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[24px] bg-[#0a1735] p-5 ring-1 ring-white/15 sm:rounded-[24px]">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/45">
+              {copy.bookedOrderTitle}
+            </p>
+            <p className="mt-1 text-xl font-black tracking-tight text-white tabular-nums">
+              {orderPanel.courtName} · {orderPanel.start}–{orderPanel.end}
+            </p>
+
+            {orderPanel.loading && (
+              <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-3 text-sm font-bold text-white/60 ring-1 ring-white/10">
+                {copy.bookedOrderLoadingLabel}
+              </p>
+            )}
+            {!orderPanel.loading && orderPanel.failed && (
+              <p role="alert" className="mt-3 rounded-2xl bg-red/10 px-4 py-3 text-sm font-bold text-red-200 ring-1 ring-red/40">
+                {copy.bookedOrderFailedLabel}
+              </p>
+            )}
+            {!orderPanel.loading && !orderPanel.failed && orderPanel.order === null && (
+              <p className="mt-3 rounded-2xl bg-white/[0.03] px-4 py-3 text-sm font-bold text-white/60 ring-1 ring-white/10">
+                {copy.bookedOrderEmptyLabel}
+              </p>
+            )}
+
+            {!orderPanel.loading && !orderPanel.failed && orderPanel.order !== null && (
+              <div className="mt-3 overflow-hidden rounded-2xl bg-white/[0.03] ring-1 ring-white/10">
+                <ul className="divide-y divide-dashed divide-white/10 px-4">
+                  <li className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderPlayerLabel}</span>
+                    <span className="min-w-0 truncate text-[14px] font-extrabold text-white">{orderPanel.order.playerName}</span>
+                  </li>
+                  <li className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderPhoneLabel}</span>
+                    <span className="text-[14px] font-bold text-white/85 tabular-nums">{orderPanel.order.userPhone}</span>
+                  </li>
+                  <li className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderStatusLabel}</span>
+                    <span className={`text-[13px] font-extrabold ${orderPanel.order.status === 'paid' ? 'text-emerald-200' : 'text-amber-200'}`}>
+                      {orderPanel.order.status === 'paid'
+                        ? copy.bookedOrderSettledLabel
+                        : orderPanel.order.status === 'pending'
+                          ? copy.bookedOrderUnpaidLabel
+                          : orderPanel.order.status}
+                    </span>
+                  </li>
+                  {orderPanel.order.orderId && (
+                    <li className="flex items-center justify-between gap-3 py-2.5">
+                      <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderOrderLabel}</span>
+                      <span className="min-w-0 truncate font-mono text-[11px] text-white/70">{orderPanel.order.orderId}</span>
+                    </li>
+                  )}
+                  <li className="flex items-start justify-between gap-3 py-2.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderSlotsLabel}</span>
+                    <span className="min-w-0 text-right text-[13px] font-bold text-white/85 tabular-nums">
+                      {orderPanel.order.slots} · {orderPanel.order.slotTimes.join(', ')}
+                    </span>
+                  </li>
+                  <li className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderTotalLabel}</span>
+                    <span className="text-[14px] font-extrabold text-white tabular-nums">{inr(orderPanel.order.total)}</span>
+                  </li>
+                  <li className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderPaidLabel}</span>
+                    <span className="text-[14px] font-bold text-white/85 tabular-nums">{inr(orderPanel.order.paid)}</span>
+                  </li>
+                  <li className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderDueLabel}</span>
+                    <span className={`text-[14px] font-extrabold tabular-nums ${orderPanel.order.due > 0 ? 'text-amber-200' : 'text-white/70'}`}>
+                      {inr(orderPanel.order.due)}
+                    </span>
+                  </li>
+                  {orderPanel.order.charges > 0 && (
+                    <li className="flex items-center justify-between gap-3 py-2.5">
+                      <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderChargesLabel}</span>
+                      <span className="text-[14px] font-bold text-white/85 tabular-nums">{inr(orderPanel.order.charges)}</span>
+                    </li>
+                  )}
+                  <li className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderModeLabel}</span>
+                    <span className="text-[13px] font-bold text-white/85">
+                      {orderPanel.order.mode === 'advance' ? copy.bookedOrderAdvanceLabel : copy.bookedOrderFullLabel}
+                    </span>
+                  </li>
+                  <li className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderSourceLabel}</span>
+                    <span className="text-[13px] font-bold text-white/85">
+                      {orderPanel.order.source === 'counter' ? copy.bookedOrderCounterLabel : copy.bookedOrderAppLabel}
+                    </span>
+                  </li>
+                  {orderPanel.order.createdAt && (
+                    <li className="flex items-center justify-between gap-3 py-2.5">
+                      <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/45">{copy.bookedOrderCreatedLabel}</span>
+                      <span className="text-[13px] font-bold text-white/85 tabular-nums">{bookedAtLabel(orderPanel.order.createdAt)}</span>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
+
+            <div className="mt-4 grid gap-2">
+              {orderPanel.order?.orderId && (
+                <Link
+                  href={`/super-admin/orders/${orderPanel.order.orderId}`}
+                  className="flex min-h-[52px] items-center justify-center rounded-2xl bg-red px-5 text-[15px] font-black text-white transition-all hover:brightness-110 active:scale-[0.99]"
+                >
+                  {copy.bookedOrderReceiptLabel}
+                </Link>
+              )}
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={() => setOrderPanel(null)}
+                className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-white/[0.06] px-5 text-[15px] font-extrabold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.1] active:scale-[0.99]"
+              >
+                {copy.bookedOrderCloseLabel}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>
