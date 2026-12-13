@@ -258,7 +258,7 @@ interface ShutRow {
 type SlotToneKey = 'free' | 'peak' | 'special' | 'booked' | 'held' | 'closed' | 'passed' | 'picked'
 const slotTone: Record<SlotToneKey, { tile: string; bar: string; ink: string }> = {
   free: { tile: 'bg-emerald-400/[0.05] ring-emerald-300/20', bar: 'bg-emerald-400/50', ink: 'text-emerald-200' },
-  peak: { tile: 'bg-emerald-400/[0.05] ring-emerald-300/20', bar: 'bg-amber-300/70', ink: 'text-amber-200' },
+  peak: { tile: 'bg-fuchsia-500/[0.14] ring-fuchsia-300/40', bar: 'bg-fuchsia-400', ink: 'text-fuchsia-200' },
   special: { tile: 'bg-violet-400/[0.08] ring-violet-300/30', bar: 'bg-violet-400/80', ink: 'text-violet-200' },
   booked: { tile: 'bg-amber-400/[0.10] ring-amber-300/35', bar: 'bg-amber-300', ink: 'text-amber-200' },
   held: { tile: 'bg-sky-400/[0.09] ring-sky-300/30', bar: 'bg-sky-300', ink: 'text-sky-200' },
@@ -1498,7 +1498,7 @@ export function SlotsGrid({
                             </span>
                           )}
                           {!special && s.peak && (
-                            <span className="ml-1.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-200">
+                            <span className="ml-1.5 text-[11px] font-extrabold uppercase tracking-wide text-fuchsia-200">
                               · {copy.peakLabel}
                             </span>
                           )}
