@@ -236,7 +236,11 @@ export async function OrderRoom({
               >
                 {status === 'paid' ? o.paidLabel : status === 'refund-done' ? o.refundDoneLabel : status === 'cancelled' ? o.cancelledLabel : o.pendingLabel}
               </p>
-              <p className="mt-0.5 text-4xl font-black tracking-tight text-white tabular-nums">{inr(total)}</p>
+              {/* Pending shows what is still owed, exactly like the player
+                  receipt; the sale total belongs to the money box below. */}
+              <p className="mt-0.5 text-4xl font-black tracking-tight text-white tabular-nums">
+                {inr(status === 'pending' ? dueNow : total)}
+              </p>
             </div>
           </div>
 
