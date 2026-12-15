@@ -168,6 +168,9 @@ export interface WeekBoardCopy {
   weekSlotsLabel: string
   /** The plain word "slots" - the day card's second tab. */
   slotsLabel: string
+  /** The sport filter's group label ("Sport") and its all-sports chip. */
+  sportLabel: string
+  allSportsLabel: string
   weekCollectedLabel: string
   weekDueLabel: string
   weekViewLabel: string
@@ -206,6 +209,15 @@ export interface WeekBoardCopy {
 }
 
 const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+
+// The sport filter chips on the slot board: white when picked, so they
+// sit a level below the red day tabs and never read as a second tab bar.
+const sportChipClass = (on: boolean) =>
+  `inline-flex min-h-[40px] items-center rounded-xl px-3.5 text-[12px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+    on
+      ? 'bg-white text-[#081126] shadow-[0_6px_18px_rgba(255,255,255,0.12)]'
+      : 'text-white/55 hover:bg-white/[0.05] hover:text-white'
+  }`
 
 const bookedAtLabel = (iso: string) => {
   const d = new Date(iso)
@@ -441,6 +453,10 @@ export function WeekBoard({
   // week, so inspecting Tuesday's slots then tapping Wednesday shows
   // Wednesday's slots.
   const [dayTab, setDayTab] = useState<'orders' | 'slots'>('orders')
+  // The slot board's sport filter ("all" or a sport slug). Like the day
+  // tab, it sticks while the staff walk the week - inspecting badminton on
+  // Monday and tapping Tuesday keeps badminton.
+  const [sportFilter, setSportFilter] = useState('all')
   // One page per list. The page belongs to the day (or to the pending
   // list), so picking another day starts again at page one.
   const [dayPager, setDayPager] = useState({ key: '', page: 1 })
@@ -598,7 +614,11 @@ export function WeekBoard({
   // previous day's blocks are never shown under the new date.
   const board = slotBoard !== null && slotBoard.date === dayKey ? slotBoard : null
   const boardSports = board?.sports ?? []
-  const boardHasSlots = boardSports.some((s) => s.courts.some((c) => c.slots.length > 0))
+  // A stale slug (the owner edited the sports list while this page was
+  // open) falls back to every sport, never an empty board.
+  const activeSport = sportFilter !== 'all' && sports.some((s) => s.slug === sportFilter) ? sportFilter : 'all'
+  const visibleSports = activeSport === 'all' ? boardSports : boardSports.filter((s) => s.slug === activeSport)
+  const boardHasSlots = visibleSports.some((s) => s.courts.some((c) => c.slots.length > 0))
 
   const openSlot = (court: DayCourt, slot: DaySlot) => {
     setOrderPanel({
@@ -824,50 +844,81 @@ export function WeekBoard({
                 </div>
 
                 {/* Two reads of one day: its orders - the calendar's job,
-                    first - and the live slot board one tap away. */}
-                <div
-                  className="mt-4 inline-flex flex-wrap items-center gap-1 rounded-2xl bg-black/20 p-1 ring-1 ring-white/10"
-                  role="group"
-                  aria-label={copy.calendarHeading}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={dayTab === 'orders'}
-                    onClick={() => setDayTab('orders')}
-                    className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 text-[12px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
-                      dayTab === 'orders'
-                        ? 'bg-red text-white shadow-[0_8px_22px_rgba(220,38,38,0.35)]'
-                        : 'text-white/55 hover:bg-white/[0.05] hover:text-white'
-                    }`}
+                    first - and the live slot board one tap away. On the
+                    slot board a sport filter sits beside the tabs. */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    className="inline-flex flex-wrap items-center gap-1 rounded-2xl bg-black/20 p-1 ring-1 ring-white/10"
+                    role="group"
+                    aria-label={copy.calendarHeading}
                   >
-                    <span className="capitalize">{copy.dayOrdersLabel}</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
-                        dayTab === 'orders' ? 'bg-black/25 text-white' : 'bg-white/[0.07] text-white/50'
+                    <button
+                      type="button"
+                      aria-pressed={dayTab === 'orders'}
+                      onClick={() => setDayTab('orders')}
+                      className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 text-[12px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+                        dayTab === 'orders'
+                          ? 'bg-red text-white shadow-[0_8px_22px_rgba(220,38,38,0.35)]'
+                          : 'text-white/55 hover:bg-white/[0.05] hover:text-white'
                       }`}
                     >
-                      {selectedDay.orders.length}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={dayTab === 'slots'}
-                    onClick={() => setDayTab('slots')}
-                    className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 text-[12px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
-                      dayTab === 'slots'
-                        ? 'bg-red text-white shadow-[0_8px_22px_rgba(220,38,38,0.35)]'
-                        : 'text-white/55 hover:bg-white/[0.05] hover:text-white'
-                    }`}
-                  >
-                    <span className="capitalize">{copy.slotsLabel}</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
-                        dayTab === 'slots' ? 'bg-black/25 text-white' : 'bg-white/[0.07] text-white/50'
+                      <span className="capitalize">{copy.dayOrdersLabel}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+                          dayTab === 'orders' ? 'bg-black/25 text-white' : 'bg-white/[0.07] text-white/50'
+                        }`}
+                      >
+                        {selectedDay.orders.length}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={dayTab === 'slots'}
+                      onClick={() => setDayTab('slots')}
+                      className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 text-[12px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+                        dayTab === 'slots'
+                          ? 'bg-red text-white shadow-[0_8px_22px_rgba(220,38,38,0.35)]'
+                          : 'text-white/55 hover:bg-white/[0.05] hover:text-white'
                       }`}
                     >
-                      {dayBookedCount} {copy.slots.booked}
-                    </span>
-                  </button>
+                      <span className="capitalize">{copy.slotsLabel}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+                          dayTab === 'slots' ? 'bg-black/25 text-white' : 'bg-white/[0.07] text-white/50'
+                        }`}
+                      >
+                        {dayBookedCount} {copy.slots.booked}
+                      </span>
+                    </button>
+                  </div>
+
+                  {dayTab === 'slots' && sports.length > 1 && (
+                    <div
+                      className="inline-flex flex-wrap items-center gap-1 rounded-2xl bg-black/20 p-1 ring-1 ring-white/10"
+                      role="group"
+                      aria-label={copy.sportLabel}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={activeSport === 'all'}
+                        onClick={() => setSportFilter('all')}
+                        className={sportChipClass(activeSport === 'all')}
+                      >
+                        {copy.allSportsLabel}
+                      </button>
+                      {sports.map((s) => (
+                        <button
+                          key={s.slug}
+                          type="button"
+                          aria-pressed={activeSport === s.slug}
+                          onClick={() => setSportFilter(s.slug)}
+                          className={sportChipClass(activeSport === s.slug)}
+                        >
+                          {s.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* The live slot board of the day: every court, every block,
@@ -942,7 +993,7 @@ export function WeekBoard({
 
                   {board !== null && !board.failed && boardHasSlots && (
                     <div className="mt-1">
-                      {boardSports.map((sport) => {
+                      {visibleSports.map((sport) => {
                         const courts = sport.courts.filter((c) => c.slots.length > 0)
                         if (courts.length === 0) return null
                         return (
