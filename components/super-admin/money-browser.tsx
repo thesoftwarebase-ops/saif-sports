@@ -528,7 +528,7 @@ export function MoneyBrowser({
         <ul className="grid gap-px bg-white/[0.06] sm:grid-cols-2 lg:grid-cols-5">
           {[copy.shownInLabel, copy.shownOutLabel, copy.shownExpectedLabel, copy.shownOwedLabel, copy.shownRefundsOwedLabel].map(
             (line) => (
-              <li key={line} className="flex gap-2.5 bg-[#0a1428] px-5 py-3.5 text-[13px] font-semibold leading-snug text-white/65">
+              <li key={line} className="flex gap-2.5 bg-card-deep px-5 py-3.5 text-[13px] font-semibold leading-snug text-white/65">
                 <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-red/70" />
                 {line}
               </li>

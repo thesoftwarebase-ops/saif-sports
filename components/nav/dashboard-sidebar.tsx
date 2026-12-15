@@ -8,6 +8,7 @@ import { toast } from '@/components/ui/toaster'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { getMe } from '@/components/lib/me'
 import type { NavTab } from './bottom-nav'
+import { ThemeToggle } from '@/components/theme/theme-toggle'
 
 const ICONS = {
   book: CalendarDays,
@@ -149,7 +150,7 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
   }
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col overflow-hidden border-r border-white/10 bg-gradient-to-b from-[#060f2e] via-[#040b1e] to-[#0a0f24] px-4 py-6 md:flex">
+    <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col overflow-hidden border-r border-white/10 bg-gradient-to-b from-sidebar-top via-chrome to-sidebar-bottom px-4 py-6 md:flex">
       <span
         aria-hidden
         className="pointer-events-none absolute -top-24 left-1/2 h-56 w-72 -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(220,38,38,0.16),transparent)] blur-2xl"
@@ -164,7 +165,7 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
         suppressHydrationWarning
         className="group relative rounded-[20px] bg-gradient-to-br from-white/20 via-white/[0.06] to-red/40 p-px shadow-[0_16px_48px_rgba(0,0,0,0.5)] transition-all hover:shadow-[0_16px_56px_rgba(220,38,38,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
       >
-        <span className="relative flex items-center gap-4 overflow-hidden rounded-[19px] bg-[#070f2a]/95 px-4 py-4 backdrop-blur">
+        <span className="relative flex items-center gap-4 overflow-hidden rounded-[19px] bg-panel/95 px-4 py-4 backdrop-blur">
           <span
             aria-hidden
             className="pointer-events-none absolute -left-12 top-1/2 h-36 w-36 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(220,38,38,0.25),transparent)] blur-2xl"
@@ -197,7 +198,7 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
                 )}
                 <span
                   aria-hidden
-                  className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-[3px] border-[#070f2a] bg-[#22c55e] shadow-[0_0_12px_rgba(34,197,94,0.9)]"
+                  className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-[3px] border-panel bg-[#22c55e] shadow-[0_0_12px_rgba(34,197,94,0.9)]"
                 />
               </span>
               <span className="relative min-w-0 flex-1">
@@ -263,18 +264,21 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
         })}
       </nav>
       <span aria-hidden className="mx-2 mb-4 mt-4 block h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
-      <button
-        type="button"
-        onClick={onLogout}
-        disabled={busy}
-        suppressHydrationWarning
-        className="relative flex min-h-[54px] items-center gap-3 rounded-2xl px-3 text-[15px] font-bold text-white/60 ring-1 ring-transparent transition-all hover:bg-red-500/10 hover:text-red-200 hover:ring-red/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] disabled:opacity-70"
-      >
-        <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] ring-1 ring-white/10">
-          <LogOut aria-hidden className="h-[18px] w-[18px]" />
-        </span>
-        {logoutLabel}
-      </button>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onLogout}
+          disabled={busy}
+          suppressHydrationWarning
+          className="relative flex min-h-[54px] min-w-0 flex-1 items-center gap-3 rounded-2xl px-3 text-[15px] font-bold text-white/60 ring-1 ring-transparent transition-all hover:bg-red-500/10 hover:text-red-200 hover:ring-red/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] disabled:opacity-70"
+        >
+          <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] ring-1 ring-white/10">
+            <LogOut aria-hidden className="h-[18px] w-[18px]" />
+          </span>
+          {logoutLabel}
+        </button>
+        <ThemeToggle />
+      </div>
       <span
         aria-hidden
         className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-gradient-to-r from-transparent via-red/60 to-transparent"

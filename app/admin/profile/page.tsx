@@ -62,7 +62,7 @@ export default async function AdminProfilePage() {
       </Link>
 
       <div className="mt-4 rounded-[26px] bg-gradient-to-br from-blue/60 via-white/10 to-red/60 p-[1.5px] shadow-[0_20px_70px_rgba(31,58,147,0.3)] ring-1 ring-white/10">
-        <div className="relative overflow-hidden rounded-[24px] bg-[#081126]/95 p-5 backdrop-blur md:p-7">
+        <div className="relative overflow-hidden rounded-[24px] bg-elevated/95 p-5 backdrop-blur md:p-7">
           <span
             aria-hidden
             className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red/60 to-transparent"

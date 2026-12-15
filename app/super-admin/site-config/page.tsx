@@ -134,7 +134,7 @@ export default async function SiteConfigPage() {
           <div className="flex min-w-0 items-start gap-4">
             <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue/15 text-blue-100 ring-1 ring-blue/30">
               <LayoutDashboard aria-hidden className="h-7 w-7" />
-              <span aria-hidden className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-[#0d162e]" />
+              <span aria-hidden className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-avatar-ring" />
             </span>
             <div className="min-w-0">
               <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-blue-200/60">

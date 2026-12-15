@@ -16,7 +16,7 @@ function Quote({ text, mention }: { text: string; mention: string }) {
             k < arr.length - 1 ? (
               <span key={k}>
                 {part}
-                <span className="font-semibold text-[#5aa2ff]">{mention}</span>
+                <span className="font-semibold text-wall-mention">{mention}</span>
               </span>
             ) : (
               <span key={k}>{part}</span>
@@ -30,12 +30,12 @@ function Quote({ text, mention }: { text: string; mention: string }) {
 
 function Card({ t, mention }: { t: WallItem; mention: string }) {
   return (
-    <figure className="rounded-2xl bg-[#20202f] p-6 ring-1 ring-white/5">
+    <figure className="rounded-2xl bg-wall-card p-6 ring-1 ring-white/5">
       <div className="flex items-baseline gap-2">
         <span className="text-sm font-bold text-white">{t.name}</span>
         <span className="truncate text-xs text-white/40">{t.handle}</span>
       </div>
-      <blockquote className="mt-3 text-[15px] leading-relaxed text-[#c2c2d1]">
+      <blockquote className="mt-3 text-[15px] leading-relaxed text-wall-quote">
         <Quote text={t.quote} mention={mention} />
       </blockquote>
     </figure>
@@ -69,11 +69,11 @@ function Track({
       </div>
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-[#060f28] to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-canvas to-transparent"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-[#060f28] to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-canvas to-transparent"
       />
     </div>
   )

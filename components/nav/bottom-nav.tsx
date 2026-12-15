@@ -33,7 +33,7 @@ export function BottomNav({ tabs, label }: { tabs: NavTab[]; label: string }) {
   return (
     <nav
       aria-label={label}
-      className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#040b1e]/95 backdrop-blur-xl md:hidden"
+      className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-chrome/95 backdrop-blur-xl md:hidden"
     >
       <span
         aria-hidden

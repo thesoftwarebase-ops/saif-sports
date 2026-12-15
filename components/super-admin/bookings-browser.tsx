@@ -484,7 +484,7 @@ export function BookingsBrowser({
         )}
         <span
           aria-hidden
-          className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-[#0b1730] ${dot}`}
+          className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-avatar-ring-2 ${dot}`}
         />
       </span>
     )
@@ -575,7 +575,7 @@ export function BookingsBrowser({
     return (
       <li
         key={o.id}
-        className="group relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[linear-gradient(155deg,rgba(22,40,82,0.7),rgba(8,19,42,0.92))] shadow-[0_24px_60px_-40px_rgba(0,0,0,1)] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/[0.18] hover:shadow-[0_30px_70px_-36px_rgba(0,0,0,1)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+        className="surface-browser-card group relative overflow-hidden rounded-2xl border border-white/[0.09] shadow-[0_24px_60px_-40px_rgba(0,0,0,1)] transition-all duration-300 hover:-translate-y-0.5 hover:border-white/[0.18] hover:shadow-[0_30px_70px_-36px_rgba(0,0,0,1)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
       >
         <span
           aria-hidden

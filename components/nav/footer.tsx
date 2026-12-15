@@ -409,7 +409,7 @@ function FooterWatermark({ brandName }: { brandName: string }) {
       <p className="whitespace-nowrap text-center text-[19vw] font-extrabold uppercase leading-[0.85] tracking-tighter text-white/[0.04] md:text-[10rem]">
         {brandName}
       </p>
-      <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#040b1e] to-transparent" />
+      <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-chrome to-transparent" />
     </div>
   )
 }
@@ -468,7 +468,7 @@ export function Footer({
   return (
     <footer
       id="contact"
-      className="safe-bottom relative overflow-hidden bg-[#040b1e] text-white print:hidden"
+      className="safe-bottom relative overflow-hidden bg-chrome text-white print:hidden"
     >
       <FooterChrome />
 

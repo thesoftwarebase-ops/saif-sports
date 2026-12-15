@@ -802,21 +802,21 @@ export function BookingScreen({
             on
               ? 'bg-blue-600 text-white'
               : s.special
-                ? 'bg-violet-400/[0.16] text-white shadow-[inset_0_0_0_1px_rgba(167,139,250,0.55),inset_0_-4px_0_rgba(167,139,250,0.75)] hover:bg-violet-400/[0.25]'
+                ? 'slot-player-special text-white'
                 : s.peak
-                  ? 'bg-amber-400/[0.16] text-white shadow-[inset_0_0_0_1px_rgba(251,191,36,0.55),inset_0_-4px_0_rgba(251,191,36,0.75)] hover:bg-amber-400/[0.25]'
+                  ? 'slot-player-peak text-white'
                   : 'text-white hover:bg-blue-600/15'
           }`}
         >
           <span className="text-[13px] font-black">{s.start}</span>
-          <span className={`text-[11px] font-bold ${on ? 'text-white/85' : s.special ? 'text-violet-200' : s.peak ? 'text-amber-200' : 'text-white/55'}`}>
+          <span className={`text-[11px] font-bold ${on ? 'text-white/85' : s.special ? 'slot-ink-special text-fuchsia-200' : s.peak ? 'slot-ink-peak text-violet-200' : 'text-white/55'}`}>
             {inr(s.pricePaise)}
           </span>
           {s.special ? (
-            <span className={`rounded-full px-1.5 text-[9px] font-black uppercase tracking-widest ${on ? 'bg-white/20 text-white' : 'bg-violet-400/20 text-violet-200'}`}>{copy.specialLabel}</span>
+            <span className={`rounded-full px-1.5 text-[9px] font-black uppercase tracking-widest ${on ? 'bg-white/20 text-white' : 'slot-pill-special bg-fuchsia-400/20 text-fuchsia-200'}`}>{copy.specialLabel}</span>
           ) : (
             s.peak && (
-              <span className={`rounded-full px-1.5 text-[9px] font-black uppercase tracking-widest ${on ? 'bg-white/20 text-white' : 'bg-amber-400/20 text-amber-200'}`}>{copy.peakLabel}</span>
+              <span className={`rounded-full px-1.5 text-[9px] font-black uppercase tracking-widest ${on ? 'bg-white/20 text-white' : 'slot-pill-peak bg-violet-400/20 text-violet-200'}`}>{copy.peakLabel}</span>
             )
           )}
         </button>
@@ -828,8 +828,7 @@ export function BookingScreen({
           key={s.start}
           data-bstart={s.start}
           aria-disabled="true"
-          className="flex min-h-[62px] min-w-[76px] flex-1 flex-col items-center justify-center gap-0.5 text-white/30"
-          style={{ backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 5px, rgba(255,255,255,0.07) 5px, rgba(255,255,255,0.07) 7px)' }}
+          className="hatch-slot flex min-h-[62px] min-w-[76px] flex-1 flex-col items-center justify-center gap-0.5 text-white/30"
         >
           <span className="text-[13px] font-black">{s.start}</span>
         </div>
@@ -849,7 +848,13 @@ export function BookingScreen({
         }
         aria-label={`${s.start} ${words}`}
         className={`flex min-h-[62px] min-w-[76px] flex-1 flex-col items-center justify-center gap-0.5 transition-all active:scale-[0.97] ${
-          s.status === 'held' ? 'bg-amber-400/10 text-amber-200/80' : s.status === 'closed' ? 'bg-slate-500/10 text-slate-300/70' : 'bg-white/[0.07] text-white/45'
+          s.status === 'held'
+            ? 'slot-player-held bg-sky-500/10 text-sky-200/80'
+            : s.status === 'booked'
+              ? 'slot-player-booked bg-emerald-500/[0.12] text-emerald-200/80'
+              : s.status === 'closed'
+                ? 'slot-player-closed bg-slate-500/10 text-slate-300/70'
+                : 'bg-white/[0.03] text-white/45'
         }`}
       >
         <span className="text-[13px] font-black">{s.start}</span>
@@ -883,8 +888,7 @@ export function BookingScreen({
               aria-selected="false"
               aria-disabled="true"
               title={d.note ?? copy.closedLabel}
-              className="flex min-h-[86px] min-w-[72px] shrink-0 flex-col items-center justify-center rounded-2xl bg-white/[0.02] px-3 ring-1 ring-white/10 opacity-45"
-              style={{ backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 7px, rgba(255,255,255,0.06) 7px, rgba(255,255,255,0.06) 9px)' }}
+              className="hatch-day flex min-h-[86px] min-w-[72px] shrink-0 flex-col items-center justify-center rounded-2xl bg-white/[0.02] px-3 ring-1 ring-white/10 opacity-45"
             >
               <span className="text-[11px] font-extrabold uppercase tracking-widest text-white/40">{f.wd}</span>
               <span className="text-[26px] font-black leading-none text-white/40">{f.day}</span>
@@ -1042,7 +1046,7 @@ export function BookingScreen({
       {info !== null && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`${info.courtName} ${info.start}`}>
           <span aria-hidden className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setInfo(null)} />
-          <div className="safe-bottom relative w-full max-w-sm rounded-t-[24px] bg-[#0a1735] p-5 ring-1 ring-white/15 sm:rounded-[24px]">
+          <div className="safe-bottom relative w-full max-w-sm rounded-t-[24px] bg-card p-5 ring-1 ring-white/15 sm:rounded-[24px]">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/45">
               {info.courtName} · {info.start}–{info.end}
             </p>
@@ -1064,7 +1068,7 @@ export function BookingScreen({
 
       {picked.length > 0 && !payOpen && (
         <div className="fixed inset-x-4 bottom-24 z-40 md:bottom-6">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 rounded-[20px] bg-[#0a1735]/95 px-5 py-3.5 ring-1 ring-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 rounded-[20px] bg-card/95 px-5 py-3.5 ring-1 ring-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur">
             <div className="min-w-0">
               <p className="truncate text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/45 tabular-nums">
                 {dayFmt ? `${dayFmt.wd} ${dayFmt.day} ${dayFmt.mon} · ` : ''}
@@ -1100,7 +1104,7 @@ export function BookingScreen({
       {payOpen && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={copy.payTitle}>
           <span aria-hidden className="veil-fade absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={closePay} />
-          <div className="sheet-rise safe-bottom relative flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-[#0a1735] ring-1 ring-white/15 sm:rounded-[28px]">
+          <div className="sheet-rise safe-bottom relative flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-card ring-1 ring-white/15 sm:rounded-[28px]">
             <span aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/20" />
             <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-1 pt-2">
               <div className="min-w-0">
@@ -1384,7 +1388,7 @@ export function BookingScreen({
             )}
             </div>
             {orderId === null && !taken && (
-              <div className="shrink-0 border-t border-white/10 bg-[#0a1735] px-5 pb-5 pt-3">
+              <div className="shrink-0 border-t border-white/10 bg-card px-5 pb-5 pt-3">
                 <button
                   suppressHydrationWarning
                   type="button"

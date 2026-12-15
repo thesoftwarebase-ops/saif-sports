@@ -33,6 +33,7 @@ import { CalendarDays, ChevronRight, Clock, Plus, RefreshCw } from 'lucide-react
 import { BookingSheet } from '@/components/admin/booking-sheet'
 import type { BookingCourt, BookingSheetCopy } from '@/components/admin/booking-sheet'
 import { Pager } from '@/components/ui/pager'
+import { SLOT_TONES, type SlotToneKey } from '@/components/ui/slot-tones'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { pageOf } from '@/lib/pagination.js'
 import { slotDisplayState } from '@/lib/slot-state.js'
@@ -215,7 +216,7 @@ const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
 const sportChipClass = (on: boolean) =>
   `inline-flex min-h-[40px] items-center rounded-xl px-3.5 text-[12px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
     on
-      ? 'bg-white text-[#081126] shadow-[0_6px_18px_rgba(255,255,255,0.12)]'
+      ? 'pill-selected shadow-[0_6px_18px_rgba(255,255,255,0.12)]'
       : 'text-white/55 hover:bg-white/[0.05] hover:text-white'
   }`
 
@@ -261,20 +262,12 @@ function statusPill(status: string, copy: WeekBoardCopy) {
   )
 }
 
-// One colour per slot case on the day board - the same table the
-// Super-Admin grid uses, so the staff read one language everywhere. A
-// solid bar on the left edge carries the case and the word on the tile
-// names it: colour is never the only signal.
-type DayToneKey = 'free' | 'peak' | 'special' | 'booked' | 'held' | 'closed' | 'passed'
-const daySlotTone: Record<DayToneKey, { tile: string; bar: string; ink: string }> = {
-  free: { tile: 'bg-emerald-400/[0.05] ring-emerald-300/20', bar: 'bg-emerald-400/50', ink: 'text-emerald-200' },
-  peak: { tile: 'bg-fuchsia-500/[0.14] ring-fuchsia-300/40', bar: 'bg-fuchsia-400', ink: 'text-fuchsia-200' },
-  special: { tile: 'bg-violet-400/[0.08] ring-violet-300/30', bar: 'bg-violet-400/80', ink: 'text-violet-200' },
-  booked: { tile: 'bg-amber-400/[0.10] ring-amber-300/35', bar: 'bg-amber-300', ink: 'text-amber-200' },
-  held: { tile: 'bg-sky-400/[0.09] ring-sky-300/30', bar: 'bg-sky-300', ink: 'text-sky-200' },
-  closed: { tile: 'bg-slate-500/[0.14] ring-slate-400/25', bar: 'bg-slate-400', ink: 'text-slate-300' },
-  passed: { tile: 'bg-white/[0.02] ring-white/[0.07]', bar: 'bg-white/20', ink: 'text-white/40' },
-}
+// One colour per slot case on the day board - shared with the player
+// booking screen and the Super-Admin grid, so every dashboard speaks the
+// same colour language. A solid bar on the left edge carries the case and
+// the word on the tile names it: colour is never the only signal.
+type DayToneKey = Exclude<SlotToneKey, 'picked'>
+const daySlotTone = SLOT_TONES
 
 function SlotDetailRow({
   label,
@@ -345,7 +338,7 @@ function WeekOrderCard({ order, copy }: { order: WeekOrder; copy: WeekBoardCopy 
   const slots = order.slotTimes.slice(0, 4)
   const more = order.slotTimes.length - slots.length
   return (
-    <div className="rounded-2xl border border-white/[0.08] bg-[linear-gradient(155deg,rgba(22,40,82,0.55),rgba(8,19,42,0.92))] p-3">
+    <div className="surface-week-order rounded-2xl border border-white/[0.08] p-3">
       <div className="flex items-start gap-2.5">
         {order.avatar ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -632,7 +625,7 @@ export function WeekBoard({
   return (
     <section className="mx-auto max-w-[1600px] px-4 py-6">
       <div className="rounded-[26px] bg-gradient-to-br from-blue/50 via-white/[0.06] to-red/40 p-[1.5px] shadow-[0_18px_60px_rgba(31,58,147,0.28)] ring-1 ring-white/10">
-        <div className="rounded-[24px] bg-[#081126]/95 p-5 md:p-6">
+        <div className="rounded-[24px] bg-elevated/95 p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-blue-200/70">
@@ -761,7 +754,7 @@ export function WeekBoard({
                   aria-pressed={on}
                   className={`w-[46vw] shrink-0 snap-start rounded-[20px] p-3 text-left ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red sm:w-[30vw] md:w-auto md:snap-align-none ${
                     on
-                      ? 'bg-[linear-gradient(155deg,rgba(92,12,24,0.55),rgba(10,23,53,0.95))] ring-red/50'
+                      ? 'surface-week-day-selected ring-red/50'
                       : 'bg-white/[0.03] ring-white/[0.07] hover:bg-white/[0.06]'
                   }`}
                 >
@@ -812,7 +805,7 @@ export function WeekBoard({
               bookings console. */}
           {selectedDay && (
             <div className="mt-4 rounded-[26px] bg-gradient-to-br from-blue/50 via-white/[0.06] to-red/40 p-[1.5px] shadow-[0_18px_60px_rgba(31,58,147,0.28)] ring-1 ring-white/10">
-              <div className="rounded-[24px] bg-[#081126]/95 p-5 md:p-6">
+              <div className="rounded-[24px] bg-elevated/95 p-5 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-blue-200/70">
@@ -1084,12 +1077,12 @@ export function WeekBoard({
                                               <p className="mt-0.5 text-[11px] font-bold tabular-nums text-white/70">
                                                 {inr(s.pricePaise)}
                                                 {s.special && (
-                                                  <span className="ml-1.5 text-[9px] font-extrabold uppercase tracking-wide text-violet-200">
+                                                  <span className="slot-ink-special ml-1.5 text-[9px] font-extrabold uppercase tracking-wide text-fuchsia-200">
                                                     · {copy.slots.special}
                                                   </span>
                                                 )}
                                                 {!s.special && s.peak && (
-                                                  <span className="ml-1.5 text-[9px] font-extrabold uppercase tracking-wide text-fuchsia-200">
+                                                  <span className="slot-ink-peak ml-1.5 text-[9px] font-extrabold uppercase tracking-wide text-violet-200">
                                                     · {copy.slots.peak}
                                                   </span>
                                                 )}
@@ -1178,7 +1171,7 @@ export function WeekBoard({
         /* Every order that still owes money, on any date. Oldest first:
            the debt that has waited longest comes first. */
         <div className="mt-4 rounded-[26px] bg-gradient-to-br from-blue/50 via-white/[0.06] to-red/40 p-[1.5px] shadow-[0_18px_60px_rgba(31,58,147,0.28)] ring-1 ring-white/10">
-          <div className="rounded-[24px] bg-[#081126]/95 p-5 md:p-6">
+          <div className="rounded-[24px] bg-elevated/95 p-5 md:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-blue-200/70">
@@ -1239,7 +1232,7 @@ export function WeekBoard({
           aria-label={copy.slots.orderTitle}
         >
           <span aria-hidden className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={closeOrder} />
-          <div className="safe-bottom relative max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[24px] bg-[#0a1735] p-5 ring-1 ring-white/15 sm:rounded-[24px]">
+          <div className="safe-bottom relative max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[24px] bg-card p-5 ring-1 ring-white/15 sm:rounded-[24px]">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/45">
               {copy.slots.orderTitle}
             </p>

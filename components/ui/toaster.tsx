@@ -70,7 +70,7 @@ function ToastCard({ item }: { item: ToastItem }) {
       type="button"
       onClick={() => toast.dismiss(item.id)}
       suppressHydrationWarning
-      className={`toast-enter pointer-events-auto relative flex w-auto max-w-full items-start gap-3 overflow-hidden rounded-2xl bg-[#0a1735]/95 p-4 text-left shadow-[0_16px_50px_rgba(0,0,0,0.55)] ring-1 backdrop-blur-xl transition-transform hover:scale-[1.01] active:scale-[0.99] motion-reduce:animate-none ${
+      className={`toast-enter pointer-events-auto relative flex w-auto max-w-full items-start gap-3 overflow-hidden rounded-2xl bg-card/95 p-4 text-left shadow-[0_16px_50px_rgba(0,0,0,0.55)] ring-1 backdrop-blur-xl transition-transform hover:scale-[1.01] active:scale-[0.99] motion-reduce:animate-none ${
         success
           ? 'ring-[#22c55e]/40 shadow-[0_16px_50px_rgba(0,0,0,0.55),0_0_32px_rgba(34,197,94,0.15)]'
           : 'ring-red/50 shadow-[0_16px_50px_rgba(0,0,0,0.55),0_0_32px_rgba(220,38,38,0.25)]'

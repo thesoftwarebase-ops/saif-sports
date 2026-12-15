@@ -305,7 +305,7 @@ export function SportDetail({
   return (
     <Reveal>
       {/* ── Cinematic cover ─────────────────────────────── */}
-      <div className="relative -mx-4 -mt-2 overflow-hidden rounded-b-[32px] ring-1 ring-white/10 sm:mx-0 sm:mt-0 sm:rounded-[32px]">
+      <div data-keep-dark className="relative -mx-4 -mt-2 overflow-hidden rounded-b-[32px] ring-1 ring-white/10 sm:mx-0 sm:mt-0 sm:rounded-[32px]">
         <div className="absolute inset-0">
           {form.image.trim() !== '' ? (
             <AssetImage
@@ -320,12 +320,12 @@ export function SportDetail({
           ) : (
             <div
               aria-hidden
-              className="flex h-full w-full items-center justify-center bg-gradient-to-br from-red/60 via-[#0a1735] to-[#040b1e]"
+              className="flex h-full w-full items-center justify-center bg-gradient-to-br from-red/60 via-card to-chrome"
             >
               <span className="text-[10rem] font-black tracking-tight text-white/10">{initial}</span>
             </div>
           )}
-          <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#060f28] via-[#060f28]/55 to-[#060f28]/10" />
+          <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/55 to-canvas/10" />
         </div>
 
         <div className="relative flex min-h-[340px] flex-col justify-between p-5 sm:min-h-[380px] sm:p-7">

@@ -148,7 +148,7 @@ export function AboutVideo({ section }: { section: AboutVideoSection }) {
   return (
     <section
       aria-label={section.videoLabel}
-      className="relative overflow-hidden bg-[#060f28] py-16 text-white md:py-24"
+      className="relative overflow-hidden bg-canvas py-16 text-white md:py-24"
     >
       {/* Ambient stage */}
       <span
@@ -200,11 +200,11 @@ export function AboutVideo({ section }: { section: AboutVideoSection }) {
 
         {/* Video column */}
         <Reveal delayMs={120}>
-          <div className="group/frame relative mx-auto w-full max-w-[340px]">
+          <div data-keep-dark className="group/frame relative mx-auto w-full max-w-[340px]">
             {/* Back slab: folded navy sheet for depth */}
             <span
               aria-hidden
-              className="absolute -inset-2 rotate-2 rounded-[30px] bg-gradient-to-br from-[#16295e] to-[#040b1e] ring-1 ring-white/10 transition-transform duration-500 group-hover/frame:rotate-3"
+              className="absolute -inset-2 rotate-2 rounded-[30px] bg-gradient-to-br from-[#16295e] to-chrome ring-1 ring-white/10 transition-transform duration-500 group-hover/frame:rotate-3"
             />
             <div className="relative rounded-[26px] bg-gradient-to-br from-blue via-[#7aa2ff] to-red p-[2px] shadow-[0_20px_80px_rgba(31,58,147,0.45)] transition-transform duration-500 group-hover/frame:scale-[1.01]">
               <div className="relative overflow-hidden rounded-[24px] bg-black">

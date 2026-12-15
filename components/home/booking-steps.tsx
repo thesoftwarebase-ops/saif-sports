@@ -43,7 +43,7 @@ export function BookingSteps({
   bookCtaLabel: string
 }) {
   return (
-    <section className="relative overflow-hidden bg-navy py-16 text-white md:py-24">
+    <section data-keep-dark className="relative overflow-hidden bg-navy py-16 text-white md:py-24">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"

@@ -328,6 +328,7 @@ export function SportsManager({
                 key={sport.slug}
                 href={`/super-admin/sports/${sport.slug}`}
                 suppressHydrationWarning
+                data-keep-dark
                 className="group relative flex h-full min-h-[380px] flex-col justify-end overflow-hidden rounded-[24px] ring-1 ring-white/10 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_80px_rgba(220,38,38,0.35)] hover:ring-red/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
               >
                 {sport.image ? (
@@ -342,13 +343,13 @@ export function SportsManager({
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 ) : (
-                  <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-red/50 via-[#0a1735] to-[#040b1e]">
+                  <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-red/50 via-card to-chrome">
                     <span className="text-8xl font-black tracking-tight text-white/20 transition-transform duration-500 group-hover:scale-110">
                       {initial}
                     </span>
                   </span>
                 )}
-                <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040b1e] via-[#040b1e]/35 to-transparent" />
+                <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-chrome via-chrome/35 to-transparent" />
                 <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/50 to-transparent" />
                 <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/85 ring-1 ring-white/20 backdrop-blur-md">
                   {copy.courtsLabel} · {courts.length}
@@ -414,7 +415,7 @@ export function SportsManager({
           <form
             onSubmit={onSave}
             noValidate
-            className="safe-bottom relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[24px] bg-[#0a1735] p-5 ring-1 ring-white/15 sm:rounded-[24px] md:p-7"
+            className="safe-bottom relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[24px] bg-card p-5 ring-1 ring-white/15 sm:rounded-[24px] md:p-7"
           >
             <span
               aria-hidden

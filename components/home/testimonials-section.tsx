@@ -19,15 +19,8 @@ export function TestimonialsSection({
   items: WallItem[]
 }) {
   return (
-    <section className="relative overflow-hidden bg-[#060f28] py-16 text-white md:py-24">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-72"
-        style={{
-          background:
-            'radial-gradient(45% 100% at 50% 0%, rgba(31,58,147,0.45), transparent 70%), radial-gradient(30% 70% at 80% 0%, rgba(220,38,38,0.18), transparent 70%)',
-        }}
-      />
+    <section className="relative overflow-hidden bg-canvas py-16 text-white md:py-24">
+      <div aria-hidden className="ambient-testimonials pointer-events-none absolute inset-x-0 top-0 h-72" />
       <div className="relative mx-auto max-w-5xl px-4">
         <Reveal>
           <h2 className="flex items-center justify-center gap-3 text-center text-3xl font-extrabold tracking-tight text-white md:text-4xl">

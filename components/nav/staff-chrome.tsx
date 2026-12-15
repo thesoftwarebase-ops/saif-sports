@@ -32,6 +32,7 @@ import {
 import { toast } from '@/components/ui/toaster'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { getMe } from '@/components/lib/me'
+import { ThemeToggle } from '@/components/theme/theme-toggle'
 
 const ICONS = {
   console: LayoutDashboard,
@@ -198,7 +199,7 @@ function IdentityCard({ me, roleLabel }: { me: StaffMe | null; roleLabel: string
         </span>
         <span
           aria-hidden
-          className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-[3px] border-[#070f2a] bg-[#22c55e] shadow-[0_0_12px_rgba(34,197,94,0.9)]"
+          className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-[3px] border-panel bg-[#22c55e] shadow-[0_0_12px_rgba(34,197,94,0.9)]"
         />
       </span>
       <span className="relative min-w-0 flex-1">
@@ -315,7 +316,7 @@ export function StaffSidebar({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChro
   if (!inStaff) return null
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col overflow-hidden border-r border-white/10 bg-gradient-to-b from-[#060f2e] via-[#040b1e] to-[#0a0f24] px-4 py-6 md:flex">
+    <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col overflow-hidden border-r border-white/10 bg-gradient-to-b from-sidebar-top via-chrome to-sidebar-bottom px-4 py-6 md:flex">
       <span
         aria-hidden
         className="pointer-events-none absolute -top-24 left-1/2 h-56 w-72 -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(220,38,38,0.16),transparent)] blur-2xl"
@@ -325,7 +326,7 @@ export function StaffSidebar({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChro
         className="pointer-events-none absolute -bottom-28 left-1/2 h-56 w-72 -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(31,58,147,0.22),transparent)] blur-2xl"
       />
       <div className="group relative rounded-[20px] bg-gradient-to-br from-white/20 via-white/[0.06] to-red/40 p-px shadow-[0_16px_48px_rgba(0,0,0,0.5)]">
-        <div className="relative overflow-hidden rounded-[19px] bg-[#070f2a]/95 backdrop-blur">
+        <div className="relative overflow-hidden rounded-[19px] bg-panel/95 backdrop-blur">
           <IdentityCard me={me} roleLabel={roleLabelFor(me, copy)} />
         </div>
       </div>
@@ -343,8 +344,11 @@ export function StaffSidebar({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChro
         />
       </nav>
       <span aria-hidden className="mx-2 mb-4 mt-4 block h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
-      <div className="relative">
-        <LogoutRow copy={copy} onLogout={onLogout} busy={busy} />
+      <div className="relative flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <LogoutRow copy={copy} onLogout={onLogout} busy={busy} />
+        </div>
+        <ThemeToggle />
       </div>
       <span
         aria-hidden
@@ -398,7 +402,7 @@ export function StaffChrome({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChrom
 
   return (
     <>
-      <div className="safe-top sticky top-0 z-40 border-b border-white/10 bg-[#040b1e]/95 backdrop-blur-xl md:hidden">
+      <div className="safe-top sticky top-0 z-40 border-b border-white/10 bg-chrome/95 backdrop-blur-xl md:hidden">
         <div className="flex items-center gap-3 px-4 py-2.5">
           <button
             type="button"
@@ -422,6 +426,7 @@ export function StaffChrome({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChrom
             // see "Super Admin" flash before /api/me answers.
             <span aria-hidden className="h-5 w-20 shrink-0 animate-pulse rounded-full bg-white/[0.07]" />
           )}
+          <ThemeToggle />
           <span
             aria-hidden
             className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-gradient-to-r from-transparent via-red/60 to-transparent"
@@ -444,7 +449,7 @@ export function StaffChrome({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChrom
           role="dialog"
           aria-modal="true"
           aria-label={copy.drawerLabel}
-          className={`safe-top safe-bottom fixed left-0 top-0 z-50 flex h-dvh w-[86%] max-w-xs flex-col overflow-hidden bg-gradient-to-b from-[#060f2e] via-[#040b1e] to-[#0a0f24] shadow-[24px_0_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 transition-transform duration-300 ease-out motion-safe:duration-300 ${
+          className={`safe-top safe-bottom fixed left-0 top-0 z-50 flex h-dvh w-[86%] max-w-xs flex-col overflow-hidden bg-gradient-to-b from-sidebar-top via-chrome to-sidebar-bottom shadow-[24px_0_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 transition-transform duration-300 ease-out motion-safe:duration-300 ${
             open ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -453,19 +458,22 @@ export function StaffChrome({ tabs, copy }: { tabs: StaffTab[]; copy: StaffChrom
             className="block h-[3px] w-full shrink-0 bg-gradient-to-r from-red via-[#7aa2ff] to-blue"
           />
           <div className="group relative mx-4 mt-4 rounded-[20px] bg-gradient-to-br from-white/20 via-white/[0.06] to-red/40 p-px shadow-[0_16px_48px_rgba(0,0,0,0.5)]">
-            <div className="relative flex items-center gap-3 overflow-hidden rounded-[19px] bg-[#070f2a]/95 px-1 backdrop-blur">
+            <div className="relative flex items-center gap-3 overflow-hidden rounded-[19px] bg-panel/95 px-1 backdrop-blur">
               <div className="min-w-0 flex-1">
                 <IdentityCard me={me} roleLabel={roleLabelFor(me, copy)} />
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label={copy.menuCloseLabel}
-                suppressHydrationWarning
-                className="mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-white ring-1 ring-white/10 transition-all hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-95"
-              >
-                <X aria-hidden className="h-5 w-5" />
-              </button>
+              <div className="mr-3 flex shrink-0 items-center gap-2">
+                <ThemeToggle />
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label={copy.menuCloseLabel}
+                  suppressHydrationWarning
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-white ring-1 ring-white/10 transition-all hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-95"
+                >
+                  <X aria-hidden className="h-5 w-5" />
+                </button>
+              </div>
             </div>
           </div>
           <nav

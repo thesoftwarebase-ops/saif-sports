@@ -161,6 +161,7 @@ export function HeroCarousel({
   return (
     <section
       ref={rootRef}
+      data-keep-dark
       aria-roledescription="carousel"
       aria-label={carouselLabel}
       className="relative overflow-hidden bg-navy text-white"
@@ -224,11 +225,11 @@ export function HeroCarousel({
       {/* Readability scrims: strong only where text sits, sheer elsewhere. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060f28]/95 via-[#060f28]/20 to-transparent"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas/95 via-canvas/20 to-transparent"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060f28]/80 via-[#060f28]/30 to-transparent"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-canvas/80 via-canvas/30 to-transparent"
       />
 
       {/* Content */}

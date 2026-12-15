@@ -15,7 +15,7 @@ export function CloserCta({ copy, href = '/dashboard' }: { copy: CloserCopy; hre
   return (
     <section className="mx-auto max-w-5xl px-4 pb-16 md:pb-24">
       <Reveal>
-        <div className="relative overflow-hidden rounded-3xl bg-navy px-6 py-14 text-center text-white ring-1 ring-white/10 md:py-16">
+        <div data-keep-dark className="relative overflow-hidden rounded-3xl bg-navy px-6 py-14 text-center text-white ring-1 ring-white/10 md:py-16">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0"

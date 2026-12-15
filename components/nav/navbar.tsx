@@ -31,6 +31,7 @@ import { ArrowRight, ArrowUpRight, Menu, X } from 'lucide-react'
 import { PwaInstallButton } from '@/components/hero/pwa-install-button'
 import { getMe } from '@/components/lib/me'
 import { AssetImage } from '@/components/ui/asset-image'
+import { ThemeToggle } from '@/components/theme/theme-toggle'
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -319,7 +320,7 @@ function NavbarInstallButton({ title }: { title: string }) {
   )
 
   const shell =
-    'relative flex h-11 w-11 items-center justify-center rounded-full bg-[#0a1735] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red'
+    'relative flex h-11 w-11 items-center justify-center rounded-full bg-card transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red'
 
   if (deferred) {
     return (
@@ -455,7 +456,7 @@ function MobileDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={menuLabel}
-        className={`safe-top safe-bottom absolute right-0 top-0 flex h-dvh w-[86%] max-w-sm flex-col overflow-hidden bg-gradient-to-b from-[#0a1735] via-[#060f28] to-[#040b1e] shadow-[-24px_0_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 transition-transform duration-300 ease-out motion-safe:duration-300 ${
+        className={`safe-top safe-bottom absolute right-0 top-0 flex h-dvh w-[86%] max-w-sm flex-col overflow-hidden bg-gradient-to-b from-card via-canvas to-chrome shadow-[-24px_0_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 transition-transform duration-300 ease-out motion-safe:duration-300 ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -480,19 +481,22 @@ function MobileDrawer({
               />
             </span>
           </span>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            suppressHydrationWarning
-            onClick={() => {
-              onClose()
-              triggerRef.current?.focus()
-            }}
-            aria-label={closeLabel}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/5 text-white ring-1 ring-white/15 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-95"
-          >
-            <X className="h-5 w-5" aria-hidden />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
+            <button
+              ref={closeButtonRef}
+              type="button"
+              suppressHydrationWarning
+              onClick={() => {
+                onClose()
+                triggerRef.current?.focus()
+              }}
+              aria-label={closeLabel}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/5 text-white ring-1 ring-white/15 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-95"
+            >
+              <X className="h-5 w-5" aria-hidden />
+            </button>
+          </div>
         </div>
 
         {/* Links: staggered entrance, index numerals, active red bar */}
@@ -661,8 +665,8 @@ export function Navbar({
       <header
         className={`safe-top sticky top-0 z-40 text-white transition-all duration-300 ${
           scrolled
-            ? 'border-b border-white/10 bg-[#060f28]/92 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl'
-            : 'border-b border-white/5 bg-[#060f28]/70 backdrop-blur-md'
+            ? 'border-b border-white/10 bg-canvas/92 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl'
+            : 'border-b border-white/5 bg-canvas/70 backdrop-blur-md'
         }`}
       >
         {/* Ambient crown glow, stronger once the bar floats over content */}
@@ -678,7 +682,8 @@ export function Navbar({
 
           <DesktopNav links={pageLinks} activeHref={activeHref} navLabel={publicPagesLabel} />
 
-          <div className="ml-auto hidden shrink-0 items-center md:flex">
+          <div className="ml-auto hidden shrink-0 items-center gap-2 md:flex">
+            <ThemeToggle />
             <LoginCta label={cta.label} href={cta.href} />
           </div>
 
@@ -687,6 +692,7 @@ export function Navbar({
               do not need a download prompt in the chrome. */}
           <div className="ml-auto flex items-center gap-2 md:hidden">
             <NavbarInstallButton title={installTitle} />
+            <ThemeToggle />
             <BurgerButton
               open={menuOpen}
               onToggle={toggleMenu}

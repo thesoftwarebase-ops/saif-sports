@@ -443,7 +443,7 @@ export function CourtsManager({
           <form
             onSubmit={onSave}
             noValidate
-            className="safe-bottom relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[24px] bg-[#0a1735] p-5 ring-1 ring-white/15 sm:rounded-[24px] md:p-7"
+            className="safe-bottom relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[24px] bg-card p-5 ring-1 ring-white/15 sm:rounded-[24px] md:p-7"
           >
             <span
               aria-hidden

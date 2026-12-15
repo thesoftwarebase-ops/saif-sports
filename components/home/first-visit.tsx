@@ -31,7 +31,7 @@ const BLOCK_COLORS = ['#1F3A93', '#DC2626', '#0D9488']
  */
 export function FirstVisit({ section }: { section: FirstVisitSection }) {
   return (
-    <section className="bg-[#060f28] py-16 text-white md:py-24">
+    <section className="bg-canvas py-16 text-white md:py-24">
       <div className="mx-auto max-w-5xl px-4">
         <Reveal>
           <SectionEyebrow>{section.eyebrow}</SectionEyebrow>
@@ -54,7 +54,7 @@ export function FirstVisit({ section }: { section: FirstVisitSection }) {
                     {/* Back slab: folded sheet, darker, offset */}
                     <div
                       aria-hidden
-                      className="absolute inset-0 translate-x-3 translate-y-3 bg-[#040b1e]"
+                      className="absolute inset-0 translate-x-3 translate-y-3 bg-chrome"
                       style={{ clipPath: 'polygon(24% 0, 100% 4%, 84% 100%, 0 96%)' }}
                     />
                     {/* Front slab: the blade — long diagonal cut, deep-navy gradient,

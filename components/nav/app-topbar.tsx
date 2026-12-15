@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { RotateCw } from 'lucide-react'
 import { toast } from '@/components/ui/toaster'
 import { getMe } from '@/components/lib/me'
+import { ThemeToggle } from '@/components/theme/theme-toggle'
 
 /*
  * Mobile app top bar: small-screens only, app routes only. The installed
@@ -117,7 +118,7 @@ export function AppTopBar({ copy }: { copy: AppTopBarCopy }) {
   }
 
   return (
-    <div className="sticky top-0 z-40 border-b border-white/10 bg-[#040b1e]/95 px-4 py-3 backdrop-blur-xl md:hidden">
+    <div className="sticky top-0 z-40 border-b border-white/10 bg-chrome/95 px-4 py-3 backdrop-blur-xl md:hidden">
       <div className="flex items-center gap-3">
         <Link
           href="/profile"
@@ -149,6 +150,7 @@ export function AppTopBar({ copy }: { copy: AppTopBarCopy }) {
             {me?.username ?? <span aria-hidden className="block h-[18px] w-28 animate-pulse rounded-full bg-white/10" />}
           </span>
         </Link>
+        <ThemeToggle />
         <button
           type="button"
           onClick={onRefresh}

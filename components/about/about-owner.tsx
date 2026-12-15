@@ -50,7 +50,7 @@ function OwnerPortrait({ image, alt }: { image: string; alt: string }) {
           />
           <span
             aria-hidden
-            className="absolute inset-0 bg-gradient-to-t from-[#060f28]/30 via-transparent to-transparent"
+            className="absolute inset-0 bg-gradient-to-t from-canvas/30 via-transparent to-transparent"
           />
         </span>
       </figure>
@@ -64,7 +64,7 @@ function OwnerPortrait({ image, alt }: { image: string; alt: string }) {
 
 export function AboutOwner({ section }: { section: AboutOwnerSection }) {
   return (
-    <section className="relative overflow-hidden bg-[#060f28] py-16 text-white md:py-24">
+    <section className="relative overflow-hidden bg-canvas py-16 text-white md:py-24">
       <span
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_45%_at_80%_40%,rgba(31,58,147,0.35),transparent_70%)]"

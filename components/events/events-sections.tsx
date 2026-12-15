@@ -165,7 +165,7 @@ function EventFeature({
   const lead = event.videos[0]
   const supporting = event.videos.slice(1, 3)
   return (
-    <article className="group relative overflow-hidden rounded-[30px] border border-white/[0.08] bg-[#081126]/80 shadow-[0_24px_80px_rgba(0,0,0,0.35)] transition-all duration-500 hover:border-white/20">
+    <article className="group relative overflow-hidden rounded-[30px] border border-white/[0.08] bg-elevated/80 shadow-[0_24px_80px_rgba(0,0,0,0.35)] transition-all duration-500 hover:border-white/20">
       <span
         aria-hidden
         className="pointer-events-none absolute inset-x-10 top-0 z-10 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red to-transparent"
@@ -175,6 +175,7 @@ function EventFeature({
           type="button"
           onClick={onOpenPhotos}
           suppressHydrationWarning
+          data-keep-dark
           aria-label={`${event.name}, ${event.date}, ${event.videos.length} ${labels.videosLabel}, ${event.photos.length} ${labels.photosLabel}`}
           className="relative block aspect-[16/10] w-full overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red md:aspect-auto md:min-h-[390px]"
         >
@@ -200,7 +201,7 @@ function EventFeature({
           )}
           <span
             aria-hidden
-            className="absolute inset-0 bg-gradient-to-t from-[#040b1e] via-[#040b1e]/20 to-transparent md:bg-gradient-to-r md:from-transparent md:via-transparent md:to-[#081126]/90"
+            className="absolute inset-0 bg-gradient-to-t from-chrome via-chrome/20 to-transparent md:bg-gradient-to-r md:from-transparent md:via-transparent md:to-elevated/90"
           />
           <span className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-4 sm:p-5">
             <span className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-extrabold text-white ring-1 ring-white/20 backdrop-blur">
@@ -255,6 +256,7 @@ function EventFeature({
                   onClick={() => onOpenVideo(0)}
                   suppressHydrationWarning
                   aria-label={`${labels.playLabel}: ${lead.caption}`}
+                  data-keep-dark
                   className="group/reel relative col-span-2 row-span-2 min-w-0 overflow-hidden rounded-2xl bg-[#0B1F4D] ring-1 ring-white/10 transition-all hover:ring-red/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
                 >
                   {loadCover ? (
@@ -276,7 +278,7 @@ function EventFeature({
                   )}
                   <span
                     aria-hidden
-                    className="absolute inset-0 bg-gradient-to-t from-[#040b1e] via-[#040b1e]/20 to-black/10"
+                    className="absolute inset-0 bg-gradient-to-t from-chrome via-chrome/20 to-black/10"
                   />
                   <span className="absolute left-3 top-3 flex items-center gap-1.5 text-[8px] font-extrabold uppercase tracking-[0.18em] text-white/60">
                     <span aria-hidden className="h-[2px] w-4 rounded-full bg-red" />
@@ -304,6 +306,7 @@ function EventFeature({
                   onClick={() => onOpenVideo(index + 1)}
                   suppressHydrationWarning
                   aria-label={`${labels.playLabel}: ${video.caption}`}
+                  data-keep-dark
                   className="group/reel relative min-w-0 overflow-hidden rounded-xl bg-[#0B1F4D] ring-1 ring-white/10 transition-all hover:ring-red/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
                 >
                   {loadCover ? (
@@ -600,7 +603,7 @@ function MediaViewer({
   if (!currentVideo || !currentPhoto) return null
 
   return (
-    <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={event.name}>
+    <div data-keep-dark className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={event.name}>
       <button
         type="button"
         aria-label={labels.closeLabel}
@@ -740,7 +743,7 @@ function MediaViewer({
                   suppressHydrationWarning
                   aria-label={`${labels.playLabel}: ${video.caption}`}
                   aria-current={index === videoIndex ? 'true' : undefined}
-                  className={`relative flex h-14 min-w-[128px] flex-1 flex-col justify-between overflow-hidden rounded-xl bg-gradient-to-br from-[#16295e] via-[#0B1F4D] to-[#060f28] p-2 text-left ring-1 transition-all ${
+                  className={`relative flex h-14 min-w-[128px] flex-1 flex-col justify-between overflow-hidden rounded-xl bg-gradient-to-br from-[#16295e] via-[#0B1F4D] to-canvas p-2 text-left ring-1 transition-all ${
                     index === videoIndex ? 'ring-red' : 'ring-white/10 hover:ring-white/25'
                   }`}
                 >

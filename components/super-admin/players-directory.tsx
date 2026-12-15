@@ -210,7 +210,7 @@ export function PlayersDirectory({
           <div className="flex min-w-0 items-start gap-3">
             <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue/15 text-blue-100 ring-1 ring-blue/30">
               <Users aria-hidden className="h-6 w-6" />
-              <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0d162e]" />
+              <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-avatar-ring" />
             </span>
             <div className="min-w-0">
               <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-blue-200/60">{copy.directoryLabel}</p>
@@ -323,7 +323,7 @@ export function PlayersDirectory({
               aria-label={copy.sortLabel}
             >
               {sortOptions.map((option) => (
-                <option key={option.value} value={option.value} className="bg-[#080f25] text-white">
+                <option key={option.value} value={option.value} className="bg-input text-white">
                   {option.label}
                 </option>
               ))}

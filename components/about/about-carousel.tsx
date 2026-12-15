@@ -81,11 +81,11 @@ function AboutSlide({ slide, active, position }: { slide: AboutSlide; active: bo
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-navy/10" />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060f28]/95 via-[#060f28]/20 to-transparent"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas/95 via-canvas/20 to-transparent"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060f28]/80 via-[#060f28]/35 to-[#060f28]/10"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-canvas/80 via-canvas/35 to-canvas/10"
       />
     </div>
   )
@@ -163,6 +163,7 @@ export function AboutCarousel({
   return (
     <section
       ref={rootRef}
+      data-keep-dark
       aria-roledescription="carousel"
       aria-label={carouselLabel}
       className="relative overflow-hidden bg-navy text-white"

@@ -117,10 +117,10 @@ const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
  */
 function slotState(slot: BookingSlot, copy: BookingSheetCopy) {
   if (slot.status === 'booked') {
-    return { label: copy.slotBookedLabel, tone: 'bg-red/[0.07] text-red-100/70 ring-1 ring-red/300/20', ink: 'text-red-200/70' }
+    return { label: copy.slotBookedLabel, tone: 'bg-emerald-500/10 text-emerald-200/80 ring-1 ring-emerald-400/30', ink: 'text-emerald-200' }
   }
   if (slot.status === 'held') {
-    return { label: copy.slotHeldLabel, tone: 'bg-amber-300/[0.07] text-amber-100/70 ring-1 ring-amber-300/20', ink: 'text-amber-100/70' }
+    return { label: copy.slotHeldLabel, tone: 'bg-sky-500/10 text-sky-200/80 ring-1 ring-sky-400/30', ink: 'text-sky-200' }
   }
   if (slot.status === 'closed') {
     return { label: copy.slotClosedLabel, tone: 'bg-slate-500/10 text-slate-300/60 ring-1 ring-slate-400/20', ink: 'text-slate-300/70' }
@@ -129,11 +129,12 @@ function slotState(slot: BookingSlot, copy: BookingSheetCopy) {
     return { label: copy.slotPastLabel, tone: 'bg-white/[0.02] text-white/30 ring-1 ring-white/[0.04]', ink: 'text-white/30' }
   }
   if (slot.cancelled) {
-    // Free again - the earlier booking on it was cancelled.
+    // Free again - the earlier booking on it was cancelled. Neutral like a
+    // free slot; the label names the cancelled history.
     return {
       label: copy.slotCancelledLabel,
-      tone: 'bg-teal-400/[0.07] text-teal-100/75 ring-1 ring-teal-300/25 hover:bg-teal-400/[0.12]',
-      ink: 'text-teal-200/80',
+      tone: 'bg-white/[0.03] text-white/55 ring-1 ring-white/10 hover:bg-white/[0.06]',
+      ink: 'text-white/55',
     }
   }
   return { label: copy.slotFreeLabel, tone: '', ink: '' }
@@ -454,14 +455,14 @@ export function BookingSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#03081a]/85 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-veil/85 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onMouseDown={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         onMouseDown={(e) => e.stopPropagation()}
-        className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-[26px] border border-white/10 bg-[#081126] p-5 shadow-[0_25px_100px_rgba(0,0,0,0.6)] sm:rounded-[26px] sm:p-6"
+        className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-[26px] border border-white/10 bg-elevated p-5 shadow-[0_25px_100px_rgba(0,0,0,0.6)] sm:rounded-[26px] sm:p-6"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -511,7 +512,7 @@ export function BookingSheet({
               className={`${input} appearance-none`}
             >
               {sports.map((s) => (
-                <option key={s.slug} value={s.slug} className="bg-[#081126]">
+                <option key={s.slug} value={s.slug} className="bg-elevated">
                   {s.name}
                 </option>
               ))}
@@ -581,12 +582,12 @@ export function BookingSheet({
           <div className="mt-2 flex flex-wrap gap-1.5">
             {(
               [
-                { dot: 'bg-emerald-400', label: copy.slotFreeLabel },
-                { dot: 'bg-red', label: copy.slotBookedLabel },
-                { dot: 'bg-teal-300', label: copy.slotCancelledLabel },
-                { dot: 'bg-amber-300', label: copy.slotHeldLabel },
+                { dot: 'bg-white/25', label: copy.slotFreeLabel },
+                { dot: 'bg-emerald-400', label: copy.slotBookedLabel },
+                { dot: 'bg-white/15', label: copy.slotCancelledLabel },
+                { dot: 'bg-sky-400', label: copy.slotHeldLabel },
                 { dot: 'bg-slate-400', label: copy.slotClosedLabel },
-                { dot: 'bg-white/25', label: copy.slotPastLabel },
+                { dot: 'bg-white/10', label: copy.slotPastLabel },
               ] as const
             ).map((l) => (
               <span

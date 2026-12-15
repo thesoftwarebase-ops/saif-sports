@@ -85,7 +85,7 @@ export function PwaInstallButton({
     </>
   )
 
-  const cls = `flex w-full items-center gap-3 rounded-full bg-[#0a1735]/90 p-2 pl-2 backdrop-blur-md transition-all active:scale-[0.99]`
+  const cls = `flex w-full items-center gap-3 rounded-full bg-card/90 p-2 pl-2 backdrop-blur-md transition-all active:scale-[0.99]`
 
   if (deferred) {
     return (

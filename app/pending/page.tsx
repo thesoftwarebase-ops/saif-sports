@@ -118,7 +118,7 @@ export default async function PendingPage({
       <p className="mt-1 text-sm text-white/60">{p.body}</p>
 
       {view.owedTotal > 0 && (
-        <div className="relative mt-5 overflow-hidden rounded-[30px] border border-red/25 bg-[linear-gradient(135deg,rgba(92,12,24,0.66),rgba(10,23,53,0.95))] p-5 shadow-[0_24px_70px_-30px_rgba(220,38,38,0.45)] sm:p-6">
+        <div className="surface-owed-hero relative mt-5 overflow-hidden rounded-[30px] border border-red/25 p-5 shadow-[0_24px_70px_-30px_rgba(220,38,38,0.45)] sm:p-6">
           <span aria-hidden className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-red/70 to-transparent" />
           <span aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-red/15 blur-[70px]" />
           <div className="relative flex items-start justify-between gap-4">

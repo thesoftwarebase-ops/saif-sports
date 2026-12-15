@@ -531,7 +531,7 @@ export function NavbarConfigEditor({
                           className={`${field} min-h-[42px]`}
                         >
                           {options.map((route) => (
-                            <option key={route.href} value={route.href} className="bg-[#080f25]">
+                            <option key={route.href} value={route.href} className="bg-input">
                               {route.label}
                             </option>
                           ))}
@@ -676,7 +676,7 @@ export function NavbarConfigEditor({
             </p>
           )}
 
-          <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/10 bg-[#081126]/95 p-3 shadow-[0_18px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.04] backdrop-blur">
+          <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/10 bg-elevated/95 p-3 shadow-[0_18px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.04] backdrop-blur">
             <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-white/35">
               {dirty ? copy.navbarUnsavedLabel : copy.navbarCleanLabel}
             </p>
@@ -714,7 +714,7 @@ export function NavbarConfigEditor({
 
             <div className="mt-4">
               <p className="mb-2 text-[9px] font-extrabold uppercase tracking-[0.12em] text-white/30">{copy.previewDesktopLabel}</p>
-              <div className="rounded-2xl bg-[#060f28] p-3 ring-1 ring-white/10">
+              <div data-keep-dark className="rounded-2xl bg-canvas p-3 ring-1 ring-white/10">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 ring-1 ring-red/40">
                     <AssetImage
@@ -744,7 +744,7 @@ export function NavbarConfigEditor({
 
             <div className="mt-4">
               <p className="mb-2 text-[9px] font-extrabold uppercase tracking-[0.12em] text-white/30">{copy.previewMobileLabel}</p>
-              <div className="mx-auto max-w-[250px] rounded-[22px] bg-[#060f28] p-3 ring-1 ring-white/10">
+              <div data-keep-dark className="mx-auto max-w-[250px] rounded-[22px] bg-canvas p-3 ring-1 ring-white/10">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 ring-1 ring-red/40">
                     <AssetImage

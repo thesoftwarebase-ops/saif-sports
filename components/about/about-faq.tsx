@@ -109,7 +109,7 @@ export function AboutFaq({ section }: { section: AboutFaqSection }) {
   const [openId, setOpenId] = useState<string | null>(section.items[0]?.id ?? null)
 
   return (
-    <section className="relative overflow-hidden bg-[#060f28] py-16 text-white md:py-24">
+    <section className="relative overflow-hidden bg-canvas py-16 text-white md:py-24">
       <span
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_35%_at_50%_0%,rgba(31,58,147,0.35),transparent_70%)]"

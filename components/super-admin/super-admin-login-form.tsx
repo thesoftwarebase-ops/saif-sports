@@ -144,7 +144,7 @@ export function SuperAdminLoginForm({
   return (
     <Reveal>
       <div className="rounded-[26px] bg-gradient-to-br from-blue/60 via-white/10 to-red/60 p-[1.5px] shadow-[0_20px_80px_rgba(31,58,147,0.45),0_0_60px_rgba(220,38,38,0.12)] ring-1 ring-white/10">
-        <div className="relative overflow-hidden rounded-[24px] bg-[#0a1735]/90 p-5 backdrop-blur md:p-7">
+        <div className="relative overflow-hidden rounded-[24px] bg-card/90 p-5 backdrop-blur md:p-7">
           <span
             aria-hidden
             className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red/70 to-transparent"

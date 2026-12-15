@@ -49,7 +49,7 @@ export default async function DashboardPage() {
         {owedCount > 0 && (
           <Link
             href="/pending"
-            className="relative mt-4 block overflow-hidden rounded-[26px] border border-red/25 bg-[linear-gradient(135deg,rgba(92,12,24,0.62),rgba(10,23,53,0.95))] p-4 shadow-[0_20px_55px_-28px_rgba(220,38,38,0.45)] transition-all hover:border-red/40 active:scale-[0.99] sm:p-5"
+            className="surface-owed-card relative mt-4 block overflow-hidden rounded-[26px] border border-red/25 p-4 shadow-[0_20px_55px_-28px_rgba(220,38,38,0.45)] transition-all hover:border-red/40 active:scale-[0.99] sm:p-5"
           >
             <span aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-red/70 to-transparent" />
             <span aria-hidden className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-red/15 blur-[60px]" />
@@ -76,6 +76,7 @@ export default async function DashboardPage() {
               key={sport.slug}
               href={`/dashboard/${sport.slug}`}
               aria-label={`${d.bookLabel} ${sport.name}`}
+              data-keep-dark
               className="group relative flex min-h-[340px] items-end overflow-hidden rounded-[28px] ring-1 ring-white/10 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_70px_rgba(0,0,0,0.55)] hover:ring-white/25 active:scale-[0.99]"
             >
               {sport.image ? (
@@ -91,7 +92,7 @@ export default async function DashboardPage() {
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
                 />
               ) : (
-                <span aria-hidden className="absolute inset-0 bg-gradient-to-br from-[#1b2f66] via-[#0a1735] to-[#4a0e0e]" />
+                <span aria-hidden className="absolute inset-0 bg-gradient-to-br from-[#1b2f66] via-card to-[#4a0e0e]" />
               )}
               <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" />
               <span className="relative w-full p-6 sm:p-7">

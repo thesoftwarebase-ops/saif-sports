@@ -459,7 +459,7 @@ export function MoneyDay({
                       setPages((p) => ({ ...p, [active]: 1 }))
                     }}
                     className={`flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[12px] font-extrabold transition-all active:scale-[0.97] ${
-                      on ? 'bg-white text-[#0a1428] shadow-[0_4px_16px_rgba(255,255,255,0.15)]' : 'text-white/55 ring-1 ring-white/10 hover:bg-white/[0.05] hover:text-white'
+                      on ? 'pill-selected-deep shadow-[0_4px_16px_rgba(255,255,255,0.15)]' : 'text-white/55 ring-1 ring-white/10 hover:bg-white/[0.05] hover:text-white'
                     }`}
                   >
                     {m.id !== 'all' && (
@@ -470,7 +470,7 @@ export function MoneyDay({
                         } ${on ? '' : 'opacity-70'}`}
                       />
                     )}
-                    {m.label} <span className={`tabular-nums ${on ? 'text-[#0a1428]/60' : 'text-white/35'}`}>· {modeCounts[m.id]}</span>
+                    {m.label} <span className={`tabular-nums ${on ? 'pill-selected-deep-muted' : 'text-white/35'}`}>· {modeCounts[m.id]}</span>
                   </button>
                 )
               })}
@@ -480,7 +480,7 @@ export function MoneyDay({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[2100px] border-collapse text-left">
               <thead className="sticky top-0 z-10">
-                <tr className="bg-[#0a1428]/95 text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40 backdrop-blur-xl">
+                <tr className="bg-card-deep/95 text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40 backdrop-blur-xl">
                   <th scope="col" className="px-5 py-3 font-extrabold">
                     {copy.tablePlayerLabel}
                   </th>
@@ -834,7 +834,7 @@ export function MoneyDay({
           )}
 
           <div className="grid gap-px border-t border-white/10 bg-white/[0.06] sm:grid-cols-2">
-            <p className="flex items-center justify-between gap-3 bg-[#0a1428] px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70">
+            <p className="flex items-center justify-between gap-3 bg-card-deep px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70">
               <span className="min-w-0">
                 {copy.expectedTitle}{' '}
                 <span className="text-white/35">
@@ -843,13 +843,13 @@ export function MoneyDay({
               </span>
               <span className="shrink-0 text-[15px] font-black text-white">{inr(tally.expected)}</span>
             </p>
-            <p className="flex items-center justify-between gap-3 bg-[#0a1428] px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70">
+            <p className="flex items-center justify-between gap-3 bg-card-deep px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70">
               <span className="min-w-0">
                 {copy.inTitle} <span className="text-white/35">· {copy.openTabLabel} {inr(tally.inOpen)} · {copy.settledLabel} {inr(tally.inSettled)}</span>
               </span>
               <span className="shrink-0 text-[15px] font-black text-white">{inr(tally.inTotal)}</span>
             </p>
-            <p className="flex items-center justify-between gap-3 bg-[#0a1428] px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70">
+            <p className="flex items-center justify-between gap-3 bg-card-deep px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70">
               <span className="min-w-0">
                 {copy.outTitle}{' '}
                 <span className="text-white/35">
@@ -858,20 +858,20 @@ export function MoneyDay({
               </span>
               <span className="shrink-0 text-[15px] font-black text-white">{inr(tally.outTotal)}</span>
             </p>
-            <p className="flex items-center justify-between gap-3 bg-[#0a1428] px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70">
+            <p className="flex items-center justify-between gap-3 bg-card-deep px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70">
               <span className="min-w-0">
                 {copy.owedTitle} <span className="text-white/35">· {copy.owedShutLabel} {inr(tally.owedShut)}</span>
               </span>
               <span className="shrink-0 text-[15px] font-black text-white">{inr(tally.owed)}</span>
             </p>
-            <p className={`flex items-center justify-between gap-3 bg-[#0a1428] px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70 ${tally.failedTotal > 0 ? '' : 'sm:col-span-2'}`}>
+            <p className={`flex items-center justify-between gap-3 bg-card-deep px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70 ${tally.failedTotal > 0 ? '' : 'sm:col-span-2'}`}>
               <span className="min-w-0">
                 {copy.refundsOwedTitle} <span className="text-white/35">· {tally.refundsOwedCount}</span>
               </span>
               <span className="shrink-0 text-[15px] font-black text-white">{inr(tally.refundsOwed)}</span>
             </p>
             {tally.failedTotal > 0 && (
-              <p className="flex items-center justify-between gap-3 bg-[#0a1428] px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70">
+              <p className="flex items-center justify-between gap-3 bg-card-deep px-5 py-3.5 text-[13px] font-bold tabular-nums text-white/70">
                 <span className="min-w-0">
                   {copy.failedTitle} <span className="text-white/35">· {tally.failedCount}</span>
                 </span>

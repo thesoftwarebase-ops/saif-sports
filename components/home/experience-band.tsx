@@ -23,7 +23,7 @@ export function ExperienceBand({
   venueName: string
 }) {
   return (
-    <section className="relative overflow-hidden bg-[#060f28] py-16 text-white md:py-24">
+    <section className="relative overflow-hidden bg-canvas py-16 text-white md:py-24">
       <div className="relative mx-auto grid max-w-5xl items-center gap-10 px-4 md:grid-cols-2 md:gap-14">
         <Reveal>
           <div className="group relative">
@@ -39,7 +39,7 @@ export function ExperienceBand({
               className="absolute -inset-3 bg-[#0B1F4D] transition-transform duration-700 ease-out group-hover:scale-[1.02]"
               style={{ clipPath: 'polygon(6% 0, 100% 4%, 94% 100%, 0 96%)' }}
             />
-            <div className="relative aspect-[4/5] overflow-hidden bg-navy">
+            <div data-keep-dark className="relative aspect-[4/5] overflow-hidden bg-navy">
               {section.image ? (
                 <AssetImage
                   src={section.image}
@@ -66,7 +66,7 @@ export function ExperienceBand({
               )}
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060f28]/70 via-transparent to-transparent"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas/70 via-transparent to-transparent"
               />
               <span className="absolute bottom-4 left-4 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-white backdrop-blur">
                 {section.label}

@@ -22,25 +22,207 @@
   --color-paid-aa: #15803d;
   --color-refunded-aa: #0f766e;
 
+  /* Semantic theme surfaces.
+     Dark value = the exact original hex; light overrides live below. */
+  --color-canvas: #060f28;
+  --color-chrome: #040b1e;
+  --color-panel: #070f2a;
+  --color-elevated: #081126;
+  --color-card: #0a1735;
+  --color-card-deep: #0a1428;
+  --color-input: #080f25;
+  --color-sidebar-top: #060f2e;
+  --color-sidebar-bottom: #0a0f24;
+  --color-veil: #03081a;
+  --color-avatar-ring: #0d162e;
+  --color-avatar-ring-2: #0b1730;
+  --color-wall-card: #20202f;
+  --color-wall-quote: #c2c2d1;
+  --color-wall-mention: #5aa2ff;
+
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 1rem;
   --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.06), 0 1px 3px 0 rgb(15 23 42 / 0.1);
 }
 
+/* Default theme: dark, always. Only an explicit user choice (data-theme="light")
+   switches to light. No OS auto-theme. */
 :root {
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: dark;
+}
+
+/* ================================================================== */
+/* Light theme                                                         */
+/* ================================================================== */
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  /* Semantic surfaces */
+  --color-canvas: #f4f7fd;
+  --color-chrome: #ffffff;
+  --color-panel: #f7f9fe;
+  --color-elevated: #ffffff;
+  --color-card: #ffffff;
+  --color-card-deep: #f1f5fb;
+  --color-input: #ffffff;
+  --color-sidebar-top: #ffffff;
+  --color-sidebar-bottom: #f4f7fd;
+  --color-veil: #eef2fb;
+  --color-avatar-ring: #dbe3f0;
+  --color-avatar-ring-2: #dbe3f0;
+  --color-wall-card: #ffffff;
+  --color-wall-quote: #475569;
+  --color-wall-mention: #1f3a93;
+
+  /* White-token inversion: every text-white / white opacity utility becomes
+     an ink tint on light surfaces. Solid bg-white is restored below. */
+  --color-white: #0f172a;
+
+  /* Pastel palette: 50-400 text/ring tones darken for AA contrast on light.
+     500/600 backgrounds stay as-is. */
+  --color-red-100: #7f1d1d;
+  --color-red-200: #991b1b;
+  --color-red-300: #b91c1c;
+  --color-red-400: #dc2626;
+  --color-blue-100: #1e3a8a;
+  --color-blue-200: #1e40af;
+  --color-blue-400: #2563eb;
+  --color-emerald-100: #065f46;
+  --color-emerald-200: #047857;
+  --color-emerald-300: #059669;
+  --color-emerald-400: #16a34a;
+  --color-amber-50: #fffbeb;
+  --color-amber-100: #78350f;
+  --color-amber-200: #92400e;
+  --color-amber-300: #b45309;
+  --color-amber-400: #d97706;
+  --color-teal-100: #115e59;
+  --color-teal-200: #0f766e;
+  --color-teal-300: #0d9488;
+  --color-teal-400: #0d9488;
+  --color-sky-100: #075985;
+  --color-sky-200: #075985;
+  --color-sky-300: #0369a1;
+  --color-sky-400: #0284c7;
+  --color-violet-100: #4c1d95;
+  --color-violet-200: #5b21b6;
+  --color-violet-300: #6d28d9;
+  --color-violet-400: #7c3aed;
+  --color-fuchsia-200: #86198f;
+  --color-fuchsia-300: #a21caf;
+  --color-fuchsia-400: #c026d3;
+  --color-slate-100: #1e293b;
+  --color-slate-200: #334155;
+  --color-slate-300: #475569;
+  --color-slate-400: #64748b;
+  --color-cyan-300: #0e7490;
+  --color-yellow-200: #854d0e;
+  --color-orange-300: #c2410c;
+  --color-indigo-300: #4338ca;
+}
+
+/* Solid bg-white stays pure white everywhere (logo circles, switches, etc.). */
+:root[data-theme='light'] [class~='bg-white'] {
+  background-color: #fff;
+}
+
+/* Light surfaces nested in brand wrappers keep ink text. */
+:root[data-theme='light'] [class~='bg-white'],
+:root[data-theme='light'] [class~='bg-card'],
+:root[data-theme='light'] [class~='bg-canvas'],
+:root[data-theme='light'] [class~='bg-panel'],
+:root[data-theme='light'] [class~='bg-elevated'],
+:root[data-theme='light'] [class~='bg-input'],
+:root[data-theme='light'] [class~='bg-card-deep'] {
+  --color-white: #0f172a;
+}
+
+/* Brand-filled surfaces keep white content (red/blue/navy buttons, avatars,
+   gradient CTAs). Gradient rings/wrappers are intentionally NOT reset. */
+:root[data-theme='light'] [class~='bg-red'],
+:root[data-theme='light'] [class~='bg-blue'],
+:root[data-theme='light'] [class~='bg-navy'],
+:root[data-theme='light'] [class~='bg-blue-600'],
+:root[data-theme='light'] [class~='bg-emerald-500'],
+:root[data-theme='light'] [class~='from-red'] {
+  --color-white: #fff;
+}
+
+/* Keep-dark scopes: intentional dark/brand/media regions restore the dark
+   defaults for every overridden token inside the scope. */
+[data-keep-dark],
+:root[data-theme='light'] [data-keep-dark] {
+  color-scheme: dark;
+  --color-canvas: #060f28;
+  --color-chrome: #040b1e;
+  --color-panel: #070f2a;
+  --color-elevated: #081126;
+  --color-card: #0a1735;
+  --color-card-deep: #0a1428;
+  --color-input: #080f25;
+  --color-sidebar-top: #060f2e;
+  --color-sidebar-bottom: #0a0f24;
+  --color-veil: #03081a;
+  --color-avatar-ring: #0d162e;
+  --color-avatar-ring-2: #0b1730;
+  --color-wall-card: #20202f;
+  --color-wall-quote: #c2c2d1;
+  --color-wall-mention: #5aa2ff;
+  --color-white: #ffffff;
+  --color-red-100: oklch(93.6% 0.032 17.717);
+  --color-red-200: oklch(88.5% 0.062 18.334);
+  --color-red-300: oklch(80.8% 0.114 19.571);
+  --color-red-400: oklch(70.4% 0.191 22.216);
+  --color-blue-100: oklch(93.2% 0.032 255.585);
+  --color-blue-200: oklch(88.2% 0.059 254.128);
+  --color-blue-400: oklch(70.7% 0.165 254.624);
+  --color-emerald-100: oklch(95% 0.052 163.051);
+  --color-emerald-200: oklch(90.5% 0.093 164.15);
+  --color-emerald-300: oklch(84.5% 0.143 164.978);
+  --color-emerald-400: oklch(76.5% 0.177 163.223);
+  --color-amber-50: oklch(98.7% 0.022 95.277);
+  --color-amber-100: oklch(96.2% 0.059 95.617);
+  --color-amber-200: oklch(92.4% 0.12 95.746);
+  --color-amber-300: oklch(87.9% 0.169 91.605);
+  --color-amber-400: oklch(82.8% 0.189 84.429);
+  --color-teal-100: oklch(95.3% 0.051 180.801);
+  --color-teal-200: oklch(91% 0.096 180.426);
+  --color-teal-300: oklch(85.5% 0.138 181.071);
+  --color-teal-400: oklch(77.7% 0.152 181.912);
+  --color-sky-100: oklch(95.1% 0.026 236.824);
+  --color-sky-200: oklch(90.1% 0.058 230.902);
+  --color-sky-300: oklch(82.8% 0.111 230.318);
+  --color-sky-400: oklch(74.6% 0.16 232.661);
+  --color-violet-100: oklch(94.3% 0.029 294.588);
+  --color-violet-200: oklch(89.4% 0.057 293.283);
+  --color-violet-300: oklch(81.1% 0.111 293.571);
+  --color-violet-400: oklch(70.2% 0.183 293.541);
+  --color-fuchsia-200: oklch(90.3% 0.076 319.62);
+  --color-fuchsia-300: oklch(83.3% 0.145 321.434);
+  --color-fuchsia-400: oklch(74% 0.238 322.16);
+  --color-slate-100: oklch(96.8% 0.007 247.896);
+  --color-slate-200: oklch(92.9% 0.013 255.508);
+  --color-slate-300: oklch(86.9% 0.022 252.894);
+  --color-slate-400: oklch(70.4% 0.04 256.788);
+  --color-cyan-300: oklch(86.5% 0.127 207.078);
+  --color-yellow-200: oklch(94.5% 0.129 101.54);
+  --color-orange-300: oklch(83.7% 0.128 66.29);
+  --color-indigo-300: oklch(78.5% 0.115 274.713);
 }
 
 html {
+  background-color: var(--color-canvas);
   scrollbar-gutter: stable;
   scroll-behavior: smooth;
 }
 
 body {
-  background-color: #060f28;
-  color: #fff;
+  background-color: var(--color-canvas);
+  color: var(--color-white);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
@@ -67,25 +249,31 @@ h3 {
   border-radius: 4px;
 }
 
-/* Slim dark scrollbar, app-wide. */
+/* Slim scrollbar, app-wide, theme-aware. */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: #060f28;
+  background: var(--color-canvas);
 }
 ::-webkit-scrollbar-thumb {
   background: #1f3a93;
   border-radius: 8px;
-  border: 2px solid #060f28;
+  border: 2px solid var(--color-canvas);
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #dc2626;
 }
 * {
   scrollbar-width: thin;
-  scrollbar-color: #1f3a93 #060f28;
+  scrollbar-color: #1f3a93 var(--color-canvas);
+}
+
+/* Native form controls follow the surface in light mode. */
+:root[data-theme='light'] select option {
+  background-color: #ffffff;
+  color: #0f172a;
 }
 
 /* Respect reduced motion globally (STACK §6). */
@@ -410,4 +598,443 @@ h3 {
   .route-loader-halo {
     animation: none;
   }
+}
+
+/* ================================================================== */
+/* Theme toggle icon state (CSS-driven, zero hydration mismatch)      */
+/* ================================================================== */
+
+.theme-toggle .theme-icon-sun {
+  display: none;
+}
+
+.theme-toggle .theme-icon-moon {
+  display: block;
+}
+
+:root[data-theme='light'] .theme-toggle .theme-icon-sun {
+  display: block;
+}
+
+:root[data-theme='light'] .theme-toggle .theme-icon-moon {
+  display: none;
+}
+
+/* ================================================================== */
+/* Theme-aware custom surfaces (exact dark values preserved)          */
+/* ================================================================== */
+
+/* Owed danger card (dashboard). */
+.surface-owed-card {
+  background-image: linear-gradient(135deg, rgba(92, 12, 24, 0.62), rgba(10, 23, 53, 0.95));
+}
+
+:root[data-theme='light'] .surface-owed-card {
+  background-image: linear-gradient(135deg, #fef2f2, #ffffff);
+}
+
+/* Owed danger hero (pending). */
+.surface-owed-hero {
+  background-image: linear-gradient(135deg, rgba(92, 12, 24, 0.66), rgba(10, 23, 53, 0.95));
+}
+
+:root[data-theme='light'] .surface-owed-hero {
+  background-image: linear-gradient(135deg, #fef2f2, #ffffff);
+}
+
+/* Pending player order card. */
+.surface-order-card {
+  background-image: linear-gradient(155deg, rgba(20, 37, 76, 0.78), rgba(7, 17, 38, 0.96));
+}
+
+:root[data-theme='light'] .surface-order-card {
+  background-image: linear-gradient(155deg, #ffffff, #f4f7fd);
+  border-color: #dbe3f0;
+}
+
+/* Super-admin bookings browser card. */
+.surface-browser-card {
+  background-image: linear-gradient(155deg, rgba(22, 40, 82, 0.7), rgba(8, 19, 42, 0.92));
+}
+
+:root[data-theme='light'] .surface-browser-card {
+  background-image: linear-gradient(155deg, #ffffff, #f7f9fe);
+}
+
+/* Admin week-board order card / selected day / sub-panels. */
+.surface-week-order {
+  background-image: linear-gradient(155deg, rgba(22, 40, 82, 0.55), rgba(8, 19, 42, 0.92));
+}
+
+:root[data-theme='light'] .surface-week-order {
+  background-image: linear-gradient(155deg, #ffffff, #f4f7fd);
+  border-color: #dbe3f0;
+}
+
+.surface-week-day-selected {
+  background-image: linear-gradient(155deg, rgba(92, 12, 24, 0.55), rgba(10, 23, 53, 0.95));
+}
+
+:root[data-theme='light'] .surface-week-day-selected {
+  background-image: linear-gradient(155deg, #fef2f2, #fff5f5);
+}
+
+/* Selected-state pills: white pill in dark, brand red with white in light. */
+.pill-selected {
+  background-color: #fff;
+  color: #081126;
+}
+
+:root[data-theme='light'] .pill-selected {
+  background-color: #dc2626;
+  color: #fff;
+}
+
+.pill-selected-deep {
+  background-color: #fff;
+  color: #0a1428;
+}
+
+:root[data-theme='light'] .pill-selected-deep {
+  background-color: #dc2626;
+  color: #fff;
+}
+
+/* Sub-label inside a selected pill (e.g. money-day count). */
+.pill-selected-deep-muted {
+  color: rgba(10, 20, 40, 0.6);
+}
+
+:root[data-theme='light'] .pill-selected-deep-muted {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Slot / day diagonal hatch (past + closed): white stripes on dark,
+   ink stripes on light. */
+.hatch-slot {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent,
+    transparent 5px,
+    rgba(255, 255, 255, 0.07) 5px,
+    rgba(255, 255, 255, 0.07) 7px
+  );
+}
+
+:root[data-theme='light'] .hatch-slot {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent,
+    transparent 5px,
+    rgba(15, 23, 42, 0.12) 5px,
+    rgba(15, 23, 42, 0.12) 7px
+  );
+}
+
+.hatch-day {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 7px,
+    rgba(255, 255, 255, 0.06) 7px,
+    rgba(255, 255, 255, 0.06) 9px
+  );
+}
+
+:root[data-theme='light'] .hatch-day {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 7px,
+    rgba(15, 23, 42, 0.1) 7px,
+    rgba(15, 23, 42, 0.1) 9px
+  );
+}
+
+/* Route loader SVG frame rings. */
+:root[data-theme='light'] .route-loader-frame-1 {
+  stroke: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme='light'] .route-loader-frame-2 {
+  stroke: rgba(15, 23, 42, 0.2);
+}
+
+:root[data-theme='light'] .route-loader-frame-3 {
+  stroke: rgba(15, 23, 42, 0.12);
+}
+
+/* ================================================================== */
+/* Light-mode effect tuning                                           */
+/* ================================================================== */
+
+/* Ambient radial washes and blobs: softer on light surfaces. */
+:root[data-theme='light'] [class*='bg-[radial-gradient'] {
+  opacity: 0.55;
+}
+
+:root[data-theme='light'] [data-keep-dark] [class*='bg-[radial-gradient'],
+:root[data-theme='light'] [data-keep-dark][class*='bg-[radial-gradient'] {
+  opacity: 1;
+}
+
+/* White text-shadow glows muddy ink text on light: drop them. */
+:root[data-theme='light'] [class*='text-shadow:'] {
+  text-shadow: none;
+}
+
+/* Heavy black shadows were built for dark surfaces: soften on light.
+   Scoped to shadow-[ utility tokens only (drop-shadow stays untouched). */
+:root[data-theme='light'] [class^='shadow-[']:not([class*='shadow-[inset']),
+:root[data-theme='light'] [class*=' shadow-[']:not([class*='shadow-[inset']) {
+  box-shadow: 0 18px 48px -26px rgba(15, 23, 42, 0.28);
+}
+
+:root[data-theme='light'] [data-keep-dark] [class^='shadow-['],
+:root[data-theme='light'] [data-keep-dark] [class*=' shadow-['] {
+  box-shadow: revert-layer;
+}
+
+/* Toast success icon color on light. */
+:root[data-theme='light'] [class~='text-[#4ade80]'] {
+  color: #047857;
+}
+
+:root[data-theme='light'] [class~='text-[#7aa2ff]'] {
+  color: #1f3a93;
+}
+
+/* Modal / drawer veils stay soft on light. */
+:root[data-theme='light'] [class~='bg-black/65'],
+:root[data-theme='light'] [class~='bg-black/60'],
+:root[data-theme='light'] [class~='bg-black/70'] {
+  background-color: rgba(15, 23, 42, 0.32);
+}
+
+/* Recessed black-tint surfaces (inputs, segmented controls, chips) become
+   soft ink tints on light. Media areas inside keep-dark keep true black. */
+:root[data-theme='light'] [class~='bg-black/20'] {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+:root[data-theme='light'] [class~='bg-black/25'] {
+  background-color: rgba(15, 23, 42, 0.06);
+}
+:root[data-theme='light'] [class~='bg-black/30'] {
+  background-color: rgba(15, 23, 42, 0.05);
+}
+:root[data-theme='light'] [class~='bg-black/35'] {
+  background-color: rgba(15, 23, 42, 0.08);
+}
+:root[data-theme='light'] [class~='bg-black/40'] {
+  background-color: rgba(15, 23, 42, 0.07);
+}
+:root[data-theme='light'] [class~='bg-black/45'] {
+  background-color: rgba(15, 23, 42, 0.08);
+}
+:root[data-theme='light'] [class~='bg-black/55'] {
+  background-color: rgba(15, 23, 42, 0.06);
+}
+
+/* Restore true black tints inside keep-dark scopes. */
+:root[data-theme='light'] [data-keep-dark] [class~='bg-black/20'] {
+  background-color: rgba(0, 0, 0, 0.2);
+}
+:root[data-theme='light'] [data-keep-dark] [class~='bg-black/25'] {
+  background-color: rgba(0, 0, 0, 0.25);
+}
+:root[data-theme='light'] [data-keep-dark] [class~='bg-black/30'] {
+  background-color: rgba(0, 0, 0, 0.3);
+}
+:root[data-theme='light'] [data-keep-dark] [class~='bg-black/35'] {
+  background-color: rgba(0, 0, 0, 0.35);
+}
+:root[data-theme='light'] [data-keep-dark] [class~='bg-black/40'] {
+  background-color: rgba(0, 0, 0, 0.4);
+}
+:root[data-theme='light'] [data-keep-dark] [class~='bg-black/45'] {
+  background-color: rgba(0, 0, 0, 0.45);
+}
+:root[data-theme='light'] [data-keep-dark] [class~='bg-black/55'] {
+  background-color: rgba(0, 0, 0, 0.55);
+}
+:root[data-theme='light'] [data-keep-dark] [class~='bg-black/60'] {
+  background-color: rgba(0, 0, 0, 0.6);
+}
+:root[data-theme='light'] [data-keep-dark] [class~='bg-black/65'] {
+  background-color: rgba(0, 0, 0, 0.65);
+}
+:root[data-theme='light'] [data-keep-dark] [class~='bg-black/70'] {
+  background-color: rgba(0, 0, 0, 0.7);
+}
+
+/* Ambient washes that used inline styles: theme-aware light values. */
+.ambient-notfound {
+  background: radial-gradient(55% 45% at 50% 30%, rgba(31, 58, 147, 0.5), transparent 70%),
+    radial-gradient(30% 30% at 80% 80%, rgba(220, 38, 38, 0.12), transparent 70%);
+}
+
+:root[data-theme='light'] .ambient-notfound {
+  background: radial-gradient(55% 45% at 50% 30%, rgba(31, 58, 147, 0.14), transparent 70%),
+    radial-gradient(30% 30% at 80% 80%, rgba(220, 38, 38, 0.06), transparent 70%);
+}
+
+.ambient-testimonials {
+  background: radial-gradient(45% 100% at 50% 0%, rgba(31, 58, 147, 0.45), transparent 70%),
+    radial-gradient(30% 70% at 80% 0%, rgba(220, 38, 38, 0.18), transparent 70%);
+}
+
+:root[data-theme='light'] .ambient-testimonials {
+  background: radial-gradient(45% 100% at 50% 0%, rgba(31, 58, 147, 0.14), transparent 70%),
+    radial-gradient(30% 70% at 80% 0%, rgba(220, 38, 38, 0.07), transparent 70%);
+}
+
+/* Dark text/shadow glows over light surfaces: remove. */
+:root[data-theme='light'] [class*='drop-shadow-[0_2px_20px_rgba(6,15,40'],
+:root[data-theme='light'] [class*='drop-shadow-[0_1px_8px_rgba(6,15,40'] {
+  filter: none;
+}
+
+/* ================================================================== */
+/* Slot tones — brighter light mode (dark keeps its Tailwind values)  */
+/* Shared by player booking, admin week-board and super-admin grid.   */
+/* ================================================================== */
+
+:root[data-theme='light'] .slot-tile-free {
+  background-color: rgba(15, 23, 42, 0.03);
+  --tw-ring-color: rgba(15, 23, 42, 0.14);
+}
+:root[data-theme='light'] .slot-tile-peak {
+  background-color: rgba(139, 92, 246, 0.16);
+  --tw-ring-color: rgba(139, 92, 246, 0.55);
+}
+:root[data-theme='light'] .slot-tile-special {
+  background-color: rgba(217, 70, 239, 0.14);
+  --tw-ring-color: rgba(217, 70, 239, 0.5);
+}
+:root[data-theme='light'] .slot-tile-booked {
+  background-color: rgba(34, 197, 94, 0.16);
+  --tw-ring-color: rgba(34, 197, 94, 0.55);
+}
+:root[data-theme='light'] .slot-tile-held {
+  background-color: rgba(14, 165, 233, 0.14);
+  --tw-ring-color: rgba(14, 165, 233, 0.5);
+}
+:root[data-theme='light'] .slot-tile-closed {
+  background-color: rgba(100, 116, 139, 0.14);
+  --tw-ring-color: rgba(100, 116, 139, 0.4);
+}
+:root[data-theme='light'] .slot-tile-passed {
+  background-color: rgba(15, 23, 42, 0.025);
+  --tw-ring-color: rgba(15, 23, 42, 0.1);
+}
+:root[data-theme='light'] .slot-tile-picked {
+  background-color: rgba(239, 68, 68, 0.14);
+  --tw-ring-color: rgba(239, 68, 68, 0.55);
+}
+
+:root[data-theme='light'] .slot-bar-free {
+  background-color: rgba(15, 23, 42, 0.22);
+}
+:root[data-theme='light'] .slot-bar-peak {
+  background-color: #8b5cf6;
+}
+:root[data-theme='light'] .slot-bar-special {
+  background-color: #d946ef;
+}
+:root[data-theme='light'] .slot-bar-booked {
+  background-color: #22c55e;
+}
+:root[data-theme='light'] .slot-bar-held {
+  background-color: #0ea5e9;
+}
+:root[data-theme='light'] .slot-bar-closed {
+  background-color: #94a3b8;
+}
+:root[data-theme='light'] .slot-bar-passed {
+  background-color: rgba(15, 23, 42, 0.15);
+}
+:root[data-theme='light'] .slot-bar-picked {
+  background-color: #ef4444;
+}
+
+:root[data-theme='light'] .slot-ink-peak {
+  color: #6d28d9;
+}
+:root[data-theme='light'] .slot-ink-special {
+  color: #a21caf;
+}
+:root[data-theme='light'] .slot-ink-booked {
+  color: #15803d;
+}
+:root[data-theme='light'] .slot-ink-held {
+  color: #0369a1;
+}
+:root[data-theme='light'] .slot-ink-closed {
+  color: #475569;
+}
+:root[data-theme='light'] .slot-ink-passed {
+  color: #64748b;
+}
+:root[data-theme='light'] .slot-ink-picked {
+  color: #b91c1c;
+}
+
+/* Player booking-slot accents: exact dark values, brighter on light. */
+.slot-player-special {
+  background-color: rgba(232, 121, 249, 0.16);
+  box-shadow:
+    inset 0 0 0 1px rgba(232, 121, 249, 0.55),
+    inset 0 -4px 0 rgba(232, 121, 249, 0.75);
+}
+.slot-player-special:hover {
+  background-color: rgba(232, 121, 249, 0.25);
+}
+.slot-player-peak {
+  background-color: rgba(167, 139, 250, 0.16);
+  box-shadow:
+    inset 0 0 0 1px rgba(167, 139, 250, 0.55),
+    inset 0 -4px 0 rgba(167, 139, 250, 0.75);
+}
+.slot-player-peak:hover {
+  background-color: rgba(167, 139, 250, 0.25);
+}
+
+:root[data-theme='light'] .slot-player-special {
+  background-color: rgba(217, 70, 239, 0.18);
+  box-shadow:
+    inset 0 0 0 1.5px #d946ef,
+    inset 0 -4px 0 #d946ef;
+}
+:root[data-theme='light'] .slot-player-special:hover {
+  background-color: rgba(217, 70, 239, 0.28);
+}
+:root[data-theme='light'] .slot-player-peak {
+  background-color: rgba(139, 92, 246, 0.18);
+  box-shadow:
+    inset 0 0 0 1.5px #8b5cf6,
+    inset 0 -4px 0 #8b5cf6;
+}
+:root[data-theme='light'] .slot-player-peak:hover {
+  background-color: rgba(139, 92, 246, 0.28);
+}
+:root[data-theme='light'] .slot-player-held {
+  background-color: rgba(14, 165, 233, 0.16);
+  color: #0369a1;
+}
+:root[data-theme='light'] .slot-player-booked {
+  background-color: rgba(34, 197, 94, 0.16);
+  color: #15803d;
+}
+:root[data-theme='light'] .slot-player-closed {
+  background-color: rgba(100, 116, 139, 0.12);
+  color: #475569;
+}
+
+:root[data-theme='light'] .slot-pill-special {
+  background-color: rgba(217, 70, 239, 0.16);
+  color: #a21caf;
+}
+:root[data-theme='light'] .slot-pill-peak {
+  background-color: rgba(139, 92, 246, 0.16);
+  color: #6d28d9;
 }

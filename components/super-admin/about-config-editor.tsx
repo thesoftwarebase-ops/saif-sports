@@ -881,7 +881,7 @@ export function AboutConfigEditor({ initial, copy }: { initial: AboutConfig; cop
           </p>
         )}
 
-        <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/10 bg-[#081126]/95 p-3 shadow-[0_18px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.04] backdrop-blur">
+        <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/10 bg-elevated/95 p-3 shadow-[0_18px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.04] backdrop-blur">
           <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-white/35">
             {dirty ? copy.about.unsavedLabel : copy.about.cleanLabel}
           </p>
@@ -938,7 +938,7 @@ export function AboutConfigEditor({ initial, copy }: { initial: AboutConfig; cop
 
           <div className="mt-3 max-h-[calc(100vh-14rem)] min-h-[320px] space-y-2 overflow-y-auto pr-1">
             <MiniSection label={copy.heroLabel}>
-              <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-[#16295e] via-[#0B1F4D] to-[#060f28] p-3">
+              <div data-keep-dark className="relative overflow-hidden rounded-xl bg-gradient-to-br from-[#16295e] via-[#0B1F4D] to-canvas p-3">
                 {firstSlide?.image && (
                   <AssetImage
                     src={firstSlide.image}
@@ -992,7 +992,7 @@ export function AboutConfigEditor({ initial, copy }: { initial: AboutConfig; cop
 
             <MiniSection label={copy.ownerLabel}>
               <div className="flex gap-2">
-                <span className="h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-[#0B1F4D]">
+                <span data-keep-dark className="h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-[#0B1F4D]">
                   {owner.image ? (
                     <AssetImage
                       src={owner.image}

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { getRegisterPage, getSecurityQuestions } from '@/data/site'
 import { RegisterForm } from '@/components/register/register-form'
 import { LoginHomeButton } from '@/components/login/login-home-button'
+import { ThemeToggle } from '@/components/theme/theme-toggle'
 import { SectionEyebrow } from '@/components/ui/section-eyebrow'
 import { Reveal } from '@/components/ui/reveal'
 
@@ -29,9 +30,12 @@ export default async function RegisterPage() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_35%_at_50%_0%,rgba(31,58,147,0.4),transparent_70%),radial-gradient(30%_25%_at_90%_40%,rgba(220,38,38,0.1),transparent_70%)]"
       />
       <div className="relative mx-auto max-w-2xl px-4 py-12 md:py-20">
-        <div className="mb-5">
+        <div className="mb-5 flex items-center justify-between gap-3">
           <Reveal>
             <LoginHomeButton label={page.backHomeLabel} />
+          </Reveal>
+          <Reveal delayMs={60}>
+            <ThemeToggle />
           </Reveal>
         </div>
         <Reveal>

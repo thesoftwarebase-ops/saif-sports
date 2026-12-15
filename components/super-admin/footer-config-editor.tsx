@@ -599,7 +599,7 @@ export function FooterConfigEditor({
                           className={`${field} min-h-[42px]`}
                         >
                           {options.map((route) => (
-                            <option key={route.href} value={route.href} className="bg-[#080f25]">
+                            <option key={route.href} value={route.href} className="bg-input">
                               {route.label}
                             </option>
                           ))}
@@ -741,7 +741,7 @@ export function FooterConfigEditor({
                           className={`${field} min-h-[42px]`}
                         >
                           {options.map((id) => (
-                            <option key={id} value={id} className="bg-[#080f25]">
+                            <option key={id} value={id} className="bg-input">
                               {socialLabel(id)}
                             </option>
                           ))}
@@ -812,7 +812,7 @@ export function FooterConfigEditor({
             </p>
           )}
 
-          <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/10 bg-[#081126]/95 p-3 shadow-[0_18px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.04] backdrop-blur">
+          <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/10 bg-elevated/95 p-3 shadow-[0_18px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.04] backdrop-blur">
             <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-white/35">
               {dirty ? copy.footerUnsavedLabel : copy.footerCleanLabel}
             </p>
@@ -853,7 +853,8 @@ export function FooterConfigEditor({
             </p>
             <div
               data-testid="footer-live-preview"
-              className="relative overflow-hidden rounded-2xl bg-[#040b1e] ring-1 ring-white/10"
+              data-keep-dark
+              className="relative overflow-hidden rounded-2xl bg-chrome ring-1 ring-white/10"
             >
               <span aria-hidden className="block h-[3px] w-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red" />
               <span
@@ -985,7 +986,7 @@ export function FooterConfigEditor({
                 <p className="whitespace-nowrap text-center text-[42px] font-extrabold uppercase leading-[0.85] tracking-tighter text-white/[0.04]">
                   {previewBrand}
                 </p>
-                <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#040b1e] to-transparent" />
+                <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-chrome to-transparent" />
               </div>
 
               <div className="relative border-t border-white/10 px-3 py-2 text-center text-[6px] font-semibold text-white/45">

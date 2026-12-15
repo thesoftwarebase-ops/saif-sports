@@ -415,7 +415,7 @@ export function EnquiryConfigEditor({
           </p>
         )}
 
-        <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/10 bg-[#081126]/95 p-3 shadow-[0_18px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.04] backdrop-blur">
+        <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/10 bg-elevated/95 p-3 shadow-[0_18px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.04] backdrop-blur">
           <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-white/35">
             {dirty ? copy.enquiry.unsavedLabel : copy.enquiry.cleanLabel}
           </p>

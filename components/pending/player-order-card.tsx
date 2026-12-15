@@ -223,7 +223,7 @@ export function PlayerOrderCard({
 
   return (
     <li
-      className={`relative overflow-hidden rounded-[26px] border ${tone.border} bg-[linear-gradient(155deg,rgba(20,37,76,0.78),rgba(7,17,38,0.96))] shadow-[0_24px_60px_-38px_rgba(0,0,0,1)]`}
+      className={`surface-order-card relative overflow-hidden rounded-[26px] border ${tone.border} shadow-[0_24px_60px_-38px_rgba(0,0,0,1)]`}
     >
       <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent ${tone.edge} to-transparent`} />
       <span aria-hidden className={`pointer-events-none absolute -right-16 -top-24 h-44 w-44 rounded-full blur-[70px] ${tone.glow}`} />

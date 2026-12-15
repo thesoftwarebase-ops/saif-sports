@@ -188,7 +188,7 @@ export function PlayerOrdersBrowser({
 
   return (
     <>
-      <div className="sticky top-[77px] z-30 -mx-4 mt-4 border-y border-white/[0.06] bg-[#060f28]/92 px-4 py-2 backdrop-blur-xl md:top-0 md:rounded-2xl md:border md:border-white/[0.07]">
+      <div className="sticky top-[77px] z-30 -mx-4 mt-4 border-y border-white/[0.06] bg-canvas/92 px-4 py-2 backdrop-blur-xl md:top-0 md:rounded-2xl md:border md:border-white/[0.07]">
         <div
           role="group"
           aria-label={labels.filterLabel}

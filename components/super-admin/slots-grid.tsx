@@ -15,6 +15,7 @@ import { Plus, X } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
 import { RefundBox, RefundExpander } from '@/components/super-admin/refund-box'
+import { SLOT_TONES, type SlotToneKey } from '@/components/ui/slot-tones'
 import { slotDisplayState } from '@/lib/slot-state.js'
 import { addDays, isSlotElapsed, venueToday } from '@/lib/venue-time.js'
 
@@ -251,21 +252,12 @@ interface ShutRow {
   dayCancel?: string | null
 }
 
-// One colour per slot case on the staff grid. The tile fill stays soft so
+// One colour per slot case on the staff grid - shared with the admin
+// week-board and the player booking screen. The tile fill stays soft so
 // the time and price are easy to read. A solid bar on the left edge carries
 // the case, and the word under the price names it — so colour is never the
 // only signal. Same table feeds the tiles and the legend.
-type SlotToneKey = 'free' | 'peak' | 'special' | 'booked' | 'held' | 'closed' | 'passed' | 'picked'
-const slotTone: Record<SlotToneKey, { tile: string; bar: string; ink: string }> = {
-  free: { tile: 'bg-emerald-400/[0.05] ring-emerald-300/20', bar: 'bg-emerald-400/50', ink: 'text-emerald-200' },
-  peak: { tile: 'bg-fuchsia-500/[0.14] ring-fuchsia-300/40', bar: 'bg-fuchsia-400', ink: 'text-fuchsia-200' },
-  special: { tile: 'bg-violet-400/[0.08] ring-violet-300/30', bar: 'bg-violet-400/80', ink: 'text-violet-200' },
-  booked: { tile: 'bg-amber-400/[0.10] ring-amber-300/35', bar: 'bg-amber-300', ink: 'text-amber-200' },
-  held: { tile: 'bg-sky-400/[0.09] ring-sky-300/30', bar: 'bg-sky-300', ink: 'text-sky-200' },
-  closed: { tile: 'bg-slate-500/[0.14] ring-slate-400/25', bar: 'bg-slate-400', ink: 'text-slate-300' },
-  passed: { tile: 'bg-white/[0.02] ring-white/[0.07]', bar: 'bg-white/20', ink: 'text-white/40' },
-  picked: { tile: 'bg-red/[0.14] ring-red/55', bar: 'bg-red', ink: 'text-red-200' },
-}
+const slotTone = SLOT_TONES
 
 const label = 'mb-1.5 block text-[13px] font-extrabold uppercase tracking-[0.14em] text-white/55'
 const field =
@@ -1271,11 +1263,11 @@ export function SlotsGrid({
       )}
 
       {editable && courts !== null && (
-        <div className="mt-4 rounded-2xl bg-violet-400/[0.07] p-4 ring-1 ring-violet-300/30">
+        <div className="mt-4 rounded-2xl bg-fuchsia-400/[0.07] p-4 ring-1 ring-fuchsia-300/30">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[14px] font-extrabold text-white">
               {copy.applyAllTitle} ·{' '}
-              <span className="rounded-full bg-violet-400/15 px-2.5 py-0.5 text-[12px] text-violet-100 ring-1 ring-violet-300/40">
+              <span className="rounded-full bg-fuchsia-400/15 px-2.5 py-0.5 text-[12px] text-fuchsia-200 ring-1 ring-fuchsia-300/40">
                 {specialCount} {copy.specialLabel}
               </span>
             </p>
@@ -1493,12 +1485,12 @@ export function SlotsGrid({
                         <p className="mt-0.5 text-[13px] font-bold text-white/70">
                           {inr(s.pricePaise)}
                           {special && (
-                            <span className="ml-1.5 text-[11px] font-extrabold uppercase tracking-wide text-violet-200">
+                            <span className="slot-ink-special ml-1.5 text-[11px] font-extrabold uppercase tracking-wide text-fuchsia-200">
                               · {copy.specialLabel}
                             </span>
                           )}
                           {!special && s.peak && (
-                            <span className="ml-1.5 text-[11px] font-extrabold uppercase tracking-wide text-fuchsia-200">
+                            <span className="slot-ink-peak ml-1.5 text-[11px] font-extrabold uppercase tracking-wide text-violet-200">
                               · {copy.peakLabel}
                             </span>
                           )}
@@ -1545,7 +1537,7 @@ export function SlotsGrid({
                         {picked && (
                           <span
                             aria-hidden
-                            className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-red text-[13px] font-black text-white shadow-[0_6px_18px_rgba(220,38,38,0.6)] ring-2 ring-[#0a1428]"
+                            className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-red text-[13px] font-black text-white shadow-[0_6px_18px_rgba(220,38,38,0.6)] ring-2 ring-card-deep"
                           >
                             {pickIndex + 1}
                           </span>
@@ -1588,7 +1580,7 @@ export function SlotsGrid({
             </ul>
 
             {editable && editing && editing.courtId === court.id && (
-              <div className="mt-3 rounded-2xl bg-[#0a1735] p-4 ring-1 ring-white/15" role="dialog" aria-label={`${editing.courtName} ${editing.start}`}>
+              <div className="mt-3 rounded-2xl bg-card p-4 ring-1 ring-white/15" role="dialog" aria-label={`${editing.courtName} ${editing.start}`}>
                 <p className="text-[15px] font-extrabold text-white">
                   {editing.courtName} · {editing.start}–{editing.end}
                 </p>
@@ -1643,7 +1635,7 @@ export function SlotsGrid({
                   <>
                 <p className="mt-1 text-xs font-bold text-white/60">
                   Current: <span className="text-white">{inr(editing.current)}</span>
-                  {editing.hasOverride && <span className="text-violet-200"> · {copy.specialLabel}</span>}
+                  {editing.hasOverride && <span className="text-fuchsia-200"> · {copy.specialLabel}</span>}
                 </p>
                 <div className="mt-3">
                   <label className={label} htmlFor={`slot-price-${editing.start}`}>
@@ -1732,7 +1724,7 @@ export function SlotsGrid({
           </div>
         ))}
       {manualOn && (
-        <div className="sticky bottom-4 z-30 mt-4 overflow-hidden rounded-3xl bg-[#0a1428]/95 shadow-[0_24px_70px_rgba(0,0,0,0.65)] ring-1 ring-red/40 backdrop-blur-xl">
+        <div className="sticky bottom-4 z-30 mt-4 overflow-hidden rounded-3xl bg-card-deep/95 shadow-[0_24px_70px_rgba(0,0,0,0.65)] ring-1 ring-red/40 backdrop-blur-xl">
           <button
             suppressHydrationWarning
             type="button"
@@ -2118,7 +2110,7 @@ export function SlotsGrid({
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
             onClick={() => setOrderPanel(null)}
           />
-          <div className="safe-bottom relative max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[24px] bg-[#0a1735] p-5 ring-1 ring-white/15 sm:rounded-[24px]">
+          <div className="safe-bottom relative max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[24px] bg-card p-5 ring-1 ring-white/15 sm:rounded-[24px]">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/45">
               {copy.bookedOrderTitle}
             </p>

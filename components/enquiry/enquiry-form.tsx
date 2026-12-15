@@ -172,7 +172,7 @@ export function EnquiryForm({
       <form
         onSubmit={onSubmit}
         noValidate
-        className="rounded-[24px] bg-[#0a1735]/90 p-5 backdrop-blur md:p-7"
+        className="rounded-[24px] bg-card/90 p-5 backdrop-blur md:p-7"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">

@@ -929,7 +929,7 @@ export function PlayerDetail({
                         title={option.label}
                         onClick={() => setAvatarBg(option.id)}
                         style={{ backgroundColor: option.swatch }}
-                        className={`h-10 w-10 rounded-full ring-2 ring-offset-2 ring-offset-[#0a1735] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+                        className={`h-10 w-10 rounded-full ring-2 ring-offset-2 ring-offset-card transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
                           active ? 'ring-white' : 'ring-white/15 hover:ring-white/35'
                         }`}
                       />
@@ -940,7 +940,7 @@ export function PlayerDetail({
                     onClick={() => setAvatarBg(null)}
                     aria-label={copy.avatarClearLabel}
                     title={copy.avatarClearLabel}
-                    className={`flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.03] text-white/35 ring-2 ring-offset-2 ring-offset-[#0a1735] transition-all hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+                    className={`flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.03] text-white/35 ring-2 ring-offset-2 ring-offset-card transition-all hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
                       avatarBg === null ? 'ring-white' : 'ring-white/15'
                     }`}
                   >
@@ -1200,13 +1200,13 @@ export function PlayerDetail({
                 className={select}
                 aria-label={copy.sourceLabel}
               >
-                <option value="all" className="bg-[#080f25]">
+                <option value="all" className="bg-input">
                   {copy.allSourcesLabel} ({bookingSourceBase.length})
                 </option>
-                <option value="online" className="bg-[#080f25]">
+                <option value="online" className="bg-input">
                   {copy.onlineSourceLabel} ({onlineCount})
                 </option>
-                <option value="manual" className="bg-[#080f25]">
+                <option value="manual" className="bg-input">
                   {copy.manualSourceLabel} ({manualCount})
                 </option>
               </select>
@@ -1220,11 +1220,11 @@ export function PlayerDetail({
                 className={select}
                 aria-label={copy.allSportsLabel}
               >
-                <option value="all" className="bg-[#080f25]">
+                <option value="all" className="bg-input">
                   {copy.allSportsLabel} ({bookingSportBase.length})
                 </option>
                 {sportOptions.map((sport) => (
-                  <option key={sport} value={sport} className="bg-[#080f25]">
+                  <option key={sport} value={sport} className="bg-input">
                     {sport.replace(/-/g, ' ')} ({bookingSportCounts.get(sport) ?? 0})
                   </option>
                 ))}

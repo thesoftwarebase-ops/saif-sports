@@ -198,7 +198,7 @@ function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#03081a]/85 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-veil/85 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onMouseDown={onClose}
     >
       <div
@@ -206,7 +206,7 @@ function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         onMouseDown={(event) => event.stopPropagation()}
-        className={`relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[26px] border border-white/10 bg-[#081126] p-5 shadow-[0_25px_100px_rgba(0,0,0,0.6)] sm:rounded-[26px] sm:p-6 ${
+        className={`relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[26px] border border-white/10 bg-elevated p-5 shadow-[0_25px_100px_rgba(0,0,0,0.6)] sm:rounded-[26px] sm:p-6 ${
           wide ? 'sm:max-w-xl' : 'sm:max-w-lg'
         }`}
       >
@@ -467,7 +467,7 @@ export function AdminsManager({ initial, copy }: { initial: AdminRow[]; copy: Ad
           <div className="flex min-w-0 items-start gap-3">
             <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue/15 text-blue-100 ring-1 ring-blue/30">
               <UserCog aria-hidden className="h-6 w-6" />
-              <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0d162e]" />
+              <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-avatar-ring" />
             </span>
             <div className="min-w-0">
               <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-blue-200/60">{copy.directoryLabel}</p>
@@ -559,7 +559,7 @@ export function AdminsManager({ initial, copy }: { initial: AdminRow[]; copy: Ad
               aria-label={copy.sortLabel}
             >
               {sortOptions.map((option) => (
-                <option key={option.value} value={option.value} className="bg-[#080f25] text-white">
+                <option key={option.value} value={option.value} className="bg-input text-white">
                   {option.label}
                 </option>
               ))}

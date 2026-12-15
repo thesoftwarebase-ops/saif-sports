@@ -8,14 +8,7 @@ export default async function NotFound() {
   return (
     <section className="relative overflow-hidden">
       {/* Ambient stage */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(55% 45% at 50% 30%, rgba(31,58,147,0.5), transparent 70%), radial-gradient(30% 30% at 80% 80%, rgba(220,38,38,0.12), transparent 70%)',
-        }}
-      />
+      <div aria-hidden className="ambient-notfound pointer-events-none absolute inset-0" />
       <span
         aria-hidden
         className="pointer-events-none absolute left-1/2 top-10 -translate-x-1/2 select-none whitespace-nowrap text-[22vw] font-extrabold leading-none text-white/[0.03] md:text-[11rem]"

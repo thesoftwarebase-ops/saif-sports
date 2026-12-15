@@ -1658,7 +1658,7 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
           </p>
         )}
 
-        <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/10 bg-[#081126]/95 p-3 shadow-[0_18px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.04] backdrop-blur">
+        <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/10 bg-elevated/95 p-3 shadow-[0_18px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.04] backdrop-blur">
           <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-white/35">
             {dirty ? copy.home.unsavedLabel : copy.home.cleanLabel}
           </p>
@@ -1717,7 +1717,7 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
 
           <div className="mt-3 max-h-[calc(100vh-14rem)] min-h-[320px] space-y-2 overflow-y-auto pr-1">
             <MiniSection label={copy.heroLabel}>
-              <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-[#16295e] via-[#0B1F4D] to-[#060f28] p-3">
+              <div data-keep-dark className="relative overflow-hidden rounded-xl bg-gradient-to-br from-[#16295e] via-[#0B1F4D] to-canvas p-3">
                 {hero.slides[0]?.poster && (
                   <AssetImage
                     src={hero.slides[0].poster}
@@ -1773,6 +1773,7 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
                   ) : (
                     <span
                       aria-hidden
+                      data-keep-dark
                       className="block h-full w-full bg-[linear-gradient(150deg,#1F3A93_0%,#0B1F4D_60%,#060f28_100%)]"
                     />
                   )}
@@ -1814,7 +1815,7 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
                     <p className="line-clamp-2 text-[7px] font-semibold leading-snug text-white/40">{step.body}</p>
                   </div>
                 ))}
-                <div className="rounded-lg bg-gradient-to-br from-blue to-[#0B1F4D] p-1.5 ring-1 ring-white/15">
+                <div data-keep-dark className="rounded-lg bg-gradient-to-br from-blue to-[#0B1F4D] p-1.5 ring-1 ring-white/15">
                   <p className="truncate text-[8px] font-bold text-white">{visit.heading}</p>
                   <p className="line-clamp-2 text-[7px] font-semibold leading-snug text-white/60">{visit.body}</p>
                   <span className="mt-1 inline-block rounded-full bg-white px-1.5 py-0.5 text-[6px] font-bold text-navy">
@@ -1858,7 +1859,7 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
               </p>
               {firstVisit.points[0] && (
                 <div className="mt-1.5 flex gap-1.5 rounded-lg bg-white/[0.04] p-1.5 ring-1 ring-white/10">
-                  <span className="h-14 w-11 shrink-0 overflow-hidden rounded-md bg-[#0B1F4D]">
+                  <span data-keep-dark className="h-14 w-11 shrink-0 overflow-hidden rounded-md bg-[#0B1F4D]">
                     {firstVisit.points[0].image ? (
                       <AssetImage
                         src={firstVisit.points[0].image}

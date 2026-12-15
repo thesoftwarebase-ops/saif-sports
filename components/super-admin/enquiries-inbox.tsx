@@ -604,7 +604,7 @@ export function EnquiriesInbox({
             suppressHydrationWarning
             className="absolute inset-0 cursor-zoom-out bg-black/70 backdrop-blur-sm"
           />
-          <aside className="absolute right-0 top-0 flex h-dvh w-full max-w-lg flex-col overflow-y-auto border-l border-white/10 bg-[#070f2a] p-5 shadow-[-24px_0_80px_rgba(0,0,0,0.6)]">
+          <aside className="absolute right-0 top-0 flex h-dvh w-full max-w-lg flex-col overflow-y-auto border-l border-white/10 bg-panel p-5 shadow-[-24px_0_80px_rgba(0,0,0,0.6)]">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
