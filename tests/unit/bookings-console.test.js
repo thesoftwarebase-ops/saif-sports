@@ -121,6 +121,57 @@ async function seedClosed(orderId, prefix, status) {
   })
 }
 
+async function seedPending(orderId, prefix, date, createdAt = '2026-11-27T10:00:00.000Z') {
+  const booking = {
+    id: `${prefix}-b1`,
+    userPhone: '+919000000009',
+    customerName: 'Pending Sale',
+    sportSlug: 'cricket-football',
+    date,
+    courtId: `${prefix}-court-1`,
+    slotStart: '10:00',
+    slotEnd: '11:00',
+    status: 'pending',
+    amountPaise: 50000,
+    advancePaise: 10000,
+    paidPaise: 10000,
+    paymentMode: 'advance',
+    orderId,
+    createdAt,
+  }
+  await saveCounterRows(
+    [booking],
+    [
+      {
+        id: `${prefix}-p1`,
+        bookingId: booking.id,
+        orderId,
+        razorpayPaymentId: `pay_${prefix.toUpperCase()}`,
+        amountPaise: 10000,
+        currency: 'INR',
+        status: 'captured',
+        method: 'online',
+        createdAt,
+      },
+    ],
+  )
+  await saveOrder({
+    id: orderId,
+    source: 'app',
+    userPhone: '+919000000009',
+    customerName: 'Pending Sale',
+    sportSlug: 'cricket-football',
+    date,
+    mode: 'advance',
+    method: null,
+    amountPaise: 50000,
+    paidPaise: 10000,
+    status: 'created',
+    lines: [],
+    createdAt,
+  })
+}
+
 async function clearStore() {
   const orderDocs = await getOrdersByDate(DATE)
   for (const o of orderDocs) await saveOrder({ ...o, id: `__gone__${o.id}` })
@@ -235,5 +286,28 @@ describe('staff booking and order lists', () => {
     ).json()
     expect(paid.items.map((o) => o.id)).toContain('old-settled-1')
     expect(paid.items[0].status).toBe('paid')
+  })
+
+  it('lists every pending order across all dates, oldest date first, ignoring the selected day', async () => {
+    await seedPending('pa-later', 'pal', '2099-08-18', '2026-11-27T12:00:00.000Z')
+    await seedPending('pa-earlier', 'pae', '2099-08-17', '2026-11-27T11:00:00.000Z')
+    await seedSale('pa-paid', 'pap', '2099-08-17')
+
+    const res = await listOrders(new Request('http://test/api/super-admin/orders?status=pending-all&page=1'))
+    expect(res.status).toBe(200)
+    const data = await res.json()
+    expect(data.items.map((o) => o.id)).toEqual(['pa-earlier', 'pa-later'])
+    expect(data.total).toBe(2)
+    expect(data.items.every((o) => o.status === 'pending')).toBe(true)
+
+    // A day in the query still does not narrow the all-pending list, while
+    // the day's own counts stay attached for the date tabs.
+    const dayRes = await listOrders(
+      new Request(`http://test/api/super-admin/orders?date=${DATE}&status=pending-all&page=1`),
+    )
+    expect(dayRes.status).toBe(200)
+    const dayData = await dayRes.json()
+    expect(dayData.items.map((o) => o.id)).toEqual(['pa-earlier', 'pa-later'])
+    expect(dayData.counts.pending).toBe(0)
   })
 })

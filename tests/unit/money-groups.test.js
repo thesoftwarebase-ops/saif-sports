@@ -82,4 +82,92 @@ describe('money order groups', () => {
     expect(unanimous(['cash', 'gpay'])).toBeNull()
     expect(unanimous([null, undefined])).toBeNull()
   })
+
+  it('counts booking-level figures once per booking and keeps payment amounts summed', () => {
+    const items = groupInItems([
+      row({
+        bookingId: 'b1',
+        amount: 95000,
+        total: 200000,
+        paid: 190000,
+        balance: 10000,
+        openExtras: 5000,
+        totalDue: 15000,
+      }),
+      row({
+        bookingId: 'b1',
+        amount: 95000,
+        total: 200000,
+        paid: 190000,
+        balance: 10000,
+        openExtras: 5000,
+        totalDue: 15000,
+      }),
+      row({
+        bookingId: 'b2',
+        slot: 'Cricket / Football · Court 2 · 11:00–12:00',
+        amount: 50000,
+        total: 50000,
+        paid: 50000,
+        balance: 0,
+        openExtras: 0,
+        totalDue: 0,
+      }),
+    ])
+    const header = synthHeader('order-9', items[0].members)
+    expect(header.amount).toBe(240000)
+    expect(header.total).toBe(250000)
+    expect(header.paid).toBe(240000)
+    expect(header.balance).toBe(10000)
+    expect(header.openExtras).toBe(5000)
+    expect(header.totalDue).toBe(15000)
+    const meta = headerMeta.get(header)
+    expect(meta.orderId).toBe('order-9')
+    expect(meta.count).toBe(3)
+    expect(meta.members).toBe(items[0].members)
+  })
+
+  it('dedupes refunds per booking and reports mixed refund hands', () => {
+    const single = groupInItems([
+      row({ bookingId: 'b1', refundAmount: 0 }),
+      row({
+        bookingId: 'b1',
+        refundAmount: 24000,
+        refundMethod: 'cash',
+        refundNote: 'Cash back',
+        refundRecordedBy: 'Counter A',
+      }),
+    ])
+    const header = synthHeader('order-9', single[0].members)
+    expect(header.refundAmount).toBe(24000)
+    expect(header.refundMethod).toBe('cash')
+    expect(header.refundNote).toBe('Cash back')
+    expect(header.refundRecordedBy).toBe('Counter A')
+
+    const mixed = groupInItems([
+      row({ bookingId: 'b1', refundAmount: 10000, refundMethod: 'cash' }),
+      row({ bookingId: 'b2', refundAmount: 5000, refundMethod: 'gpay' }),
+    ])
+    const mh = synthHeader('order-9', mixed[0].members)
+    expect(mh.refundAmount).toBe(15000)
+    expect(mh.refundMethod).toBeNull()
+  })
+
+  it('nulls the hand when one order was paid by different hands', () => {
+    const items = groupInItems([
+      row({ bookingId: 'b1', method: 'cash', firstHand: 'cash' }),
+      row({
+        bookingId: 'b2',
+        slot: 'Cricket / Football · Court 2 · 11:00–12:00',
+        method: 'gpay',
+        firstHand: 'gpay',
+      }),
+    ])
+    const header = synthHeader('order-9', items[0].members)
+    expect(header.method).toBeNull()
+    expect(header.firstHand).toBeNull()
+    expect(header.slot).toBe(
+      'Cricket / Football · Court 1 · 10:00–11:00 | Cricket / Football · Court 2 · 11:00–12:00',
+    )
+  })
 })

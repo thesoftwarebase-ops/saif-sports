@@ -20,7 +20,7 @@ import { venueToday } from '@/lib/venue-time.js'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-type StatusFilter = 'all' | 'ongoing' | 'paid' | 'pending' | 'cancelled' | 'refund-done'
+type StatusFilter = 'all' | 'ongoing' | 'paid' | 'pending' | 'pending-all' | 'cancelled' | 'refund-done'
 
 // Every status the console can show. A role that only owns the live
 // orders (the Admin: BRIEF 7.1 "Ongoing Orders / Pending Payments") passes
@@ -30,6 +30,7 @@ const ALL_TABS: readonly StatusFilter[] = [
   'ongoing',
   'paid',
   'pending',
+  'pending-all',
   'cancelled',
   'refund-done',
 ]
@@ -110,6 +111,9 @@ export interface BrowserCopy {
   emptyFilterLabel: string
   loadFailedLabel: string
   pendingLabel: string
+  pendingAllLabel: string
+  pendingAllNote: string
+  pendingAllEmptyLabel: string
   paidLabel: string
   cancelledLabel: string
   refundDoneLabel: string
@@ -269,7 +273,7 @@ export function BookingsBrowser({
 
   const loadRows = useCallback(
     async (d: string | null, s: StatusFilter, p: number, search: string) => {
-      if (!d && !search) {
+      if (!d && !search && s !== 'pending-all') {
         setRows([])
         setTotal(0)
         setPages(1)
@@ -336,7 +340,7 @@ export function BookingsBrowser({
   // list to reload, so the new order is on screen at once.
   useEffect(() => {
     const bump = () => {
-      if (!date) return
+      if (!date && status !== 'pending-all') return
       void loadRows(date, status, pageNum, term)
     }
     try {
@@ -367,15 +371,17 @@ export function BookingsBrowser({
     setCalOpen(false)
     setPickerOpen(false)
     // A past day has nothing ongoing - show what that day does have
-    // instead of an empty list.
+    // instead of an empty list. Picking a day from the all-pending view
+    // returns to that day's own orders.
+    const base: StatusFilter = status === 'pending-all' ? 'ongoing' : status
     const next =
-      status === 'ongoing' && d < venueToday()
+      base === 'ongoing' && d < venueToday()
         ? tabs.includes('paid')
           ? 'paid'
           : tabs.includes('all')
             ? 'all'
             : 'pending'
-        : status
+        : base
     if (next !== status) setStatus(next)
     syncUrl(ym.y, ym.m, d, next, '')
     void loadRows(d, next, 1, '')
@@ -1041,7 +1047,7 @@ export function BookingsBrowser({
         )}
       </div>
 
-      {(date || term) && (
+      {(date || term || status === 'pending-all') && (
         <div
           className="mt-3.5 flex flex-wrap gap-1.5"
           role="tablist"
@@ -1053,6 +1059,7 @@ export function BookingsBrowser({
               { id: 'ongoing', label: copy.tabOngoingLabel, count: counts.ongoing, dot: '' },
               { id: 'paid', label: copy.paidLabel, count: counts.paid, dot: 'bg-emerald-400' },
               { id: 'pending', label: copy.pendingLabel, count: counts.pending, dot: 'bg-red' },
+              { id: 'pending-all', label: copy.pendingAllLabel, count: null, dot: 'bg-red' },
               { id: 'cancelled', label: copy.cancelledLabel, count: counts.cancelled, dot: 'bg-white/35' },
               { id: 'refund-done', label: copy.refundDoneLabel, count: counts.refundDone, dot: 'bg-teal-300' },
             ] as const
@@ -1076,20 +1083,28 @@ export function BookingsBrowser({
               >
                 {f.dot && <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${on ? 'bg-white/80' : f.dot}`} />}
                 {f.label}
-                <span
-                  className={`rounded-full px-1.5 py-px text-[10px] font-extrabold tabular-nums ${
-                    on ? 'bg-black/25 text-white' : 'bg-white/[0.05] text-white/45'
-                  }`}
-                >
-                  {f.count}
-                </span>
+                {(f.id !== 'pending-all' || on) && (
+                  <span
+                    className={`rounded-full px-1.5 py-px text-[10px] font-extrabold tabular-nums ${
+                      on ? 'bg-black/25 text-white' : 'bg-white/[0.05] text-white/45'
+                    }`}
+                  >
+                    {f.id === 'pending-all' ? total : f.count}
+                  </span>
+                )}
               </button>
             )
           })}
         </div>
       )}
 
-      {!date && !term ? (
+      {status === 'pending-all' && (
+        <p className="mt-3 rounded-2xl bg-red/[0.055] px-4 py-3 text-[12px] font-semibold leading-relaxed text-red-100/80 ring-1 ring-red/20">
+          {copy.pendingAllNote}
+        </p>
+      )}
+
+      {!date && !term && status !== 'pending-all' ? (
         <p className="mt-4 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
           {copy.emptyLabel}
         </p>
@@ -1103,7 +1118,11 @@ export function BookingsBrowser({
         </p>
       ) : rows.length === 0 ? (
         <p className="mt-4 rounded-2xl bg-white/[0.03] px-4 py-3.5 text-center text-sm font-bold text-white/60 ring-1 ring-white/10">
-          {status === 'all' || status === 'ongoing' ? copy.emptyLabel : copy.emptyFilterLabel}
+          {status === 'pending-all'
+            ? copy.pendingAllEmptyLabel
+            : status === 'all' || status === 'ongoing'
+              ? copy.emptyLabel
+              : copy.emptyFilterLabel}
         </p>
       ) : (
         <>

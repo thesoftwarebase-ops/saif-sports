@@ -7,7 +7,7 @@ const PAGE_SIZE = 5
 // 'ongoing' is the brief's word for the orders that are still to come;
 // the old id 'active' is still accepted so old links land in the same
 // list.
-const STATUS_FILTERS = ['all', 'ongoing', 'paid', 'pending', 'cancelled', 'refund-done'] as const
+const STATUS_FILTERS = ['all', 'ongoing', 'paid', 'pending', 'pending-all', 'cancelled', 'refund-done'] as const
 type StatusFilter = (typeof STATUS_FILTERS)[number]
 const ALL_TABS: readonly StatusFilter[] = STATUS_FILTERS
 
@@ -69,14 +69,31 @@ export async function BookingsConsole({
   const dots: Record<string, { active: number; completed: number }> = {}
   for (const [d, c] of monthCounts) dots[d] = c as { active: number; completed: number }
   const rawPage = typeof sp.page === 'string' ? parseInt(sp.page, 10) : 1
-  const { listOrdersForStaff } = await import('@/lib/order-list.js')
-  const first = await listOrdersForStaff({ date, term: hunt })
-  const firstList =
-    status === 'all'
-      ? first.items
-      : status === 'ongoing'
-        ? first.items.filter((o) => o.ongoing === true)
-        : first.items.filter((o) => o.status === status)
+  const { listOrdersForStaff, pendingOrdersAcrossDates } = await import('@/lib/order-list.js')
+  let firstList
+  let firstCounts
+  let firstTruncated
+  if (status === 'pending-all') {
+    // The all-pending view ignores the selected day for its list, while the
+    // day's own counts still ride along so the date tabs stay honest.
+    const [all, day] = await Promise.all([
+      listOrdersForStaff({ term: hunt }),
+      hunt ? Promise.resolve(null) : listOrdersForStaff({ date }),
+    ])
+    firstList = pendingOrdersAcrossDates(all.items)
+    firstCounts = (day ?? all).statusCounts
+    firstTruncated = all.truncated === true
+  } else {
+    const first = await listOrdersForStaff({ date, term: hunt })
+    firstList =
+      status === 'all'
+        ? first.items
+        : status === 'ongoing'
+          ? first.items.filter((o) => o.ongoing === true)
+          : first.items.filter((o) => o.status === status)
+    firstCounts = first.statusCounts
+    firstTruncated = first.truncated === true
+  }
   const firstPages = Math.max(1, Math.ceil(firstList.length / PAGE_SIZE))
   const firstPage = Math.min(Math.max(1, rawPage), firstPages)
   const firstSlice = firstList.slice((firstPage - 1) * PAGE_SIZE, firstPage * PAGE_SIZE)
@@ -113,9 +130,9 @@ export async function BookingsConsole({
           total: firstList.length,
           pages,
           page: firstPage,
-          counts: first.statusCounts,
+          counts: firstCounts,
           dots,
-          truncated: first.truncated === true,
+          truncated: firstTruncated,
         }}
         copy={{
         calendarLabel: s.bookingsCalendarLabel,
@@ -137,6 +154,9 @@ export async function BookingsConsole({
         emptyFilterLabel: s.bookingsEmptyFilterLabel,
         loadFailedLabel: s.bookingsLoadFailedLabel,
         pendingLabel: s.bookingsPendingLabel,
+        pendingAllLabel: s.bookingsPendingAllLabel,
+        pendingAllNote: s.bookingsPendingAllNote,
+        pendingAllEmptyLabel: s.bookingsPendingAllEmptyLabel,
         paidLabel: s.bookingsPaidLabel,
         cancelledLabel: s.bookingsCancelledLabel,
         refundDoneLabel: s.bookingsRefundDoneLabel,

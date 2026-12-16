@@ -34,7 +34,17 @@ export async function GET(request: Request) {
   // The counter's category chips. 'closed' exists only so the old
   // ?tab=completed links still mean what they used to, and 'active' is
   // the old name of 'ongoing' - old links still land on the same list.
-  const STATUS_FILTERS = new Set(['all', 'ongoing', 'active', 'paid', 'pending', 'cancelled', 'refund-done', 'closed'])
+  const STATUS_FILTERS = new Set([
+    'all',
+    'ongoing',
+    'active',
+    'paid',
+    'pending',
+    'pending-all',
+    'cancelled',
+    'refund-done',
+    'closed',
+  ])
   const rawStatus = searchParams.get('status') ?? ''
   const status = STATUS_FILTERS.has(rawStatus) ? rawStatus : tab === 'completed' ? 'closed' : 'ongoing'
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1)
@@ -44,12 +54,38 @@ export async function GET(request: Request) {
   // how to match it); only trim and cap it.
   const rawTerm = (searchParams.get('q') ?? searchParams.get('phone') ?? '').trim().replace(/\s+/g, ' ').slice(0, 60)
   const term = rawTerm || null
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) && !term) {
+  const hasDate = /^\d{4}-\d{2}-\d{2}$/.test(date)
+  const wantsAllPending = status === 'pending-all'
+  if (!wantsAllPending && !hasDate && !term) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
 
   try {
-    const { listOrdersForStaff } = await import('@/lib/order-list.js')
+    const { listOrdersForStaff, pendingOrdersAcrossDates } = await import('@/lib/order-list.js')
+    // "All pending" answers every date, never just the selected calendar day.
+    // Day counts still ride along when a day is on screen so moving back to a
+    // day tab keeps the honest per-day numbers.
+    if (wantsAllPending) {
+      const [source, day] = await Promise.all([
+        listOrdersForStaff({ term }),
+        hasDate && !term ? listOrdersForStaff({ date }) : Promise.resolve(null),
+      ])
+      const list = pendingOrdersAcrossDates(source.items)
+      const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE))
+      const safePage = Math.min(page, pages)
+      return NextResponse.json(
+        {
+          ok: true,
+          items: list.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+          total: list.length,
+          pages,
+          page: safePage,
+          truncated: source.truncated,
+          counts: (day ?? source).statusCounts,
+        },
+        { status: 200 },
+      )
+    }
     const { items, statusCounts, truncated } = await listOrdersForStaff({ date, term })
     const isLive = (o: { status: string }) => o.status === 'paid' || o.status === 'pending'
     const list =

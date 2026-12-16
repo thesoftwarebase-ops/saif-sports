@@ -38,6 +38,7 @@ export async function GET(request: Request) {
   const { sessionUser } = await import('@/lib/auth.js')
   const session = await sessionUser(jar.get('saif_access')?.value)
   if (!session) return NextResponse.json({ ok: false, code: 'unauthorized' }, { status: 401 })
+  const isStaff = session.role === 'admin' || session.role === 'super-admin'
 
   const { searchParams } = new URL(request.url)
   const sportSlug = searchParams.get('sport') ?? ''
@@ -65,7 +66,10 @@ export async function GET(request: Request) {
     // The window number bounds the strip: today through window-1 ahead.
     const today = venueToday()
     const last = addDays(today, settings.bookingWindowDays - 1)
-    if (date < today || date > last) {
+    // Staff screens (the Money day sheet, history views) may read any date,
+    // past the player window or before today. Players always stay in window.
+    const allDates = searchParams.get('allDates') === '1' && isStaff
+    if (!allDates && (date < today || date > last)) {
       return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
     }
 
@@ -76,7 +80,6 @@ export async function GET(request: Request) {
     // the counter needs to see that it was taken before - so the manual
     // booking sheet can say "Cancelled" instead of a plain free slot.
     let freed: Array<{ courtId: string; slotStart: string }> = []
-    const isStaff = session.role === 'admin' || session.role === 'super-admin'
     const priceByBlock = new Map<string, { pricePaise: number }>()
     if (process.env.DATA_PROVIDER === 'atlas') {
       const { getDb } = await import('@/lib/db')

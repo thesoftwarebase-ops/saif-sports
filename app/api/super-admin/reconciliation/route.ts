@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
+import { daySummary } from '@/lib/reconcile.js'
 
 /*
  * GET /api/super-admin/reconciliation — the day's money, tallied.
@@ -36,7 +37,22 @@ function limited(key: string) {
   return Math.ceil((record.reset - now) / 1000)
 }
 
-function dotOf(tally: { bookings: number; inTotal: number; outTotal: number; gap: number; refundsOwedCount: number; refundsOwed: number }) {
+function dotOf(tally: {
+  bookings: number
+  inTotal: number
+  outTotal: number
+  gap: number
+  refundsOwedCount: number
+  refundsOwed: number
+  inOnline: number
+  inCash: number
+  inGpay: number
+  expected: number
+  owed: number
+  owedShut: number
+  failedTotal: number
+  failedCount: number
+}) {
   return {
     gap: tally.gap,
     refundsOwed: tally.refundsOwed,
@@ -49,6 +65,7 @@ function dotOf(tally: { bookings: number; inTotal: number; outTotal: number; gap
           : tally.refundsOwedCount > 0
             ? 'owed'
             : 'matched',
+    summary: daySummary(tally),
   }
 }
 
@@ -76,15 +93,18 @@ export async function GET(request: Request) {
   try {
     const { getDayMoney, tallyDay } = await import('@/lib/reconcile.js')
     if (date) {
-      const { tally, lines, gaps } = await getDayMoney(date)
+      const { tally, lines, tableLines, summary, gaps } = await getDayMoney(date)
       // Money itself is never cached: every open of the day re-tallies.
-      const dayRes = NextResponse.json({ ok: true, date, tally, lines, gaps }, { status: 200 })
+      const dayRes = NextResponse.json({ ok: true, date, tally, lines, tableLines, summary, gaps }, { status: 200 })
       dayRes.headers.set('Cache-Control', 'no-store')
       return dayRes
     }
     const [y, m] = month.split('-').map(Number)
     const last = new Date(y!, m!, 0).getDate()
-    const days: Record<string, { gap: number; refundsOwed: number; refundsOwedCount: number; status: string | null }> = {}
+    const days: Record<
+      string,
+      { gap: number; refundsOwed: number; refundsOwedCount: number; status: string | null; summary: ReturnType<typeof daySummary> }
+    > = {}
     if (process.env.DATA_PROVIDER !== 'atlas') {
       const { bookings } = await import('@/data/mock/booking/bookings.js')
       const { payments } = await import('@/data/mock/booking/payments.js')
@@ -102,7 +122,22 @@ export async function GET(request: Request) {
           closures as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null }>,
           named.map,
         )
-        days[iso] = dotOf(tally as { bookings: number; inTotal: number; outTotal: number; gap: number; refundsOwed: number; refundsOwedCount: number })
+        days[iso] = dotOf(tally as {
+          bookings: number
+          inTotal: number
+          outTotal: number
+          gap: number
+          refundsOwed: number
+          refundsOwedCount: number
+          inOnline: number
+          inCash: number
+          inGpay: number
+          expected: number
+          owed: number
+          owedShut: number
+          failedTotal: number
+          failedCount: number
+        })
       }
       const monthRes = NextResponse.json({ ok: true, month, days }, { status: 200 })
       monthRes.headers.set('Cache-Control', 'private, max-age=60')
@@ -131,6 +166,7 @@ export async function GET(request: Request) {
       paidPaise: d.paidPaise as number,
       userPhone: d.userPhone as string,
       customerName: d.customerName as string,
+      orderId: typeof d.orderId === 'string' ? d.orderId : null,
     }))
     const ids = books.map((b) => b.id)
     const [payDocs, chargeDocs, refundDocs] = await Promise.all([
@@ -143,12 +179,14 @@ export async function GET(request: Request) {
       amountPaise: p.amountPaise as number,
       status: p.status as string,
       method: p.method as string,
+      orderId: typeof p.orderId === 'string' ? p.orderId : null,
     }))
     const X = (chargeDocs as Array<Record<string, unknown>>).map((c) => ({
       bookingId: c.bookingId as string,
       amountPaise: c.amountPaise as number,
       status: c.status as string,
       paymentMode: c.paymentMode as string,
+      orderId: typeof c.orderId === 'string' ? c.orderId : null,
     }))
     const R = (refundDocs as Array<Record<string, unknown>>).map((r) => ({
       bookingId: r.bookingId as string,
@@ -205,7 +243,22 @@ export async function GET(request: Request) {
         C,
         named.map,
       )
-      days[iso] = dotOf(tally as { bookings: number; inTotal: number; outTotal: number; gap: number; refundsOwed: number; refundsOwedCount: number })
+      days[iso] = dotOf(tally as {
+        bookings: number
+        inTotal: number
+        outTotal: number
+        gap: number
+        refundsOwed: number
+        refundsOwedCount: number
+        inOnline: number
+        inCash: number
+        inGpay: number
+        expected: number
+        owed: number
+        owedShut: number
+        failedTotal: number
+        failedCount: number
+      })
     }
     // Dots are decoration — the day tally below is the truth — so a
     // short private cache is safe: revisits inside a minute reuse the
