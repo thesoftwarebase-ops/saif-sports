@@ -148,7 +148,8 @@ export async function GET(request: Request) {
         const override = priceByBlock.get(`${court.id}|${b.start}`) ?? null
         const pricePaise = priceForSlot({ slotPrice: override, slotStart: b.start, court, sport })
         const shut = closureForBlock(dayShuts, { sportId: court.sportId, courtId: court.id, start: b.start })
-        const past = isSlotElapsed(date, b.start)
+        // Any earlier date is history, not just today's blocks already started.
+        const past = date < today || isSlotElapsed(date, b.start)
         const myHold = holds.find(
           (h) => h.courtId === court.id && h.slotStart === b.start && h.userPhone === session.user.phone && typeof h.orderId === 'string',
         )

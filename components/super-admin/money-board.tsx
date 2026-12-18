@@ -21,8 +21,9 @@ import { Pager } from '@/components/ui/pager'
 import { SLOT_TONES, type SlotToneKey } from '@/components/ui/slot-tones'
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { pageOf } from '@/lib/pagination.js'
-import { slotDisplayState } from '@/lib/slot-state.js'
-import { isSlotElapsed, VENUE_TIME_ZONE } from '@/lib/venue-time.js'
+import { slotDisplayState, slotElapsed } from '@/lib/slot-state.js'
+import { VENUE_TIME_ZONE } from '@/lib/venue-time.js'
+import { MoneyPeriodPicker } from '@/components/super-admin/money-period-picker'
 
 /** How many order cards one page of the board holds. */
 const DAY_PAGE_SIZE = 8
@@ -250,10 +251,17 @@ export interface MoneyBoardCopy {
   failedTitle: string
   monthBoardTitle: string
   monthBoardBody: string
+  monthPickerLabel: string
+  monthPickerHeading: string
   prevMonthLabel: string
   nextMonthLabel: string
   prevYearLabel: string
   nextYearLabel: string
+  yearLabel: string
+  yearPickerHeading: string
+  earlierYearsLabel: string
+  laterYearsLabel: string
+  calendarNavLabel: string
   todayLabel: string
   monthLoadingLabel: string
   monthFailedLabel: string
@@ -1052,9 +1060,6 @@ export function MoneyBoard({
     onPickDate(today)
   }
 
-  const navBtn =
-    'flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-white/55 transition-all hover:bg-white/[0.07] hover:text-white active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red'
-
   return (
     <div className="mx-auto max-w-[1600px]">
       {/* Gradient hero - the same frame as the Admin weekly calendar. */}
@@ -1182,7 +1187,7 @@ export function MoneyBoard({
               day card carrying its summary and tally state. */}
           <section
             aria-label={copy.monthBoardTitle}
-            className="mt-4 overflow-hidden rounded-[30px] border border-white/[0.07] bg-gradient-to-b from-white/[0.04] via-white/[0.02] to-transparent shadow-[0_32px_90px_-58px_rgba(0,0,0,0.98)]"
+            className="mt-4 rounded-[30px] border border-white/[0.07] bg-gradient-to-b from-white/[0.04] via-white/[0.02] to-transparent shadow-[0_32px_90px_-58px_rgba(0,0,0,0.98)]"
           >
             <div className="flex flex-wrap items-end justify-between gap-4 px-4 pb-4 pt-5 sm:px-6 sm:pb-5 sm:pt-6">
               <div className="min-w-0">
@@ -1196,81 +1201,39 @@ export function MoneyBoard({
                   {copy.monthBoardBody}
                 </p>
               </div>
-              <div className="flex flex-col items-start gap-2.5 sm:items-end">
-                <div
-                  className="inline-flex items-center gap-0.5 rounded-2xl border border-white/[0.07] bg-black/20 p-1"
-                  role="group"
-                  aria-label={copy.monthBoardTitle}
-                >
-                    <button
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={() => onMonth(year - 1, monthIdx)}
-                      aria-label={copy.prevYearLabel}
-                      className={navBtn}
-                    >
-                      <span aria-hidden className="text-base font-black leading-none">«</span>
-                    </button>
-                    <button
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={() => onMonth(year, monthIdx - 1)}
-                      aria-label={copy.prevMonthLabel}
-                      className={navBtn}
-                    >
-                      <span aria-hidden className="text-lg font-black leading-none">‹</span>
-                    </button>
-                    <button
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={pickToday}
-                      className="flex min-h-[44px] items-center justify-center rounded-xl px-3.5 text-[11px] font-extrabold text-white/65 transition-all hover:bg-white/[0.07] hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
-                    >
-                      {copy.todayLabel}
-                    </button>
-                    <button
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={() => onMonth(year, monthIdx + 1)}
-                      aria-label={copy.nextMonthLabel}
-                      className={navBtn}
-                    >
-                      <span aria-hidden className="text-lg font-black leading-none">›</span>
-                    </button>
-                    <button
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={() => onMonth(year + 1, monthIdx)}
-                      aria-label={copy.nextYearLabel}
-                      className={navBtn}
-                    >
-                      <span aria-hidden className="text-base font-black leading-none">»</span>
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {(
-                      [
-                        ['matched', copy.legendMatchedLabel],
-                        ['owed', copy.legendOwedLabel],
-                        ['gap', copy.legendGapLabel],
-                      ] as const
-                    ).map(([status, label]) => {
-                      const tone = tallyTone(status)
-                      return (
-                        <span
-                          key={status}
-                          className="inline-flex items-center gap-1.5 text-[10px] font-bold text-white/40"
-                        >
-                          <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
-                          {label}
-                        </span>
-                      )
-                    })}
-                  </div>
+              <div className="flex w-full flex-col items-stretch gap-2.5 sm:w-auto sm:items-end">
+                <MoneyPeriodPicker
+                  year={year}
+                  monthIdx={monthIdx}
+                  today={today}
+                  onMonth={onMonth}
+                  onToday={pickToday}
+                  copy={copy}
+                />
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 sm:justify-end">
+                  {(
+                    [
+                      ['matched', copy.legendMatchedLabel],
+                      ['owed', copy.legendOwedLabel],
+                      ['gap', copy.legendGapLabel],
+                    ] as const
+                  ).map(([status, label]) => {
+                    const tone = tallyTone(status)
+                    return (
+                      <span
+                        key={status}
+                        className="inline-flex items-center gap-1.5 text-[10px] font-bold text-white/40"
+                      >
+                        <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+                        {label}
+                      </span>
+                    )
+                  })}
                 </div>
+              </div>
             </div>
 
-            <div className="border-t border-white/[0.06] bg-black/[0.06]">
+            <div className="rounded-b-[30px] border-t border-white/[0.06] bg-black/[0.06]">
               {monthLoading ? (
                 <div className="p-2.5 sm:p-5" aria-busy="true" aria-label={copy.monthLoadingLabel}>
                   <p className="rounded-2xl bg-white/[0.02] px-4 py-3 text-center text-[12px] font-bold text-white/50 ring-1 ring-white/10">
@@ -1466,11 +1429,21 @@ export function MoneyBoard({
                     {longDate(date)}
                   </p>
                   <h2 className="mt-1 text-xl font-black tracking-tight text-white">
-                    {tally
-                      ? `${cards.length} ${copy.dayOrdersLabel} · ${inr(tally.inTotal)} ${copy.dayInLabel}${
-                          tally.owed > 0 ? ` · ${inr(tally.owed)} ${copy.dayOwedLabel}` : ''
-                        }`
-                      : longDate(date)}
+                    {dayLoading ? (
+                      <>
+                        <span
+                          aria-hidden
+                          className="inline-block h-5 w-56 max-w-full animate-pulse rounded-lg bg-white/[0.07] align-middle"
+                        />
+                        <span className="sr-only">{copy.loadingLabel}</span>
+                      </>
+                    ) : tally ? (
+                      `${cards.length} ${copy.dayOrdersLabel} · ${inr(tally.inTotal)} ${copy.dayInLabel}${
+                        tally.owed > 0 ? ` · ${inr(tally.owed)} ${copy.dayOwedLabel}` : ''
+                      }`
+                    ) : (
+                      longDate(date)
+                    )}
                   </h2>
                   <p className="mt-1 max-w-xl text-[11px] font-semibold leading-relaxed text-white/45">
                     {copy.dayBasisLabel}
@@ -1487,7 +1460,7 @@ export function MoneyBoard({
                 </div>
               </div>
 
-              {tally && tally.gap !== 0 && (
+              {!dayLoading && tally && tally.gap !== 0 && (
                 <div
                   role="alert"
                   className="mt-3 rounded-2xl bg-red/[0.07] px-3.5 py-2.5 text-[12px] font-bold leading-relaxed text-red-100 ring-1 ring-red/35"
@@ -1547,7 +1520,7 @@ export function MoneyBoard({
                         dayTab === 'orders' ? 'bg-black/25 text-white' : 'bg-white/[0.07] text-white/50'
                       }`}
                     >
-                      {cards.length}
+                      {dayLoading ? '…' : cards.length}
                     </span>
                   </button>
                   <button
@@ -1570,7 +1543,7 @@ export function MoneyBoard({
                         dayTab === 'slots' ? 'bg-black/25 text-white' : 'bg-white/[0.07] text-white/50'
                       }`}
                     >
-                      {dayBookedCount} {copy.slots.booked}
+                      {dayLoading ? '…' : `${dayBookedCount} ${copy.slots.booked}`}
                     </span>
                   </button>
                 </div>
@@ -1756,7 +1729,7 @@ export function MoneyBoard({
                                       const booked =
                                         bookedBlocks.has(`${sport.name}|${court.name}|${s.start}`) ||
                                         s.status === 'booked'
-                                      const elapsed = isSlotElapsed(date, s.start)
+                                      const elapsed = slotElapsed({ date, start: s.start, status: s.status, today })
                                       const state = slotDisplayState({
                                         closed: s.status === 'closed',
                                         taken: booked,

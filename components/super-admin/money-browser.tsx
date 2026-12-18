@@ -458,6 +458,11 @@ export function MoneyBrowser({
     setLoading(true)
     setFailed(false)
     setSlowDown(0)
+    // Drop the previous day's figures straight away: the header must never
+    // show the old day's money or booked count while the new day loads.
+    setTally(null)
+    setLines([])
+    setGaps({ under: [], over: [] })
   }
 
   const reloadMonth = () => {

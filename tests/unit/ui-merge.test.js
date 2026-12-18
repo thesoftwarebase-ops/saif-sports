@@ -14,6 +14,17 @@ describe('mergeUi', () => {
     expect(merged.staff.sportsCurrentLabel).toBe(ui.staff.sportsCurrentLabel)
   })
 
+  it('fills the new Money picker copy into a stale Atlas doc', () => {
+    const stale = JSON.parse(JSON.stringify({ ui }))
+    delete stale.ui.money.monthPickerHeading
+    delete stale.ui.money.earlierYearsLabel
+    expect(() => uiSchema.parse(stale.ui)).toThrow()
+    const merged = mergeUi(ui, stale.ui)
+    expect(() => uiSchema.parse(merged)).not.toThrow()
+    expect(merged.money.monthPickerHeading).toBe('Pick a month')
+    expect(merged.money.earlierYearsLabel).toBe('Earlier years')
+  })
+
   it('prefers Atlas words over mock words', () => {
     const custom = JSON.parse(JSON.stringify({ ui }))
     custom.ui.staff.sportsCurrentLabel = 'Now'
