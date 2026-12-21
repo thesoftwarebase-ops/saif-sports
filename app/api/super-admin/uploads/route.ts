@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import {
   validateUpload,
-  localMediaEnabled,
   MAX_UPLOAD_BYTES,
   MAX_VIDEO_BYTES,
 } from '@/lib/media.js'
 
 /*
  * Staff cover uploads — super-admin only (same gate as sports CRUD).
- * Multipart file → ImageKit CDN URL (or local `/media/*` URL when
- * MEDIA_PROVIDER=local), stored organized:
- * sport covers land in /saif-sports/sports as sport-NN-<stamp>.<ext>,
- * NN being the next catalog number so the library stays sequential.
+ * Multipart file → local `/media/*` URL on the VPS uploads volume, stored
+ * organized: sport covers land in /saif-sports/sports/covers as
+ * sport-NN-<stamp>.<ext>, NN being the next catalog number so the library
+ * stays sequential.
  */
 
 const WINDOW_MS = 60 * 60 * 1000
@@ -95,15 +94,7 @@ export async function POST(request: Request) {
   if (!check.ok) {
     return NextResponse.json({ ok: false, code: 'invalid', reason: check.reason }, { status: 422 })
   }
-  if (isVideoUpload) {
-    const { getIntegrationConfig } = await import('@/lib/integrations.js')
-    const integration = await getIntegrationConfig()
-    if (!localMediaEnabled() && integration.media.provider !== 'imagekit') {
-      return NextResponse.json({ ok: false, code: 'media-live-required' }, { status: 422 })
-    }
-  }
-
-  // One tidy ImageKit tree. New assets drop straight into the surface they
+  // One tidy folder tree. New assets drop straight into the surface they
   // belong to, so the library reads like the site itself.
   const FOLDERS = {
     'brand-logo': '/saif-sports/branding',
@@ -162,7 +153,7 @@ export async function POST(request: Request) {
     } else if (isSportCover && mime !== 'image/gif' && mime !== 'image/svg+xml') {
       // Sport covers never render larger than a console/dashboard card.
       // Compress future uploads only — existing covers stay untouched and
-      // are served through delivery transforms.
+      // are served through their generated variants.
       try {
         const sharp = (await import('sharp')).default
         bytes = await sharp(bytes)
@@ -171,7 +162,7 @@ export async function POST(request: Request) {
           .toBuffer()
         mime = 'image/webp'
       } catch {
-        // Unknown image codec: ImageKit still gets the original bytes.
+        // Unknown image codec: keep the original bytes.
       }
     } else if (
       isSiteImage &&
@@ -179,9 +170,9 @@ export async function POST(request: Request) {
       mime !== 'image/gif' &&
       mime !== 'image/svg+xml'
     ) {
-      // Site photography is displayed at 1600px max; keep the CDN asset
-      // (and the mock data URL) compact without touching the crop. GIFs
-      // and SVGs keep their animation/vector form.
+      // Site photography is displayed at 1600px max; keep the asset compact
+      // without touching the crop. GIFs and SVGs keep their
+      // animation/vector form.
       try {
         const sharp = (await import('sharp')).default
         bytes = await sharp(bytes)
@@ -190,7 +181,7 @@ export async function POST(request: Request) {
           .toBuffer()
         mime = 'image/webp'
       } catch {
-        // Unknown image codec: ImageKit still gets the original bytes.
+        // Unknown image codec: keep the original bytes.
       }
     }
     const { uploadMedia } = await import('@/lib/media.js')
@@ -201,18 +192,9 @@ export async function POST(request: Request) {
       folder,
       base,
       kind: isVideoUpload ? 'video' : 'image',
-      // One brand logo in ImageKit: later replacements overwrite this file.
+      // One brand logo on the volume: later replacements overwrite this file.
       fixedName: isBrandLogo ? 'brand-logo' : null,
     })
-    // Mock mode has no CDN: keep a compact data URL so local previews and the
-    // public page still show the uploaded media. Local `/media/*` uploads and
-    // ImageKit live mode return real URLs.
-    const url =
-      !saved.local &&
-      (isBrandLogo || isSiteImage || isSportCover) &&
-      saved.url.startsWith('/media/')
-        ? `data:${mime};base64,${bytes.toString('base64')}`
-        : saved.url
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({
       actor: session.id,
@@ -227,7 +209,7 @@ export async function POST(request: Request) {
               : 'media.upload',
       target: saved.fileId,
     })
-    return NextResponse.json({ ok: true, url, fileId: saved.fileId, path: saved.path })
+    return NextResponse.json({ ok: true, url: saved.url, fileId: saved.fileId, path: saved.path })
   } catch {
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }

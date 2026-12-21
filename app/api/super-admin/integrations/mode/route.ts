@@ -6,7 +6,7 @@ import { saveIntegrationMode, saveIntegrationSectionMode } from '@/lib/integrati
  * POST /api/super-admin/integrations/mode — one global switch.
  *
  * With `section`, switches just that service (payments / notifications /
- * media / email). Without it, switches every service together. Live is
+ * email). Without it, switches every service together. Live is
  * refused per service until that service's required keys exist.
  */
 
@@ -63,7 +63,6 @@ export async function POST(request: Request) {
   const section =
     payload.section === 'payments' ||
     payload.section === 'notifications' ||
-    payload.section === 'media' ||
     payload.section === 'email'
       ? payload.section
       : null

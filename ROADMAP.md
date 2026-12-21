@@ -7,14 +7,14 @@
 
 - **Nothing hardcoded.** All content flows from `data/mock/` via `data/site.js`; JSX holds structure only. **[ENG]**
 - **Mobile feels like a native app.** Bottom tab bar, ≥44px targets, press states, `dvh` + safe-area, bottom sheets, sticky CTAs, standalone PWA from day one. **[ENG]**
-- **Mocks first.** Every external dependency (Atlas, ImageKit, Razorpay, WhatsApp) sits behind an adapter with a mock provider, so no phase blocks on keys. **[ENG]**
+- **Mocks first.** Every external dependency (MongoDB, Razorpay, WhatsApp, Web3Forms) sits behind an adapter with a mock provider, so no phase blocks on keys. Media is self-hosted. **[ENG]**
 - **Public website vs dashboard.** `/`, `/about`, `/enquiry`, `/events` are public brand pages per brief §3 (content-rich, no login, navbar with public links + Login + Install App). All functionality (Book / Pending / Profile) lives only inside the dashboard after login; the bottom tab bar renders on dashboard routes only. Dashboard gets its own authenticated header in Phase 2. **[BRIEF]**
 - **Optimizations never change features** (see `STACK.md` §15).
 
 ## Optimization timing
 
 **Structural — Phase 0, never defer.** Deferring these means data migrations, customer-facing bugs, refunds, or rewrites:
-indexes + partial unique index + `disabledDays`; `data/site.js` doorway + mock provider; `lib/media.js` / `lib/payments.js` / `lib/notify.js` adapters; `images.unoptimized` / ImageKit `remotePatterns`; no runtime image optimization; money in paise; hold lifecycle (transaction + idempotent create); webhook idempotency + fast-200 + `after()`; cache allowlist + `no-store`; Docker hardening + health-gated deploy; hydration laws + `server-only`; `writeConcern` / `readConcern: majority`.
+indexes + partial unique index + `disabledDays`; `data/site.js` doorway + mock provider; `lib/media.js` / `lib/payments.js` / `lib/notify.js` adapters; `images.unoptimized: true` + self-hosted `/media/*`; no runtime image optimization; money in paise; hold lifecycle (transaction + idempotent create); webhook idempotency + fast-200 + `after()`; cache allowlist + `no-store`; Docker hardening + health-gated deploy; hydration laws + `server-only`; `writeConcern` / `readConcern: majority`.
 
 **Tuning — Phase 8, safe to defer.** These are config edits and local tweaks with no data migration and no customer impact:
 VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); Caddy compression + HTTP fine-tuning; bundle cleanup (`knip`/`depcheck`, `next/dynamic`, bundle analyzer); React micro-opts (`React.memo`, `useMemo`/`useCallback`, `useDeferredValue`); caching polish (`use cache`/`unstable_cache`/`revalidateTag`); CSS micro-opts (`contain`, `content-visibility`, `will-change`); monitoring thresholds; backup restore drill; image variant + orphan-cleanup polish.
@@ -413,7 +413,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 - `.env.example` (bootstrap keys only — provider keys live in `/super-admin/settings`), `.env` gitignored `600`; no `NEXT_PUBLIC_` secrets. **[ENG]**
 
 ### 0.2 Configuration
-- `next.config.mjs`: `output: 'standalone'`, ImageKit `remotePatterns` (Phase 1) / `unoptimized` (Phase 2), `optimizePackageImports`, headers placeholder. **[ENG]**
+- `next.config.mjs`: `output: 'standalone'`, `images: { unoptimized: true }` (self-hosted local media), `optimizePackageImports`, headers placeholder. **[ENG]**
 - `postcss.config.mjs` + `tailwindcss@4` CSS-first; `tsconfig` strict; path aliases `@/*`. **[ENG]**
 - `vitest.config.ts`, `playwright.config.ts` present; **k6 race script landed** (`tests/k6/same-slot-race.js`, `npm run test:race` — 25 racers, 1 win / 24 taken, proven live). K6 install itself is a machine setup step (winget `GrafanaLabs.k6`), not a repo dependency. **[ENG]**
 - Asset cleanup: rename `public/logo.jpeg` → `logo.png` (transparent PNG, keep alpha). **[BRIEF]** (logo exists; rename is housekeeping)
@@ -443,7 +443,7 @@ VPS tuning (swap/zram/`swappiness`/`oom_score_adj`/sysctl/`noatime`/logrotate); 
 ### 0.6 Provider adapters (mock-first)
 - `lib/payments.js` — `createOrder`, `verifyCheckoutSignature`, `orderOwnerPhone`, `getCheckoutConfig`, `verifyWebhookSignature`, `normalizeWebhookEvent`, `applyCapture`; mock provider with real-shaped IDs/payloads; Razorpay Checkout in Live mode; **dev-only mock capture panel** (success/fail/expired-hold) in Mock mode, never available with Razorpay. **[ENG]**
 - `lib/notify.js` — `sendOtp`, `verifyOtp`, `sendBookingConfirmation` (player + admin); **mock inbox page** (dev-only route), rate-limited, template-shaped. **[ENG]**
-- `lib/media.js` — `uploadMedia`, `mediaUrl`; ImageKit (Phase 1) / local+Caddy (Phase 2). **[ENG]**
+- `lib/media.js` — `uploadMedia`, `mediaUrl`; local uploads volume + `sharp` variants (`lib/local-media.js`), served by `app/media/[...path]/route.ts`. **[ENG]**
 
 ### 0.7 Docker & deploy skeleton
 - Multi-stage Dockerfile (non-root); `docker-compose.yml` (Phase 1: app + Caddy); `Caddyfile` (TLS, zstd/gzip, security headers, proxy). **[ENG]**
@@ -628,7 +628,7 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 
 ## Out of scope
 
-- **VPS migration** (Atlas + ImageKit → self-hosted Hostinger) — separate plan, later day.
+- **VPS migration** (Atlas → self-hosted Hostinger + local media) — completed 2026-12-21; Atlas frozen as cold backup. Remaining: switch Razorpay webhook URL to the VPS app URL when live payments are enabled, and point the custom domain when purchased.
 - Real payment/OTP delivery until live keys are swapped in Phase 8.
 
 ---
@@ -638,8 +638,8 @@ rotation + reuse, CSRF, `Retry-After` everywhere, keypad hints, and the
 > The 2026-11-11 header below covers the first build run; later entries were
 > appended under it as the build moved through Phases 4-7. The **2026-11-29**,
 > **2026-12-04** and **2026-12-05** sections at the end are the current passes
-> and supersede any earlier claim they contradict. The **2026-12-05** entry is
-> the latest.
+> and supersede any earlier claim they contradict. The **2026-12-21** entry at
+> the end is the latest.
 
 ### 2026-11-11 — Home page complete + site chrome overhauled (owner-directed, section-by-section)
 
@@ -2751,8 +2751,8 @@ roadmap's locked decisions.
     blank the page on every `router.refresh()` (after a payment, a
     charge, a cancel) — the loader only ever reacts to real navigations.
 
-- **Owner assets travel light without being touched (2026-12-13).** The
-  app was serving every upload at full library size: no responsive
+- **Owner assets travel light without being touched (2026-12-13).** *(Superseded by 2026-12-21: media is now self-hosted and the external media integration has been removed.)*
+  The app was serving every upload at full library size: no responsive
   sources, no transforms, and the 4.3 MB About video downloaded on every
   About visit even while paused. This pass changes **delivery only** —
   no owner file was replaced, re-encoded, moved or deleted. The client's
@@ -2790,3 +2790,38 @@ roadmap's locked decisions.
     absolute URLs stored in `siteContent` and `sports`, and swap the
     endpoint and keys. The render helper makes the endpoint change
     cosmetic, but the stored absolute URLs still need the rewrite.
+
+### 2026-12-21 — Self-hosted VPS cutover + ImageKit removed end-to-end
+
+- **MongoDB moved to the Hostinger KVM2.** Self-hosted single-node replica
+  set (`rs0`, auth, persistent volume, no public port) runs as a Coolify
+  Compose service on the VPS. Data was restored from Atlas; Atlas is now a
+  frozen cold backup with no re-restore needed.
+- **All site media moved to the VPS uploads volume.** Originals live on the
+  persistent `saif-uploads` volume at `/app/uploads`, served at `/media/*`
+  with Range support (video seeking) and immutable caching. Raster images
+  keep byte-identical originals plus deterministic WebP variants
+  (`-400`, `-800`, `-1200`, quality 82, never enlarged); SVG, GIF and video
+  keep the original only and videos are never transcoded.
+- **Media migration completed:** 13 referenced files copied to
+  `/media/saif-sports/...` (40 files total including 27 variants), stored
+  URLs in `siteContent` and `sports` rewritten to local `/media/...` paths,
+  backup JSON saved on the volume, and zero non-local media references
+  remain.
+- **ImageKit removed from the entire system.** Local-only `lib/media.js`
+  and `lib/asset-url.js` (no provider switch or external transform/poster
+  helpers), integrations form/API/schema/mocks/tests no longer offer a
+  Media section or live-mode gate, `next.config.mjs` always sets
+  `images: { unoptimized: true }`, `MEDIA_PROVIDER` is unused,
+  `scripts/migrate-media.mjs` and its npm script are deleted, and docs are
+  updated to the self-hosted architecture.
+- **Upload + cleanup path verified:** Super-Admin uploads return local
+  `/media/...` URLs; replacing media deletes the old file and variants once
+  unreferenced; `lib/media-cleanup.js` + `npm run media:cleanup` sweep
+  orphans without touching referenced files.
+- **Verification:** `npm run lint`, `npm run typecheck`, 314 unit tests and
+  `npm run build` all pass; a second review pass fixed shared-variant cleanup
+  when a fixed-name logo changes extension. One-time DB cleanup of the stale
+  `integrationSettings.media` / `modes.media` fields runs after the new
+  image is redeployed. Razorpay webhook URL switch and custom domain point
+  remain deferred (app currently uses the sslip.io URL).

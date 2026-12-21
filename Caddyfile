@@ -22,7 +22,8 @@
     Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'"
   }
 
-  # Phase 2: serve uploads from the volume with immutable caching.
+  # Optional: serve uploads directly from the volume with immutable caching.
+  # The app's /media/* route already serves them from /app/uploads.
   # handle /media/* {
   #   root * /media
   #   file_server

@@ -12,22 +12,9 @@ const nextConfig = {
   output: 'standalone',
 
   // Never do runtime image optimization on the Node server (STACK §2, §6).
-  // Phase 1: ImageKit transforms at the CDN edge. Phase 2: Caddy serves
-  // pre-optimized files with `unoptimized: true`.
-  images: process.env.MEDIA_PROVIDER === 'local'
-    ? { unoptimized: true }
-    : {
-        remotePatterns: [
-          {
-            protocol: 'https',
-            hostname: process.env.IMAGEKIT_URL_ENDPOINT
-              ? new URL(process.env.IMAGEKIT_URL_ENDPOINT).hostname
-              : 'ik.imagekit.io',
-          },
-        ],
-        // Required in Next.js 16 if optimization is ever enabled.
-        qualities: [25, 50, 75, 100],
-      },
+  // Media is self-hosted on the uploads volume: pre-optimized files are
+  // served directly with `unoptimized: true`.
+  images: { unoptimized: true },
 
   experimental: {
     // Still experimental in Next.js 16. lucide-react is optimized

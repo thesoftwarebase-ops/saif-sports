@@ -93,7 +93,7 @@ describe('local media path + range helpers', () => {
       hero: {
         image: '/media/saif-sports/home/hero/a.webp?v=123',
         video: '/media/saif-sports/home/hero/b.mp4#t=2',
-        external: 'https://ik.imagekit.io/thesoftwarebase/saif-sports/home/hero/c.jpg?updatedAt=1',
+        external: 'https://cdn.example.com/saif-sports/home/hero/c.jpg?updatedAt=1',
         data: 'data:image/png;base64,AAAA',
         avatar: '/avatars/a.png',
         logo: '/saif-sports-logo.png',

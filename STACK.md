@@ -8,38 +8,38 @@
 | Layer         | Choice                                                                                                                              |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Framework     | **Next.js 16 (pinned exact version)** — App Router, RSC, Turbopack                                                                  |
-| Database      | **Phase 1:** MongoDB Atlas (cloud). **Phase 2:** self-hosted MongoDB on Hostinger VPS — single-node replica set for transactions    |
-| Assets        | **Phase 1:** ImageKit (cloud CDN + transformation). **Phase 2:** self-hosted — `sharp` at upload → WebP/AVIF → Caddy static volume  |
+| Database      | **Self-hosted MongoDB** on Hostinger VPS — single-node replica set for transactions (Atlas kept as frozen cold backup)    |
+| Assets        | **Self-hosted** on Hostinger VPS — `sharp` at upload → original + WebP variants (400/800/1200) → uploads volume served at `/media/*` |
 | Styling       | **Tailwind CSS v4** — utility-first, CSS-first `@theme`, PostCSS plugin                                                             |
 | Auth          | Phone + password + **JWT** (access in memory, refresh in httpOnly cookie)                                                           |
 | Payments      | Razorpay (webhook is source of truth)                                                                                               |
 | Notifications | WhatsApp Cloud API (OTP + booking confirmation only)                                                                                |
-| Deploy        | **Phase 1:** Docker (app) on Hostinger VPS + Atlas + ImageKit. **Phase 2:** Docker Compose (app + MongoDB + Caddy) on Hostinger VPS |
+| Deploy        | Docker (app) + self-hosted MongoDB on Hostinger VPS via Coolify; GitHub Actions builds/pushes GHCR, Coolify redeploys |
 | Optional      | Cloudflare free tier in front (CDN, hides origin)                                                                                   |
 
-### Infrastructure phases
+### Infrastructure (current, self-hosted)
 
-|               | Phase 1 (now)                                         | Phase 2 (migration)                                                             |
-| ------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Database      | MongoDB Atlas (cloud, managed)                        | Self-hosted MongoDB on Hostinger VPS — single-node replica set for transactions |
-| Assets        | ImageKit (cloud CDN + on-the-fly transformation)      | Self-hosted — `sharp` at upload → WebP/AVIF → Caddy static volume               |
-| App runtime   | Docker container (Node `standalone`) on Hostinger VPS | Docker Compose (app + MongoDB + Caddy) on Hostinger VPS                         |
-| Media URLs    | ImageKit URL endpoint                                 | `/media/*` served by Caddy from the uploads volume                              |
-| DB backups    | Atlas managed backups / point-in-time recovery        | Nightly `mongodump --archive --gzip` + off-box copy                             |
-| Asset backups | ImageKit media library (managed)                      | Weekly `tar` of uploads volume + off-box copy                                   |
+| Layer         | Current state                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| Database      | Self-hosted MongoDB on Hostinger VPS — single-node replica set `rs0`, auth, no public port    |
+| Assets        | Self-hosted — `sharp` at upload → original + WebP variants (400/800/1200) → uploads volume     |
+| App runtime   | Docker container (Node `standalone`) on Hostinger VPS via Coolify                              |
+| Media URLs    | `/media/*` served by the app from the uploads volume, with Range support + immutable caching   |
+| DB backups    | Nightly `mongodump --archive --gzip` + off-box copy                                            |
+| Asset backups | Uploads volume included in the same backup job, copied off-box                                 |
 
-**Migration path (Phase 1 → Phase 2):**
-1. Keep all media access behind `lib/media.js` (`uploadMedia()` + `mediaUrl()`); swap the implementation, not the call sites.
-2. Keep all DB access behind a thin data layer; `MONGODB_URI` is the only thing that changes.
-3. When ready: provision the Hostinger VPS, install MongoDB as a single-node replica set, restore from Atlas (`mongodump`/`mongorestore` or Atlas export), point DNS, switch `MONGODB_URI`, switch `mediaUrl()` to the Caddy origin, then decommission Atlas/ImageKit.
-4. Phase 1 uses ImageKit optimization (`remotePatterns`/custom loader). Switch to `images.unoptimized = true` only in Phase 2. Never enable both at once.
+**Migration path (completed for DB + media on 2026-12-21):**
+1. All media access stays behind `lib/media.js` (`uploadMedia()` + `mediaUrl()`); swap the implementation, not the call sites.
+2. All DB access stays behind the thin data layer; `MONGODB_URI` is the only connection thing that changed.
+3. Media is local-only: `/media/*` paths in `siteContent`, `sports` and `settings`; `images.unoptimized = true` in `next.config.mjs`.
+4. Remaining cutover items: switch the Razorpay webhook URL to the VPS app URL when live payments are enabled, and point the custom domain when purchased.
 
 ## 2. Architecture rules
 
 - **RSC-first.** Client components only for interactive islands (slot picker, forms, dashboards).
 - **Server is the source of truth** for availability, pricing, advance %, auth, payments. Never trust the client.
 - **Public pages = ISR/SSG.** Booking, dashboards, payments = dynamic, never cached.
-- **No runtime image optimization on the Node server.** Phase 1: ImageKit transforms at the CDN edge. Phase 2: pre-optimize at upload with `sharp` and serve static files via Caddy.
+- **No runtime image optimization on the Node server.** Pre-optimize at upload with `sharp` and serve static variants from the uploads volume via `/media/*`; `next.config.mjs` keeps `images.unoptimized = true`.
 - **Build on CI, never on the VPS.**
 - **Money is stored in paise (integer)** — never floats. Razorpay expects paise.
 - **One Node worker** on 1 vCPU; no PM2.
@@ -82,8 +82,8 @@
 - Store `createdAt`/`updatedAt` on every doc; use `$inc`, `$set`, `$unset` precisely.
 
 ### Connection & hosting
-- **Phase 1 (Atlas):** use the Atlas SRV connection string (`mongodb+srv://`), `retryWrites: true`, `serverSelectionTimeoutMS: 5000`. Atlas manages replicas, backups and index builds; still create indexes via the migration script (never at runtime). Use M10+ for production; M0 works for dev.
-- **Phase 2 (Hostinger VPS):** self-host MongoDB as a single-node replica set (`mongod --replSet rs0 --wiredTigerCacheSizeGB 0.75 --bind_ip_all --auth`) so transactions work. `MONGODB_URI` is the only thing that changes.
+- **Self-hosted database:** use the VPS MongoDB connection string, `retryWrites: true`, `serverSelectionTimeoutMS: 5000`. Create indexes via the migration script (never at runtime). Atlas is cold backup only.
+- **Self-hosted MongoDB:** single-node replica set (`mongod --replSet rs0 --wiredTigerCacheSizeGB 0.75 --bind_ip_all --auth`) so transactions work; `MONGODB_URI` is the only connection string used by the app.
 
 ### Hold lifecycle (MUST)
 
@@ -120,7 +120,7 @@
 - **Headers:** CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy.
 - **Audit log:** actor, action, target, IP, userAgent, timestamp for every admin mutation + password view.
 - **Soft delete** content (`deletedAt`) so history is preserved.
-- **VPS:** UFW (80/443/SSH only), SSH keys + fail2ban, unattended security updates. Phase 2 adds Mongo auth + bind localhost.
+- **VPS:** UFW (80/443/SSH only), SSH keys + fail2ban, unattended security updates. MongoDB runs with auth and no public port.
 - **Secrets:** env file with `600` permissions; never commit; never expose `NEXT_PUBLIC_` secrets.
 
 ## 6. Frontend optimizations
@@ -166,9 +166,9 @@
 - `loading.js` skeletons match final layout dimensions (no shift-induced remount mismatches).
 
 ### Images & fonts
-- **Phase 1 (ImageKit):** add the ImageKit hostname to `images.remotePatterns` (or use a custom loader from `lib/media.js`); ImageKit handles format/size negotiation at the CDN.
-- **Phase 2 (self-hosted):** `images.unoptimized = true` — Caddy serves pre-optimized WebP/AVIF from the uploads volume.
-- Pre-generate 3 sizes at upload: 400w, 800w, 1200w + AVIF/WebP (Phase 2; ImageKit does this on the fly in Phase 1).
+- **Self-hosted assets:** `images.unoptimized = true` — `/media/*` serves the pre-generated originals and WebP variants from the uploads volume.
+- Pre-generate 3 sizes at upload: 400w, 800w, 1200w beside the original; never enlarge past the source width; skip SVG, GIF and video.
+- Originals stay byte-identical; videos are never transcoded.
 - `next/image` with `srcSet`/`sizes`; `preload` (or `fetchPriority="high"`) only for the hero/LCP image — `priority` is deprecated in Next.js 16.
 - `loading="lazy"` + `decoding="async"` for below-the-fold non-critical images only. Slot grids, sport cards, and date strips are never lazy — they are the primary interaction.
 - SVG for logo/icons; transparent PNG/WebP for the logo. The current `public/logo.jpeg` is actually a transparent PNG (misnamed extension) — rename to `logo.png` and keep the alpha channel.
@@ -216,57 +216,44 @@
 - **ISR** for Home/About/Events (revalidate 3600+); `revalidateTag` on every admin save.
 - **SSG** for static content; `generateStaticParams` for sports/courts.
 - **Dynamic:** booking, dashboard, profile, payments, API — `force-dynamic`, `Cache-Control: no-store`.
-- **Phase 1 CDN:** ImageKit serves media (edge CDN, transformation, long cache). Use versioned/hashed media URLs.
-- **Phase 2 CDN:** Caddy `encode zstd gzip`, `Cache-Control: public, max-age=31536000, immutable` for hashed assets, `no-cache` for HTML, HTTP/2 + HTTP/3, `ETag`/`Last-Modified`.
+- **Media delivery:** `/media/*` served locally from the uploads volume with `Cache-Control: public, max-age=31536000, immutable` and Range support; no external media CDN.
+- **CDN / proxy:** Caddy/Coolify proxy `encode zstd gzip`, `Cache-Control: public, max-age=31536000, immutable` for hashed assets, `no-cache` for HTML, HTTP/2 + HTTP/3, `ETag`/`Last-Modified`.
 - **Browser:** long cache for static, `no-store` for API.
 - **Optional Cloudflare** free tier: CDN for static, HTML caching with short TTL, hides origin IP, free TLS. (Set `Cache-Control` carefully so slots stay fresh.)
 - **Never cache (app, Caddy, or Cloudflare):** slot availability, holds, computed prices, payments, balances, pending payments, user data, admin data, enquiry submissions. CDN caches static assets + ISR public pages only; booking/dashboard/API always bypass.
 
-## 9. Assets
+## 9. Assets (self-hosted on the VPS)
 
-### Phase 1 — ImageKit (cloud)
-- Admin upload route → ImageKit (server-side SDK/REST with private key) → ImageKit CDN URL.
-- Validate before upload: mime type, max 5 MB, image dimensions; strip EXIF before sending.
-- ImageKit handles format (WebP/AVIF) and size negotiation at the edge; use URL transformations (`?tr=w-400,` etc.) for the 400/800/1200 sizes.
-- Store only the ImageKit file ID/path; delete via the ImageKit API on content removal.
-- `next.config.mjs`: add the ImageKit hostname to `images.remotePatterns` (or use a custom loader).
-- `lib/media.js`: single `uploadMedia()` + `mediaUrl()` builder; components never build URLs or upload themselves.
-- Video: ImageKit supports video; generate a poster if needed.
-- Backups: ImageKit media library is managed; export it before migration.
-
-### Phase 2 — self-hosted (Hostinger VPS)
-- Admin upload route → `sharp` → WebP (quality 82) + AVIF → 400/800/1200w variants → Docker volume.
-- Validate: mime type, max 5 MB, image dimensions; strip EXIF (`rotate()` + `withMetadata({})` off).
-- Store only the public path + file id; delete from disk on content removal.
-- Serve via Caddy: `/media/*` → static volume, `immutable` cache headers, `gzip`/`zstd`.
-- `next.config.mjs`: `images.unoptimized = true` (no `remotePatterns` needed — files are served as-is by Caddy).
-- `lib/media.js`: single `uploadMedia()` + `mediaUrl()` builder; components never build URLs or upload themselves.
-- Video: compress at upload if needed; generate poster with `sharp`; serve statically.
-- Orphan cleanup cron (weekly) for files not referenced in `siteContent`/`sports`, and only after the soft-delete (`deletedAt`) window. Never delete files still referenced by active sport cards or public pages.
-- Backup the uploads volume with the DB.
-
-### Migration
-- Keep all media access behind `lib/media.js`; only the implementation changes (ImageKit → local/Caddy).
-- Copy the ImageKit media library to the VPS uploads volume, then flip `mediaUrl()` to the Caddy origin.
+- Admin upload route → validates type/size → `sharp` compression where needed → `writeLocalMedia()` stores the original plus `400/800/1200` WebP variants on the uploads volume.
+- Validate: mime type, max 5 MB image / 25 MB video, allowed formats; originals stay byte-identical.
+- Brand logos use the stable filename `brand-logo`; sport covers, site images and event media land in organized `/media/saif-sports/...` folders.
+- Store only the public `/media/...` path (with `?v=` stamp); delete from disk on content replacement/removal once unreferenced.
+- Serve via `app/media/[...path]/route.ts`: safe paths, Range requests for video seeking, `immutable` cache headers, `images.unoptimized = true` in `next.config.mjs`.
+- `lib/media.js`: single `uploadMedia()` adapter; `lib/asset-url.js` + `components/ui/asset-image.tsx` handle display URLs/srcSet.
+- Video: stored as-is and never transcoded; served statically with Range support.
+- Orphan cleanup: `lib/media-cleanup.js` delete-on-replace + `scripts/cleanup-media.mjs` orphan sweep; never delete files still referenced by active content.
+- Backup the uploads volume with the DB in the same job, off-box.
 
 ## 10. Deployment & VPS (Hostinger)
 
-### Phase 1 — app on VPS, DB + assets in cloud
-- App runs as a Docker container (Node `standalone` build) on the Hostinger VPS.
-- MongoDB = Atlas; assets = ImageKit. No local DB or media volume.
-- Caddy terminates TLS and proxies `/` → `app:3000`.
-- Build on GitHub Actions → push to GHCR → VPS `docker compose pull && up -d`.
+### Current setup — everything on the Hostinger VPS
+- App runs as a Docker container (Node `standalone` build) on the Hostinger VPS via Coolify.
+- MongoDB runs as a self-hosted single-node replica set (`rs0`, auth, no public port) in a Coolify Compose service on the same VPS.
+- Media lives on the persistent uploads volume mounted at `/app/uploads`; `/media/*` is served by the app. Atlas is kept frozen as a cold backup only.
+- Proxy terminates TLS and proxies `/` → `app:3000`.
+- Build on GitHub Actions → push to GHCR (`ghcr.io/thesoftwarebase-ops/saif-sports:latest`) → Coolify "Redeploy" pulls the new image.
 - Health-gated deploy: wait for `/api/health` before switching traffic; keep previous image for rollback.
-- Secrets via `.env` (600) or Docker secrets (Atlas URI, ImageKit keys, Razorpay, WhatsApp).
+- Secrets via Coolify environment variables / `.env` (600) — DB URI, JWT/CSRF/vault secrets, app URL. Provider keys (Razorpay, WhatsApp, Web3Forms) live encrypted in the database.
 
-### Phase 2 — everything on the Hostinger VPS
+### Compose reference
 ```yaml
 services:
   app:
-    image: ghcr.io/you/saif-sports:${TAG}
+    image: ghcr.io/thesoftwarebase-ops/saif-sports:latest
     restart: unless-stopped
     mem_limit: 512m
     cpus: 0.5
+    volumes: [uploads:/app/uploads]
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -295,17 +282,22 @@ services:
     mem_limit: 128m
     ports: ["80:80", "443:443"]
     volumes: [./Caddyfile:/etc/caddy/Caddyfile, caddy-data:/data, caddy-config:/config, uploads:/media:ro]
+
+volumes:
+  mongo-data:
+  uploads:
+  caddy-data:
+  caddy-config:
 ```
 - Initialize the replica set once (`mongosh --eval "rs.initiate()"`) so transactions work.
 - With `--auth` on a replica set, add an internal keyfile (`--keyFile`, mode 400) for member authentication, and create the admin user on first boot.
-- Build on GitHub Actions → GHCR → VPS.
+- Copy `ghcr.io/thesoftwarebase-ops/saif-sports:latest` via Coolify Redeploy.
 - Health-gated deploy; keep previous image for rollback.
-- Secrets via `.env` (600) or Docker secrets.
+- Secrets via Coolify env / `.env` (600) or Docker secrets.
 
-### Caddy
+### Proxy / Caddy
 - Automatic HTTPS, HTTP/2 + HTTP/3, `encode zstd gzip`.
-- Phase 1: reverse proxy only (media comes from ImageKit).
-- Phase 2: also serve static `/media` from the volume with `immutable` cache.
+- Reverse proxy `/` → `app:3000`; `/media/*` can also be served directly from the uploads volume with `immutable` cache (the app route already serves it).
 - Security headers (CSP, HSTS, X-Frame-Options, Referrer-Policy).
 - Reverse proxy `/` → `app:3000` with `lb_policy` (one upstream).
 - Access logs to `/dev/stdout` with rotation; no disk log buildup.
@@ -321,8 +313,8 @@ services:
 - **No self-hosted heavy monitors** (Prometheus/Grafana/Uptime Kuma) on 4 GB.
 
 ### Backups
-- **Phase 1:** Atlas managed backups / point-in-time recovery + ImageKit media export.
-- **Phase 2:** nightly `mongodump --archive --gzip` + `tar` of uploads volume.
+- Nightly `mongodump --archive --gzip` + `tar` of the uploads volume in the same job.
+- Atlas snapshot/export remains an additional cold fallback only (no new writes).
 - Copy off-box: Cloudflare R2 / Backblaze B2 via `rclone`.
 - Keep 30 days; **test restore monthly**.
 - Document the restore steps; store credentials off-box.
@@ -376,4 +368,4 @@ No optimization in this doc may change a behavior the brief requires. The rules 
 - **Disabled days keep their notes.** `disabledDays` blocks booking for the date; the owner note is visible to players, admins, and Super-Admins. Calendar/disable saves invalidate every related cache tag.
 - **Booking UI keeps its spec.** Date strip (7-day window, Super-Admin controlled), per-court blocks, grid/list view toggle, 3-hour timeline rows, red current-time marker, hatched past cells, blue-outline available cells — CSS performance work (`content-visibility`, `contain`, `IntersectionObserver`, animations) must never alter layout, selection, or `aria-live` announcements.
 - **PWA never interrupts money.** Service-worker updates, offline fallbacks, and precaching never touch `/api/*` and never force-reload during a hold, checkout, or payment.
-- **Uploads never break content.** Sport-card and public-page images survive the ImageKit → Caddy migration via `lib/media.js`; orphan cleanup respects soft-delete and active references.
+- **Uploads never break content.** Sport-card and public-page images survive the local media migration via `lib/media.js`; orphan cleanup respects soft-delete and active references.

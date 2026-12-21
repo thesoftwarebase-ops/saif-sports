@@ -34,7 +34,6 @@ import {
 } from 'lucide-react'
 import { Reveal } from '@/components/ui/reveal'
 import { AssetImage } from '@/components/ui/asset-image'
-import { videoPoster } from '@/lib/asset-url.js'
 
 export interface EventsVideo {
   id: string
@@ -692,7 +691,6 @@ function MediaViewer({
               autoPlay
               playsInline
               preload="metadata"
-              poster={videoPoster(currentVideo.src, { width: 720 })}
               onTimeUpdate={(event) => capPlayback(event.currentTarget)}
               onLoadedMetadata={(event) => capPlayback(event.currentTarget)}
               onPlay={(event) => capPlayback(event.currentTarget)}

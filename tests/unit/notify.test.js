@@ -44,7 +44,7 @@ describe('sendBookingConfirmation', () => {
 
 describe('live WhatsApp booking confirmations', () => {
   beforeEach(() => {
-    integrationSettings.modes = { payments: 'mock', notifications: 'live', media: 'live', email: 'live' }
+    integrationSettings.modes = { payments: 'mock', notifications: 'live', email: 'live' }
     integrationSettings.notifications = {
       token: 'token',
       phoneId: 'phone_1',

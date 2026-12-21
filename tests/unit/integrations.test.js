@@ -23,7 +23,6 @@ function resetStore() {
   delete integrationSettings.modes
   integrationSettings.payments = {}
   integrationSettings.notifications = {}
-  integrationSettings.media = {}
   integrationSettings.email = {}
   integrationSettings.updatedAt = null
   integrationSettings.updatedBy = null
@@ -32,7 +31,6 @@ function resetStore() {
 const requiredLiveKeys = [
   ['payments', { keyId: 'rzp_test_key', keySecret: 'rzp_test_secret', webhookSecret: 'rzp_test_hook' }],
   ['notifications', { adminPhone: '+919999999999', token: 'wa_token', phoneId: 'wa_phone' }],
-  ['media', { privateKey: 'ik_private', urlEndpoint: 'https://ik.imagekit.io/saif' }],
   ['email', { accessKey: 'w3f_key' }],
 ]
 
@@ -119,17 +117,17 @@ describe('integration settings', () => {
 
   it('clears a saved secret only when clearSecrets names it', async () => {
     await saveIntegrationSection({
-      section: 'media',
-      values: { privateKey: 'ik_private' },
+      section: 'payments',
+      values: { keySecret: 'rzp_test_secret' },
       actor: 'test',
     })
     await saveIntegrationSection({
-      section: 'media',
-      values: { publicKey: 'ik_public', clearSecrets: ['privateKey'] },
+      section: 'payments',
+      values: { keyId: 'rzp_test_key', clearSecrets: ['keySecret'] },
       actor: 'test',
     })
     const view = await getIntegrationAdminView()
-    expect(view.media.privateKey).toEqual({ set: false, source: 'none', value: '' })
+    expect(view.payments.keySecret).toEqual({ set: false, source: 'none', value: '' })
   })
 })
 
@@ -140,8 +138,6 @@ describe('provider keys are database-only', () => {
     RAZORPAY_WEBHOOK_SECRET: 'env-hook-should-be-ignored',
     WHATSAPP_TOKEN: 'env-wa-token-should-be-ignored',
     WHATSAPP_PHONE_ID: 'env-wa-phone-should-be-ignored',
-    IMAGEKIT_PRIVATE_KEY: 'env-ik-private-should-be-ignored',
-    IMAGEKIT_URL_ENDPOINT: 'https://env.imagekit.io/ignored',
     WEB3FORMS_ACCESS_KEY: 'env-w3f-should-be-ignored',
   }
 
@@ -158,13 +154,10 @@ describe('provider keys are database-only', () => {
     expect(config.payments.webhookSecret).toBe('')
     expect(config.notifications.token).toBe('')
     expect(config.notifications.phoneId).toBe('')
-    expect(config.media.privateKey).toBe('')
-    expect(config.media.urlEndpoint).toBe('')
     expect(config.email.accessKey).toBe('')
 
     const view = await getIntegrationAdminView()
     expect(view.payments.keySecret.value).toBe('')
-    expect(view.media.privateKey.value).toBe('')
     expect(view.email.accessKey.value).toBe('')
   })
 })
@@ -190,8 +183,6 @@ describe('global mode', () => {
         'adminPhone',
         'token',
         'phoneId',
-        'privateKey',
-        'urlEndpoint',
         'accessKey',
       ]),
     )
@@ -207,12 +198,10 @@ describe('global mode', () => {
     expect(view.modes).toEqual({
       payments: 'live',
       notifications: 'live',
-      media: 'live',
       email: 'live',
     })
     expect(view.payments.provider).toBe('razorpay')
     expect(view.notifications.provider).toBe('whatsapp')
-    expect(view.media.provider).toBe('imagekit')
     expect(view.email.provider).toBe('web3forms')
 
     const back = await saveIntegrationMode({ mode: 'mock', actor: 'test' })
@@ -222,37 +211,30 @@ describe('global mode', () => {
     expect(after.modes).toEqual({
       payments: 'mock',
       notifications: 'mock',
-      media: 'live',
       email: 'live',
     })
-    expect(after.media.provider).toBe('imagekit')
     expect(after.email.provider).toBe('web3forms')
   })
 
-  it('keeps ImageKit and Web3Forms live while payments stay mock', async () => {
+  it('keeps Web3Forms live while payments stay mock', async () => {
     await fillLiveKeys()
-    const result = await saveIntegrationSectionMode({ section: 'media', mode: 'live', actor: 'test' })
+    const result = await saveIntegrationSectionMode({ section: 'email', mode: 'live', actor: 'test' })
     expect(result.ok).toBe(true)
     const view = await getIntegrationAdminView()
     expect(view.modes).toEqual({
       payments: 'mock',
       notifications: 'mock',
-      media: 'live',
       email: 'live',
     })
-    expect(view.media.provider).toBe('imagekit')
     expect(view.email.provider).toBe('web3forms')
     expect(view.payments.provider).toBe('mock')
     expect(view.notifications.provider).toBe('mock')
   })
 
-  it('refuses to put ImageKit or Web3Forms back on mock', async () => {
-    const media = await saveIntegrationSectionMode({ section: 'media', mode: 'mock', actor: 'test' })
-    expect(media).toEqual({ ok: false, code: 'live-only' })
+  it('refuses to put Web3Forms back on mock', async () => {
     const email = await saveIntegrationSectionMode({ section: 'email', mode: 'mock', actor: 'test' })
     expect(email).toEqual({ ok: false, code: 'live-only' })
     const view = await getIntegrationAdminView()
-    expect(view.modes.media).toBe('live')
     expect(view.modes.email).toBe('live')
   })
 

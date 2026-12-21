@@ -18,7 +18,6 @@ import {
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
 import { AssetImage } from '@/components/ui/asset-image'
-import { videoPoster } from '@/lib/asset-url.js'
 import {
   AccentLine,
   AddButton,
@@ -978,7 +977,6 @@ export function AboutConfigEditor({ initial, copy }: { initial: AboutConfig; cop
                 <video
                   controls
                   preload="none"
-                  poster={videoPoster(video.video.src, { width: 480 })}
                   src={video.video.src}
                   className="mt-2 max-h-32 w-full rounded-lg bg-black/40 ring-1 ring-white/10"
                 />

@@ -11,7 +11,6 @@ function resetStore() {
   delete integrationSettings.modes
   integrationSettings.payments = {}
   integrationSettings.notifications = {}
-  integrationSettings.media = {}
   integrationSettings.email = {}
 }
 
@@ -165,28 +164,6 @@ describe('structured integration tests', () => {
     expect(result.ok).toBe(false)
     expect(result.code).toBe('webhook-signature')
     expect(result.checks.find((c) => c.id === 'webhook-probe').level).toBe('fail')
-  })
-
-  it('checks ImageKit auth and the public endpoint before saving', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url, init) => {
-        if (String(url).includes('api.imagekit.io')) return response({ body: [] })
-        if (String(url).includes('ik.imagekit.io') && init?.method === 'HEAD') return response({ status: 404 })
-        throw new Error(`unexpected fetch ${url}`)
-      }),
-    )
-    const result = await testIntegration('media', {
-      values: {
-        privateKey: 'unsaved-private',
-        publicKey: 'public-unsaved',
-        urlEndpoint: 'https://ik.imagekit.io/example',
-      },
-    })
-    expect(result.ok).toBe(true)
-    expect(result.checks.find((c) => c.id === 'auth')).toMatchObject({ level: 'ok' })
-    expect(result.checks.find((c) => c.id === 'endpoint-reach')).toMatchObject({ level: 'ok' })
-    expect(integrationSettings.media).toEqual({})
   })
 
   it('checks WhatsApp templates when a WABA id is present', async () => {

@@ -5,7 +5,6 @@ import {
   Check,
   Copy,
   CreditCard,
-  Image as ImageIcon,
   Loader2,
   Mail,
   MessageCircle,
@@ -15,7 +14,7 @@ import {
 } from 'lucide-react'
 import { authedFetch } from '@/components/lib/authed-fetch'
 
-export type IntegrationSection = 'payments' | 'notifications' | 'media' | 'email'
+export type IntegrationSection = 'payments' | 'notifications' | 'email'
 type Source = 'saved' | 'env' | 'none'
 
 export interface SecretState {
@@ -50,12 +49,6 @@ export interface IntegrationView {
     confirmationTemplate: string
     templateLanguage: string
     otpExpiryMinutes: number
-  }
-  media: {
-    provider: string
-    publicKey: string
-    privateKey: SecretState
-    urlEndpoint: string
   }
   email: {
     provider: 'mock' | 'web3forms'
@@ -127,9 +120,6 @@ export interface IntegrationsCopy {
     confirmationTemplate: string
     templateLanguage: string
     otpExpiry: string
-    publicKey: string
-    privateKey: string
-    urlEndpoint: string
     accessKey: string
     toEmail: string
   }
@@ -171,12 +161,6 @@ type FormState = {
     otpExpiryMinutes: string
     clear: string[]
   }
-  media: {
-    publicKey: string
-    privateKey: string
-    urlEndpoint: string
-    clear: string[]
-  }
   email: {
     accessKey: string
     toEmail: string
@@ -202,12 +186,6 @@ function formsFromView(view: IntegrationView): FormState {
       confirmationTemplate: view.notifications.confirmationTemplate,
       templateLanguage: view.notifications.templateLanguage,
       otpExpiryMinutes: String(view.notifications.otpExpiryMinutes),
-      clear: [],
-    },
-    media: {
-      publicKey: view.media.publicKey,
-      privateKey: view.media.privateKey.value,
-      urlEndpoint: view.media.urlEndpoint,
       clear: [],
     },
     email: {
@@ -377,7 +355,6 @@ export function IntegrationsForm({
       [
         { id: 'payments' as const, icon: CreditCard },
         { id: 'notifications' as const, icon: MessageCircle },
-        { id: 'media' as const, icon: ImageIcon },
         { id: 'email' as const, icon: Mail },
       ] satisfies Array<{ id: IntegrationSection; icon: typeof CreditCard }>,
     [],
@@ -430,14 +407,6 @@ export function IntegrationsForm({
         confirmationTemplate: form.confirmationTemplate,
         templateLanguage: form.templateLanguage,
         otpExpiryMinutes: Number(form.otpExpiryMinutes),
-        clearSecrets: form.clear,
-      }
-    } else if (section === 'media') {
-      const form = forms.media
-      values = {
-        publicKey: form.publicKey,
-        privateKey: form.privateKey || undefined,
-        urlEndpoint: form.urlEndpoint,
         clearSecrets: form.clear,
       }
     } else {
@@ -510,15 +479,6 @@ export function IntegrationsForm({
         otpTemplate: form.otpTemplate,
         confirmationTemplate: form.confirmationTemplate,
         templateLanguage: form.templateLanguage,
-        clearSecrets: form.clear,
-      }
-    }
-    if (section === 'media') {
-      const form = forms.media
-      return {
-        publicKey: form.publicKey,
-        privateKey: form.privateKey || undefined,
-        urlEndpoint: form.urlEndpoint,
         clearSecrets: form.clear,
       }
     }
@@ -687,14 +647,12 @@ export function IntegrationsForm({
   const fields = copy.fields
   const payments = forms.payments
   const notifications = forms.notifications
-  const media = forms.media
   const email = forms.email
   const savedAt = view.updatedAtLabel ?? copy.never
-  const secretState = (key: 'keySecret' | 'webhookSecret' | 'token' | 'privateKey' | 'accessKey') => {
+  const secretState = (key: 'keySecret' | 'webhookSecret' | 'token' | 'accessKey') => {
     if (key === 'keySecret') return view.payments.keySecret
     if (key === 'webhookSecret') return view.payments.webhookSecret
     if (key === 'token') return view.notifications.token
-    if (key === 'privateKey') return view.media.privateKey
     return view.email.accessKey
   }
 
@@ -721,7 +679,7 @@ export function IntegrationsForm({
             </span>
             {modeBusy && <Loader2 aria-hidden className="h-4 w-4 animate-spin text-white/40" />}
           </div>
-          {active === 'media' || active === 'email' ? (
+          {active === 'email' ? (
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.08em] text-emerald-200 ring-1 ring-emerald-400/30">
                 <ShieldCheck aria-hidden className="h-3 w-3" />
@@ -753,7 +711,7 @@ export function IntegrationsForm({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-1 border-b border-white/[0.07] p-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1 border-b border-white/[0.07] p-2 sm:grid-cols-3">
         {tabs.map(({ id, icon: Icon }) => {
           const on = id === active
           return (
@@ -883,33 +841,6 @@ export function IntegrationsForm({
               onChange={(value) => setForm('notifications', { otpExpiryMinutes: value })}
               type="number"
             />
-          </div>
-        )}
-
-        {active === 'media' && (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <TextField
-              label={fields.publicKey}
-              value={media.publicKey}
-              onChange={(value) => setForm('media', { publicKey: value })}
-            />
-            <SecretField
-              label={fields.privateKey}
-              value={media.privateKey}
-              onChange={(value) => setSecret('media', 'privateKey', value)}
-              state={secretState('privateKey')}
-              copy={copy}
-              clearPending={media.clear.includes('privateKey')}
-              onToggleClear={() => toggleClear('media', 'privateKey')}
-            />
-            <div className="sm:col-span-2">
-              <TextField
-                label={fields.urlEndpoint}
-                value={media.urlEndpoint}
-                onChange={(value) => setForm('media', { urlEndpoint: value })}
-                placeholder="https://ik.imagekit.io/..."
-              />
-            </div>
           </div>
         )}
 

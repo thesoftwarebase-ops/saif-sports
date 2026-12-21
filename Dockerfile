@@ -24,13 +24,11 @@ ENV PORT=3000
 RUN apk add --no-cache su-exec \
   && addgroup -S nodejs && adduser -S nextjs -G nodejs \
   && mkdir -p /app/uploads && chown nextjs:nodejs /app/uploads
-# Local media volume + ImageKit -> local migration & orphan cleanup scripts
-# (run inside the container: `node scripts/migrate-media.mjs [--apply]`,
-#  `node scripts/cleanup-media.mjs [--delete]`).
+# Local media volume + orphan cleanup script
+# (run inside the container: `node scripts/cleanup-media.mjs [--delete]`).
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/scripts/migrate-media.mjs ./scripts/migrate-media.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/cleanup-media.mjs ./scripts/cleanup-media.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/lib/local-media.js ./lib/local-media.js
 # Entrypoint repairs the mounted uploads-volume ownership, then drops to nextjs.

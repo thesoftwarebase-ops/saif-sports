@@ -92,6 +92,31 @@ describe('cleanupReplacedMedia', () => {
     await expect(fs.access(shared)).resolves.toBeUndefined()
   })
 
+  it('keeps shared variants when a fixed-name logo changes extension', async () => {
+    const oldLogo = await put('saif-sports/branding/brand-logo.png')
+    const newLogo = await put('saif-sports/branding/brand-logo.jpg')
+    const variants = []
+    for (const width of [400, 800, 1200]) {
+      variants.push(await put(`saif-sports/branding/brand-logo-${width}.webp`, `variant-${width}`))
+    }
+    state.docs = {
+      siteContent: [],
+      sports: [],
+      settings: [{ _id: 'site', logoUrl: '/media/saif-sports/branding/brand-logo.jpg?v=2' }],
+    }
+
+    const removed = await cleanupReplacedMedia({
+      logoUrl: '/media/saif-sports/branding/brand-logo.png?v=1',
+    })
+
+    expect(removed).toEqual(['saif-sports/branding/brand-logo.png'])
+    await expect(fs.access(oldLogo)).rejects.toThrow()
+    await expect(fs.access(newLogo)).resolves.toBeUndefined()
+    for (const variant of variants) {
+      await expect(fs.access(variant)).resolves.toBeUndefined()
+    }
+  })
+
   it('does nothing in mock mode or when the database is unavailable', async () => {
     const file = await put('saif-sports/test/abandoned.png')
     process.env.DATA_PROVIDER = 'mock'

@@ -3,7 +3,7 @@
 > Everything still to do before launch, in one place. `ROADMAP.md` stays the
 > build log and decision record; `STACK.md` and `resources/project-features.pdf`
 > stay the laws. Tick items here as they land, and record the completed work in
-> ROADMAP. Last updated: 2026-12-13.
+> ROADMAP. Last updated: 2026-12-21.
 
 ## 1. Owner decisions
 
@@ -39,21 +39,6 @@
   - [ ] One real ₹ payment end-to-end (UPI QR + card).
   - [ ] Verify webhook capture, receipt, pending balance and refund path.
   - [ ] Confirm the live QR renders at checkout.
-
-### ImageKit handover (client account)
-
-- **Status:** testing on the agency's shared account (`thesoftwarebase`).
-  The Saif library is **14 files / 9.16 MB**; delivery now uses transforms
-  and a derived video poster, and **no owner file was replaced or re-encoded**.
-- [ ] Create the client's ImageKit account (client email) and swap the
-      endpoint, public key and private key in Super-Admin → Settings.
-- [ ] Upload the 14 existing Saif files under the same paths, then rewrite
-      the absolute ImageKit URLs stored in `siteContent` and `sports`.
-- [ ] Turn on usage alerts (bandwidth 15 GB, storage 2.5 GB) on the client
-      account. The free plan is 20 GB / 3 GB; current Saif usage is tiny.
-- [ ] After the switch, verify a real upload from every console surface:
-      brand logo, sport cover, site image, event photo/video, hero video.
-- [ ] Re-measure home/about/events page weights on the client endpoint.
 
 ## 3. Code still to do
 
@@ -91,29 +76,33 @@
 
 ### 3.5 Optional hardening
 
-- [ ] Content-Security-Policy on Vercel. The other security headers ship as a
+- [ ] Content-Security-Policy. The other security headers ship as a
       fallback in `next.config.mjs`; CSP is the one still missing outside the
-      Caddy/VPS setup.
+      Caddy/Coolify proxy setup.
 
 ## 4. Ops / launch runbook
 
-- [ ] **Backup restore drill** — restore an Atlas snapshot into a scratch
-      database, boot the app against it, and verify bookings, orders, payments
-      and extra charges line up. Repeat monthly after launch.
+- [ ] **Backup restore drill** — restore the VPS MongoDB dump + uploads
+      backup into a scratch database/volume, boot the app against it, and
+      verify bookings, orders, payments, extra charges and media line up.
+      Repeat monthly after launch.
 - [ ] **Live-key verification** — one real payment, one real OTP, one booking
       confirmation to player + Admin, one refund path. See §2.
-- [ ] **Test-data cleanup ruling** — Atlas still holds the owner's own test
-      sales and the pre-launch demo/E2E accounts. Decide which rows stay, then
-      wipe the rest (bookings, orders, payments, extraCharges, manualIdem,
+- [ ] **Test-data cleanup ruling** — the database still holds the owner's own
+      test sales and the pre-launch demo/E2E accounts. Decide which rows stay,
+      then wipe the rest (bookings, orders, payments, extraCharges, manualIdem,
       users/admins, refreshTokens, auditLogs as agreed).
 - [ ] **Real-device smoke** — iOS Safari + Android Chrome: register, login,
       book, pay, pending payment, admin counter booking, cancel.
-- [ ] **Uptime alerts** (RAM > 85%, disk > 80%, CPU > 90%) — deferred with the
-      VPS move; confirm what Vercel already reports in the meantime.
+- [ ] **Uptime alerts** (RAM > 85%, disk > 80%, CPU > 90%) — set up an
+      external uptime monitor + small alert script on the VPS.
 
 ## 5. Explicitly out of scope for now
 
 - **Reschedule** — dropped by owner ruling (2026-12-08).
-- **VPS migration** (Atlas + ImageKit → Hostinger) — separate plan, later.
+- **VPS migration** (Atlas → Hostinger) — completed 2026-12-21 for database +
+  self-hosted media (Atlas kept frozen as cold backup). Remaining: switch the
+  Razorpay webhook URL to the VPS app URL when live payments are enabled, and
+  point the custom domain when purchased.
 - **Per-sport / per-Admin RBAC scope** — the brief forbids it.
 - **Offers / discounts** — the brief forbids them.

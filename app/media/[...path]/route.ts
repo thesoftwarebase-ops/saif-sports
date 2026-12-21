@@ -5,7 +5,7 @@ import { contentTypeFor, parseRangeHeader, resolveMediaFile } from '@/lib/local-
 
 /*
  * GET/HEAD /media/<path> — serves owner uploads from the VPS uploads volume
- * (`/app/uploads`, Phase 2 local media). Read-only:
+ * (`/app/uploads`). Read-only:
  * - path segments are validated (no traversal, no dotfiles, no symlinks)
  * - Range requests (video seeking) return 206 + Content-Range; bad ranges 416
  * - uploads/migration stamp URLs with `?v=`, so responses cache immutably

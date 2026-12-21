@@ -6,8 +6,9 @@ import { cookies } from 'next/headers'
  *
  * No secret crosses back to the browser. The response carries a code plus
  * a short provider message (`http-401`, `missing-keys`, `network`). Payments,
- * WhatsApp and Media are read-only checks; Email sends one test message
- * through Web3Forms so the saved access key can be verified end-to-end.
+ * WhatsApp and Email are read-only checks; the settings screen sends one real
+ * Email test message through Web3Forms so the saved access key can be
+ * verified end-to-end.
  */
 
 const WINDOW_MS = 60 * 60 * 1000
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
   }
   const payload = body as { section?: unknown; values?: unknown }
   const section = payload.section
-  if (section !== 'payments' && section !== 'notifications' && section !== 'media' && section !== 'email') {
+  if (section !== 'payments' && section !== 'notifications' && section !== 'email') {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
   // The screen can test the values currently typed, before saving. Only

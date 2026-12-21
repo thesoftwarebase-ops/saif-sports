@@ -27,8 +27,8 @@ describe('navbar config schema', () => {
     expect(navbarConfigInputSchema.safeParse(base).success).toBe(true)
   })
 
-  it('accepts an ImageKit URL and a mock data URL for the logo', () => {
-    expect(navbarConfigInputSchema.safeParse({ ...base, logoUrl: 'https://ik.imagekit.io/x/logo.webp' }).success).toBe(true)
+  it('accepts an external https URL and a mock data URL for the logo', () => {
+    expect(navbarConfigInputSchema.safeParse({ ...base, logoUrl: 'https://cdn.example.com/logo.webp' }).success).toBe(true)
     expect(navbarConfigInputSchema.safeParse({ ...base, logoUrl: 'data:image/webp;base64,AAAA' }).success).toBe(true)
   })
 

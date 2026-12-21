@@ -24,7 +24,7 @@ import {
 import { authedFetch } from '@/components/lib/authed-fetch'
 import { toast } from '@/components/ui/toaster'
 import { AssetImage } from '@/components/ui/asset-image'
-import { assetUrl, videoPoster } from '@/lib/asset-url.js'
+import { assetUrl } from '@/lib/asset-url.js'
 
 export interface HomeSlide {
   id: string
@@ -168,7 +168,6 @@ type HomeCopyKey =
   | 'videoHint'
   | 'videoInvalidLabel'
   | 'videoTooLargeLabel'
-  | 'videoLiveOnlyLabel'
   | 'noItemsLabel'
   | 'quoteLimitLabel'
   | 'slidesHint'
@@ -936,10 +935,7 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
       const data = await res.json().catch(() => null)
       if (!res.ok || !data?.url) {
         toast.show({
-          title:
-            data?.code === 'media-live-required'
-              ? copy.home.videoLiveOnlyLabel
-              : copy.home.uploadFailedLabel,
+          title: copy.home.uploadFailedLabel,
           body: copy.home.videoHint,
           tone: 'error',
         })
@@ -1185,9 +1181,7 @@ export function HomeConfigEditor({ initial, copy }: { initial: HomeConfig; copy:
                         controls
                         preload="none"
                         poster={
-                          slide.poster
-                            ? assetUrl(slide.poster, { width: 480, quality: 75 })
-                            : videoPoster(slide.videoMp4 ?? slide.videoWebm ?? '', { width: 480 })
+                          slide.poster ? assetUrl(slide.poster, { width: 480 }) : undefined
                         }
                         src={slide.videoMp4 ?? slide.videoWebm ?? undefined}
                         className="max-h-44 w-full rounded-xl bg-black/40 ring-1 ring-white/10"

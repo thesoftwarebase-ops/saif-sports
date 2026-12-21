@@ -144,7 +144,7 @@ async function shrinkLogo(file: File) {
     return { blob, name: 'brand-logo.webp' }
   } catch {
     // Browser cannot decode this format (HEIC, TIFF…): send the original
-    // bytes and let sharp/ImageKit handle it.
+    // bytes and let sharp handle it.
     return { blob: file, name: file.name }
   }
 }

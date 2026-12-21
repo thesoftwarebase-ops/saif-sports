@@ -5,7 +5,6 @@ export const integrationSettings = {
   mode: 'mock',
   payments: {},
   notifications: {},
-  media: {},
   email: {},
   updatedAt: null,
   updatedBy: null,

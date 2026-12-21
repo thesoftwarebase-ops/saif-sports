@@ -150,17 +150,6 @@ export const integrationSaveSchema = z.discriminatedUnion('section', [
       .strict(),
   }),
   z.object({
-    section: z.literal('media'),
-    values: z
-      .object({
-        publicKey: z.string().trim().max(300).optional(),
-        privateKey: z.string().max(500).optional(),
-        urlEndpoint: z.string().trim().max(500).optional(),
-        clearSecrets: z.array(z.enum(['privateKey'])).max(1).optional(),
-      })
-      .strict(),
-  }),
-  z.object({
     section: z.literal('email'),
     values: z
       .object({
@@ -1629,7 +1618,6 @@ export const uiSchema = z.object({
         videoHint: z.string().max(200),
         videoInvalidLabel: z.string().max(200),
         videoTooLargeLabel: z.string().max(200),
-        videoLiveOnlyLabel: z.string().max(200),
         noItemsLabel: z.string().max(100),
         quoteLimitLabel: z.string().max(100),
         slidesHint: z.string().max(300),
@@ -2044,13 +2032,11 @@ export const uiSchema = z.object({
       tabs: z.object({
         payments: z.string().max(50),
         notifications: z.string().max(50),
-        media: z.string().max(50),
         email: z.string().max(50),
       }),
       sections: z.object({
         payments: z.object({ title: z.string().max(100), body: z.string().max(300) }),
         notifications: z.object({ title: z.string().max(100), body: z.string().max(300) }),
-        media: z.object({ title: z.string().max(100), body: z.string().max(300) }),
         email: z.object({ title: z.string().max(100), body: z.string().max(300) }),
       }),
       fields: z.object({
@@ -2065,9 +2051,6 @@ export const uiSchema = z.object({
         confirmationTemplate: z.string().max(100),
         templateLanguage: z.string().max(100),
         otpExpiry: z.string().max(100),
-        publicKey: z.string().max(100),
-        privateKey: z.string().max(100),
-        urlEndpoint: z.string().max(100),
         accessKey: z.string().max(100),
         toEmail: z.string().max(100),
       }),
