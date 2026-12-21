@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { homeConfigInputSchema, homeHeroSchema } from '@/data/schemas'
 import { homeHero, homeSections } from '@/data/mock/pages/home.js'
 import { testimonials } from '@/data/mock/pages/testimonials.js'
-import { MAX_VIDEO_BYTES, normalizeMime, validateUpload } from '@/lib/media.js'
+import { MAX_VIDEO_BYTES, normalizeMime, uploadStamp, validateUpload } from '@/lib/media.js'
 
 const base = () => ({
   hero: { ...homeHero },
@@ -53,5 +53,13 @@ describe('media upload formats', () => {
         kind: 'video',
       }).ok,
     ).toBe(false)
+  })
+
+  it('stamps upload names with milliseconds so same-second uploads stay distinct', () => {
+    const first = uploadStamp(new Date('2026-12-21T14:41:42.001Z'))
+    const second = uploadStamp(new Date('2026-12-21T14:41:42.900Z'))
+    expect(first).toBe('20261221144142001')
+    expect(second).toBe('20261221144142900')
+    expect(first).not.toBe(second)
   })
 })
