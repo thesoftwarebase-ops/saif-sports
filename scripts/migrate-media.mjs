@@ -34,8 +34,9 @@ import {
 } from '../lib/local-media.js'
 
 // mongodb is CommonJS; destructure the default export so named ESM imports
-// (EJSON in particular) work on every Node 22 build.
-const { EJSON, MongoClient } = mongodb
+// work on every Node 22 build. EJSON lives on the BSON namespace in driver v7.
+const { BSON, MongoClient } = mongodb
+const EJSON = BSON?.EJSON
 
 const APPLY = process.argv.includes('--apply')
 const RUN_STAMP = String(Date.now())
@@ -113,6 +114,10 @@ function fail(msg) {
 async function main() {
   if (!uri) {
     fail('MONGODB_URI is not set.')
+    return
+  }
+  if (APPLY && typeof EJSON?.stringify !== 'function') {
+    fail('mongodb driver is missing BSON.EJSON; cannot write the backup safely.')
     return
   }
 
