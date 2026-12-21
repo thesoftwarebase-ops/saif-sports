@@ -93,11 +93,13 @@ export async function PATCH(request: Request) {
     address: data.address,
     socials: data.socials,
   }
+  let oldDoc: unknown = null
 
   try {
     if (process.env.DATA_PROVIDER === 'atlas') {
       const { getDb } = await import('@/lib/db.js')
       const db = await getDb()
+      oldDoc = await db.collection('settings').findOne({ _id: 'site' })
       const result = await db.collection('settings').bulkWrite([
         {
           updateOne: {
@@ -147,6 +149,9 @@ export async function PATCH(request: Request) {
   // HTML must be rebuilt before the next visitor sees the new copy.
   const { revalidatePath } = await import('next/cache')
   revalidatePath('/', 'layout')
+
+  const { cleanupReplacedMedia } = await import('@/lib/media-cleanup.js')
+  await cleanupReplacedMedia(oldDoc)
 
   const { logAudit } = await import('@/lib/audit.js')
   await logAudit({ actor: session.id, action: 'site-config.footer', target: 'footer' })

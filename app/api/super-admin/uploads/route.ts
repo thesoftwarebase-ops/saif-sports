@@ -1,10 +1,16 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
-import { validateUpload, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES } from '@/lib/media.js'
+import {
+  validateUpload,
+  localMediaEnabled,
+  MAX_UPLOAD_BYTES,
+  MAX_VIDEO_BYTES,
+} from '@/lib/media.js'
 
 /*
  * Staff cover uploads — super-admin only (same gate as sports CRUD).
- * Multipart file → ImageKit CDN URL, stored organized:
+ * Multipart file → ImageKit CDN URL (or local `/media/*` URL when
+ * MEDIA_PROVIDER=local), stored organized:
  * sport covers land in /saif-sports/sports as sport-NN-<stamp>.<ext>,
  * NN being the next catalog number so the library stays sequential.
  */
@@ -92,7 +98,7 @@ export async function POST(request: Request) {
   if (isVideoUpload) {
     const { getIntegrationConfig } = await import('@/lib/integrations.js')
     const integration = await getIntegrationConfig()
-    if (integration.media.provider !== 'imagekit') {
+    if (!localMediaEnabled() && integration.media.provider !== 'imagekit') {
       return NextResponse.json({ ok: false, code: 'media-live-required' }, { status: 422 })
     }
   }
@@ -199,9 +205,12 @@ export async function POST(request: Request) {
       fixedName: isBrandLogo ? 'brand-logo' : null,
     })
     // Mock mode has no CDN: keep a compact data URL so local previews and the
-    // public page still show the uploaded media. Live mode uses ImageKit.
+    // public page still show the uploaded media. Local `/media/*` uploads and
+    // ImageKit live mode return real URLs.
     const url =
-      (isBrandLogo || isSiteImage || isSportCover) && saved.url.startsWith('/media/')
+      !saved.local &&
+      (isBrandLogo || isSiteImage || isSportCover) &&
+      saved.url.startsWith('/media/')
         ? `data:${mime};base64,${bytes.toString('base64')}`
         : saved.url
     const { logAudit } = await import('@/lib/audit.js')

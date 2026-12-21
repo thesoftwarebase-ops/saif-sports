@@ -9,7 +9,9 @@ import { Closer } from '@/components/home/closer'
 // Public home: brand advertising only. No prices, no slots —
 // those live inside the dashboard after login.
 // Thin composer: fetches once via site.js, sections render the data.
-export const revalidate = 3600
+// Rendered per request so DB-backed content, admin saves and the one-time
+// media URL migration are reflected immediately (no build-time mock HTML).
+export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
   const [{ hero, slideSeconds, sections }, testimonials, settings, ui] = await Promise.all([

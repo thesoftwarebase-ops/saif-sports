@@ -23,6 +23,8 @@
     "test:e2e": "playwright test",
     "test:race": "k6 run tests/k6/same-slot-race.js",
     "migrate": "node scripts/migrate.cjs",
+    "migrate:media": "node scripts/migrate-media.mjs",
+    "media:cleanup": "node scripts/cleanup-media.mjs",
     "main-admin": "node scripts/main-admin.cjs",
     "analyze": "ANALYZE=true next build"
   },

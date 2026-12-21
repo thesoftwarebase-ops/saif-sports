@@ -165,10 +165,12 @@ export async function PATCH(request: Request) {
     peakPricePaise: parsed.data.peakPricePaise,
   }
 
+  let oldDoc: unknown = null
   if (process.env.DATA_PROVIDER === 'atlas') {
     try {
       const { getDb } = await import('@/lib/db')
       const db = await getDb()
+      oldDoc = await db.collection('sports').findOne({ slug: parsed.data.slug })
       const updated = await db.collection('sports').updateOne({ slug: parsed.data.slug }, { $set: patch })
       if (updated.matchedCount === 0) {
         return NextResponse.json({ ok: false, code: 'no-sport' }, { status: 404 })
@@ -184,6 +186,9 @@ export async function PATCH(request: Request) {
     }
     Object.assign(row, patch)
   }
+
+  const { cleanupReplacedMedia } = await import('@/lib/media-cleanup.js')
+  await cleanupReplacedMedia(oldDoc)
 
   const { logAudit } = await import('@/lib/audit.js')
   await logAudit({ actor: gate.session.id, action: 'sports.edit', target: parsed.data.slug })
@@ -211,6 +216,7 @@ export async function DELETE(request: Request) {
   if (typeof slug !== 'string' || !slug) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
+  let oldDoc: unknown = null
 
   if (process.env.DATA_PROVIDER === 'atlas') {
     try {
@@ -225,6 +231,7 @@ export async function DELETE(request: Request) {
       if (live) {
         return NextResponse.json({ ok: false, code: 'has-bookings' }, { status: 409 })
       }
+      oldDoc = await db.collection('sports').findOne({ slug })
       const removed = await db.collection('sports').deleteOne({ slug })
       if (removed.deletedCount === 0) {
         return NextResponse.json({ ok: false, code: 'no-sport' }, { status: 404 })
@@ -257,6 +264,9 @@ export async function DELETE(request: Request) {
     slotPrices.length = 0
     slotPrices.push(...keptPrices)
   }
+
+  const { cleanupReplacedMedia } = await import('@/lib/media-cleanup.js')
+  await cleanupReplacedMedia(oldDoc)
 
   const { logAudit } = await import('@/lib/audit.js')
   await logAudit({ actor: gate.session.id, action: 'sports.remove', target: slug })

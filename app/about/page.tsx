@@ -6,7 +6,8 @@ import { AboutFaq } from '@/components/about/about-faq'
 import { CloserCta } from '@/components/closer-cta'
 
 // Public About page: brand advertising only. No prices, no slots.
-export const revalidate = 3600
+// Rendered per request so DB-backed content and local media URLs stay current.
+export const dynamic = 'force-dynamic'
 
 export default async function AboutPage() {
   const [{ hero, video, owner, faq, closer }, ui] = await Promise.all([

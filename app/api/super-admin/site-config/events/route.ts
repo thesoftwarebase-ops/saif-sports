@@ -68,11 +68,13 @@ export async function PATCH(request: Request) {
   const parsed = eventsPageSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   const data = parsed.data
+  let oldDoc: unknown = null
 
   try {
     if (process.env.DATA_PROVIDER === 'atlas') {
       const { getDb } = await import('@/lib/db.js')
       const db = await getDb()
+      oldDoc = await db.collection('siteContent').findOne({ slug: 'events-page' })
       await db.collection('siteContent').updateOne(
         { slug: 'events-page' },
         { $set: { page: data, updatedAt: new Date() } },
@@ -88,6 +90,9 @@ export async function PATCH(request: Request) {
 
   const { revalidatePath } = await import('next/cache')
   revalidatePath('/events')
+
+  const { cleanupReplacedMedia } = await import('@/lib/media-cleanup.js')
+  await cleanupReplacedMedia(oldDoc)
 
   const { logAudit } = await import('@/lib/audit.js')
   await logAudit({ actor: session.id, action: 'site-config.events', target: 'events' })

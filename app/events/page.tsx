@@ -7,7 +7,8 @@ import { Reveal } from '@/components/ui/reveal'
 
 // Public Events page: hire banner, conditional galleries (empty sections
 // show the honest line), shared CTA. No booking action, per the brief.
-export const revalidate = 3600
+// Rendered per request so DB-backed content and local media URLs stay current.
+export const dynamic = 'force-dynamic'
 
 export default async function EventsPage() {
   const page = await getEventsPage()

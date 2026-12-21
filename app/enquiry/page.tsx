@@ -6,7 +6,8 @@ import { Reveal } from '@/components/ui/reveal'
 
 // Public Enquiry page: socials + venue rail on the left, the saving form
 // on the right. No closing CTA — form pages end in the form, per the brief.
-export const revalidate = 3600
+// Rendered per request so DB-backed content and integration keys stay current.
+export const dynamic = 'force-dynamic'
 
 export default async function EnquiryPage() {
   const [page, ui, integrations] = await Promise.all([
