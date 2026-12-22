@@ -62,13 +62,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // client navigations swap instantly. The layout always mounts everything —
   // conditional mounting here would go stale on client-side transitions.
   return (
-    <html lang="en" className={jakarta.variable} suppressHydrationWarning>
+    <html lang="en" data-theme="light" className={jakarta.variable} suppressHydrationWarning>
       <head>
-        {/* Apply the saved theme before first paint. Light only when the
-            user explicitly chose it; dark is the default otherwise. */}
+        {/* Apply the saved theme before first paint. Light is the default;
+            only an explicit dark choice removes the attribute. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(localStorage.getItem('saif-theme')==='light'){document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();`,
+            __html: `(function(){try{if(localStorage.getItem('saif-theme')==='dark'){document.documentElement.removeAttribute('data-theme');}else{document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();`,
           }}
         />
       </head>

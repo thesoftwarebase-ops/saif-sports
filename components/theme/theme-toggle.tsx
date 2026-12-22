@@ -1,7 +1,7 @@
 'use client'
 
 /*
- * Theme toggle: binary dark (default) / light, persisted in localStorage
+ * Theme toggle: binary light (default) / dark, persisted in localStorage
  * under `saif-theme`. All mounted instances read and write the same
  * `data-theme` attribute on <html>; icon visibility is CSS-driven so the
  * SSR and client markup are identical (zero hydration mismatch).

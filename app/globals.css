@@ -46,8 +46,8 @@
   --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.06), 0 1px 3px 0 rgb(15 23 42 / 0.1);
 }
 
-/* Default theme: dark, always. Only an explicit user choice (data-theme="light")
-   switches to light. No OS auto-theme. */
+/* Theme: light is the default (layout renders data-theme="light"); an
+   explicit dark choice removes the attribute. No OS auto-theme. */
 :root {
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
