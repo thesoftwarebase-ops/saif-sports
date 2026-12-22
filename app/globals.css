@@ -61,8 +61,9 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  /* Semantic surfaces */
-  --color-canvas: #f4f7fd;
+  /* Semantic surfaces: the page canvas is pure white so the content side
+     matches the white sidebar; nested panels/cards keep soft gray tints. */
+  --color-canvas: #ffffff;
   --color-chrome: #ffffff;
   --color-panel: #f7f9fe;
   --color-elevated: #ffffff;
@@ -70,7 +71,7 @@
   --color-card-deep: #f1f5fb;
   --color-input: #ffffff;
   --color-sidebar-top: #ffffff;
-  --color-sidebar-bottom: #f4f7fd;
+  --color-sidebar-bottom: #ffffff;
   --color-veil: #eef2fb;
   --color-avatar-ring: #dbe3f0;
   --color-avatar-ring-2: #dbe3f0;
