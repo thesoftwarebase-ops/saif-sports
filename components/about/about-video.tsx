@@ -5,8 +5,9 @@
  * One self-contained component owns the whole section:
  *
  *   1. Copy column  — eyebrow, accent heading, body, red-tick checklist.
- *   2. VideoFrame   — portrait panel in a gradient ring, `preload="none"`
- *                     so the 4MB file never downloads until play.
+ *   2. VideoFrame   — portrait 9:16 panel in a gradient ring, local poster
+ *                     frame and `preload="none"` so the 4MB file never
+ *                     downloads until play and the frame never collapses.
  *   3. CenterPlay   — oversized play button over the paused frame.
  *   4. ControlBar   — play/pause pill, mute/unmute pill, elapsed/total
  *                     time, and a thin progress sweep.
@@ -25,6 +26,13 @@ import { Clock, Pause, Play, Volume2, VolumeX } from 'lucide-react'
 import { Reveal } from '@/components/ui/reveal'
 import { SectionEyebrow } from '@/components/ui/section-eyebrow'
 import { AccentHeading } from '@/components/ui/accent-heading'
+
+/**
+ * Poster frame captured from the portrait walkthrough (576x1024). ImageKit
+ * used to derive this on the CDN; local media has no thumbnail service, so
+ * the frame ships beside the default video and reserves its 9:16 box.
+ */
+const VIDEO_POSTER = '/videos/about/about-portrait-poster.webp'
 
 export interface AboutVideoSection {
   eyebrow: string
@@ -212,6 +220,7 @@ export function AboutVideo({ section }: { section: AboutVideoSection }) {
                   aria-label={section.videoLabel}
                   playsInline
                   preload="none"
+                  poster={VIDEO_POSTER}
                   onPlay={() => setPlaying(true)}
                   onPause={() => setPlaying(false)}
                   onEnded={() => setPlaying(false)}
@@ -220,7 +229,7 @@ export function AboutVideo({ section }: { section: AboutVideoSection }) {
                     const duration = e.currentTarget.duration
                     if (Number.isFinite(duration)) setTotal(duration)
                   }}
-                  className="h-auto max-h-[72svh] w-full object-contain"
+                  className="aspect-[9/16] h-auto max-h-[72svh] w-full object-contain"
                 />
                 {!playing && <CenterPlay label={section.playLabel} onPlay={togglePlay} />}
 
