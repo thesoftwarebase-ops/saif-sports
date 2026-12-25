@@ -3,10 +3,30 @@ import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft, Check, TriangleAlert, X } from 'lucide-react'
 import { PendingPayButton } from '@/components/pending/pending-pay-button'
-import { getClosures, getCourts, getOrderReceipt, getSports, getUi } from '@/data/site'
+import {
+  getClosures,
+  getCourts,
+  getExtraChargesByBookings,
+  getOrderReceipt,
+  getPaymentsByBookings,
+  getRefundsByBookings,
+  getSettings,
+  getSports,
+  getUi,
+} from '@/data/site'
 import { closureForBlock } from '@/lib/closures'
 
 export const dynamic = 'force-dynamic'
+
+function groupByBooking<T extends { bookingId: string }>(bookings: Array<{ id: string }>, rows: T[]): T[][] {
+  const byId = new Map<string, T[]>()
+  for (const row of rows) {
+    const list = byId.get(row.bookingId)
+    if (list) list.push(row)
+    else byId.set(row.bookingId, [row])
+  }
+  return bookings.map((b) => byId.get(b.id) ?? [])
+}
 
 function fmtDay(iso: string) {
   const [y, m, d] = iso.split('-').map(Number)
@@ -53,15 +73,21 @@ export default async function OrderPage({
   const { from } = await searchParams
   const backFilter = from === 'paid' || from === 'shut' || from === 'history' ? from : null
   const backHref = backFilter ? `/pending?filter=${backFilter}` : '/pending'
-  const { getSettings } = await import('@/data/site')
   const [ui, sports, receipt, settings] = await Promise.all([getUi(), getSports(), getOrderReceipt(orderId), getSettings()])
-  const { getCheckoutConfig } = await import('@/lib/payments.js')
-  const payment = await getCheckoutConfig()
-  const unpaidMinutes = settings.unpaidExpiryMinutes ?? 30
   if (!receipt || receipt.bookings.length === 0) notFound()
   if (receipt.bookings.some((b: { userPhone: string }) => b.userPhone !== session.user.phone)) notFound()
-
-  const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
+  const { getCheckoutConfig } = await import('@/lib/payments.js')
+  const unpaidMinutes = settings.unpaidExpiryMinutes ?? 30
+  const bookingIds = receipt.bookings.map((b: { id: string }) => b.id)
+  // One wave: checkout config, court names, closures and every money row.
+  const [payment, courtsBySport, closures, paymentRows, chargeRows, refundRows] = await Promise.all([
+    getCheckoutConfig(),
+    Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug))),
+    getClosures(),
+    getPaymentsByBookings(bookingIds),
+    getExtraChargesByBookings(bookingIds),
+    getRefundsByBookings(bookingIds),
+  ])
   const courtName = new Map<string, string>()
   const courtSport = new Map<string, string>()
   const sportName = new Map<string, string>()
@@ -72,22 +98,17 @@ export default async function OrderPage({
       courtSport.set(c.id, c.sportId ?? s.slug)
     }
   })
-  const { getPaymentsByBooking } = await import('@/data/site')
-  const paysByBooking = await Promise.all(receipt.bookings.map((b: { id: string }) => getPaymentsByBooking(b.id)))
-  const { getExtraChargesByBooking } = await import('@/data/site')
-  const chargesByBooking = await Promise.all(
-    receipt.bookings.map((b: { id: string }) => getExtraChargesByBooking(b.id)),
-  )
-  const { getRefundsByBooking } = await import('@/data/site')
-  const refundsByBooking = await Promise.all(receipt.bookings.map((b: { id: string }) => getRefundsByBooking(b.id)))
+  const paysByBooking = groupByBooking(receipt.bookings, paymentRows)
+  const chargesByBooking = groupByBooking(receipt.bookings, chargeRows)
+  const refundsByBooking = groupByBooking(receipt.bookings, refundRows)
   const firstCapturedByBooking = new Map()
   paysByBooking.forEach((pays, i) => {
     const bid = (receipt.bookings[i] as { id: string }).id
-    const first = (pays as Array<{ status: string; method: string; createdAt: string }>).filter((x) => x.status === 'captured').sort((x, y) => (x.createdAt < y.createdAt ? -1 : 1))[0]
+    const first = (pays as unknown as Array<{ status: string; method: string; createdAt: string }>).filter((x) => x.status === 'captured').sort((x, y) => (x.createdAt < y.createdAt ? -1 : 1))[0]
     if (first) firstCapturedByBooking.set(bid, first.method)
   })
   const refundLines = refundsByBooking.flatMap((list, i) =>
-    (list as Array<{ id: string; bookingId: string; amountPaise: number; method: string; note: string; createdAt: string; recordedBy: string }>).map((r) => {
+    (list as unknown as Array<{ id: string; bookingId: string; amountPaise: number; method: string; note: string; createdAt: string; recordedBy: string }>).map((r) => {
       const om = firstCapturedByBooking.get(r.bookingId) as string | undefined
       const orig = om === 'cash' ? 'Cash' : om === 'gpay' ? 'GPay' : om ? ui.money.onlineLabel : null
       const here = r.method === 'gpay' ? 'GPay' : 'Cash'
@@ -104,7 +125,7 @@ export default async function OrderPage({
     }),
   )
   const chargeLines = chargesByBooking.flatMap((list, i) =>
-    (list as Array<{ id: string; label: string; amountPaise: number; status: string; orderId?: string }>).map((c) => ({
+    (list as unknown as Array<{ id: string; label: string; amountPaise: number; status: string; orderId?: string }>).map((c) => ({
       ...c,
       bookingId: (receipt.bookings[i] as { id: string }).id,
     })),
@@ -112,7 +133,7 @@ export default async function OrderPage({
   const timeline = [
     ...paysByBooking.flatMap((pays, i) =>
       (
-        pays as Array<{
+        pays as unknown as Array<{
           id: string
           amountPaise: number
           status: string
@@ -186,13 +207,18 @@ export default async function OrderPage({
       kind ? ` · ${kind === 'advance' ? ui.dashboard.advanceLabel : o.balanceLabel}` : ''
     }`
   }
-  const closures = (await getClosures()) as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null; note: string }>
+  const closuresByDate = new Map<string, typeof closures>()
+  for (const c of closures as Array<{ date: string }>) {
+    const list = closuresByDate.get(c.date) ?? []
+    list.push(c as (typeof closures)[number])
+    closuresByDate.set(c.date, list)
+  }
   const shutByBooking = new Map<string, boolean>(
     (receipt.bookings as Array<{ id: string; sportSlug: string; courtId: string; date: string; slotStart: string; status: string }>).map((b) => [
       b.id,
       b.status !== 'refund-done' &&
         closureForBlock(
-          closures.filter((c) => c.date === b.date),
+          closuresByDate.get(b.date) ?? [],
           { sportId: courtSport.get(b.courtId) ?? b.sportSlug, courtId: b.courtId, start: b.slotStart },
         ) !== null,
     ]),

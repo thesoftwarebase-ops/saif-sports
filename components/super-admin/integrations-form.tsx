@@ -74,6 +74,14 @@ export interface IntegrationsCopy {
   savedTitle: string
   savedBody: string
   failedLabel: string
+  errMissingFields: string
+  errInvalid: string
+  errInvalidPhone: string
+  errInvalidTemplate: string
+  errInvalidTemplateLanguage: string
+  errInvalidOtpExpiry: string
+  errInvalidWebhookUrl: string
+  errInvalidEmail: string
   testLabel: string
   testingLabel: string
   testOkTitle: string
@@ -122,6 +130,25 @@ export interface IntegrationsCopy {
     otpExpiry: string
     accessKey: string
     toEmail: string
+  }
+  hints: {
+    adminPhone: string
+    token: string
+    phoneId: string
+    businessAccountId: string
+    otpTemplate: string
+    confirmationTemplate: string
+    templateLanguage: string
+    otpExpiry: string
+  }
+  placeholders: {
+    adminPhone: string
+    phoneId: string
+    businessAccountId: string
+    otpTemplate: string
+    confirmationTemplate: string
+    templateLanguage: string
+    otpExpiry: string
   }
 }
 
@@ -259,6 +286,7 @@ function TextField({
   value,
   onChange,
   placeholder,
+  hint,
   type = 'text',
   autoComplete,
 }: {
@@ -266,6 +294,7 @@ function TextField({
   value: string
   onChange: (value: string) => void
   placeholder?: string
+  hint?: string
   type?: string
   autoComplete?: string
 }) {
@@ -281,6 +310,7 @@ function TextField({
         suppressHydrationWarning
         className={inputClass}
       />
+      {hint && <p className="mt-1.5 text-[10px] font-semibold leading-snug text-white/35">{hint}</p>}
     </label>
   )
 }
@@ -293,6 +323,7 @@ function SecretField({
   copy,
   clearPending,
   onToggleClear,
+  hint,
 }: {
   label: string
   value: string
@@ -301,6 +332,7 @@ function SecretField({
   copy: IntegrationsCopy
   clearPending: boolean
   onToggleClear: () => void
+  hint?: string
 }) {
   return (
     <div>
@@ -329,6 +361,7 @@ function SecretField({
           {clearPending ? copy.clearPendingLabel : copy.clearLabel}
         </button>
       )}
+      {hint && <p className="mt-1.5 text-[10px] font-semibold leading-snug text-white/35">{hint}</p>}
     </div>
   )
 }
@@ -381,6 +414,39 @@ export function IntegrationsForm({
     setForm(section, { [key]: '', clear: next })
   }
 
+  const fieldLabel = (key: string): string => {
+    const labels = copy.fields as Record<string, string>
+    return labels[key] ?? key
+  }
+
+  const errorText = (data: { code?: unknown; fields?: unknown } | null): string => {
+    const code = typeof data?.code === 'string' ? data.code : ''
+    const list = Array.isArray(data?.fields) ? data.fields.map(String).filter(Boolean) : []
+    if (code === 'invalid-webhook-url') return copy.errInvalidWebhookUrl
+    if (code === 'invalid-phone') return copy.errInvalidPhone
+    if (code === 'invalid-template') return copy.errInvalidTemplate
+    if (code === 'invalid-template-language') return copy.errInvalidTemplateLanguage
+    if (code === 'invalid-otp-expiry') return copy.errInvalidOtpExpiry
+    if (code === 'invalid-email') return copy.errInvalidEmail
+    if (code === 'missing-keys') {
+      return list.length > 0 ? `${copy.errMissingFields}: ${list.map(fieldLabel).join(', ')}` : copy.errMissingFields
+    }
+    if (code === 'invalid') {
+      if (list.includes('adminPhone')) return copy.errInvalidPhone
+      if (list.includes('otpTemplate') || list.includes('confirmationTemplate')) return copy.errInvalidTemplate
+      if (list.includes('templateLanguage')) return copy.errInvalidTemplateLanguage
+      if (list.includes('otpExpiryMinutes')) return copy.errInvalidOtpExpiry
+      if (list.includes('webhookUrl')) return copy.errInvalidWebhookUrl
+      if (list.includes('toEmail')) return copy.errInvalidEmail
+      return copy.errInvalid
+    }
+    if (code === 'mode-blocked') {
+      return list.length > 0 ? `${copy.modeBlockedLabel} ${list.map(fieldLabel).join(', ')}` : copy.modeBlockedLabel
+    }
+    if (code === 'live-only') return copy.liveOnlyHint
+    return copy.failedLabel
+  }
+
   const save = async (section: IntegrationSection) => {
     if (busy) return
     setBusy(section)
@@ -406,7 +472,7 @@ export function IntegrationsForm({
         otpTemplate: form.otpTemplate,
         confirmationTemplate: form.confirmationTemplate,
         templateLanguage: form.templateLanguage,
-        otpExpiryMinutes: Number(form.otpExpiryMinutes),
+        otpExpiryMinutes: form.otpExpiryMinutes.trim() === '' ? undefined : Number(form.otpExpiryMinutes),
         clearSecrets: form.clear,
       }
     } else {
@@ -426,7 +492,7 @@ export function IntegrationsForm({
       })
       const data = await res.json().catch(() => null)
       if (!res.ok || !data?.view) {
-        setNotice({ section, tone: 'bad', text: copy.failedLabel })
+        setNotice({ section, tone: 'bad', text: errorText(data) })
         return
       }
       setView(data.view as IntegrationView)
@@ -479,6 +545,7 @@ export function IntegrationsForm({
         otpTemplate: form.otpTemplate,
         confirmationTemplate: form.confirmationTemplate,
         templateLanguage: form.templateLanguage,
+        otpExpiryMinutes: form.otpExpiryMinutes.trim() === '' ? undefined : Number(form.otpExpiryMinutes),
         clearSecrets: form.clear,
       }
     }
@@ -621,7 +688,7 @@ export function IntegrationsForm({
       })
       const data = await res.json().catch(() => null)
       if (!res.ok || !data?.view) {
-        setNotice({ tone: 'bad', text: copy.modeBlockedLabel })
+        setNotice({ tone: 'bad', text: errorText(data) })
         return
       }
       setView(data.view as IntegrationView)
@@ -799,12 +866,16 @@ export function IntegrationsForm({
               label={fields.adminPhone}
               value={notifications.adminPhone}
               onChange={(value) => setForm('notifications', { adminPhone: value })}
+              placeholder={copy.placeholders.adminPhone}
+              hint={copy.hints.adminPhone}
               autoComplete="tel"
             />
             <TextField
               label={fields.phoneId}
               value={notifications.phoneId}
               onChange={(value) => setForm('notifications', { phoneId: value })}
+              placeholder={copy.placeholders.phoneId}
+              hint={copy.hints.phoneId}
             />
             <SecretField
               label={fields.token}
@@ -814,31 +885,42 @@ export function IntegrationsForm({
               copy={copy}
               clearPending={notifications.clear.includes('token')}
               onToggleClear={() => toggleClear('notifications', 'token')}
+              hint={copy.hints.token}
             />
             <TextField
               label={fields.businessAccountId}
               value={notifications.businessAccountId}
               onChange={(value) => setForm('notifications', { businessAccountId: value })}
+              placeholder={copy.placeholders.businessAccountId}
+              hint={copy.hints.businessAccountId}
             />
             <TextField
               label={fields.otpTemplate}
               value={notifications.otpTemplate}
               onChange={(value) => setForm('notifications', { otpTemplate: value })}
+              placeholder={copy.placeholders.otpTemplate}
+              hint={copy.hints.otpTemplate}
             />
             <TextField
               label={fields.confirmationTemplate}
               value={notifications.confirmationTemplate}
               onChange={(value) => setForm('notifications', { confirmationTemplate: value })}
+              placeholder={copy.placeholders.confirmationTemplate}
+              hint={copy.hints.confirmationTemplate}
             />
             <TextField
               label={fields.templateLanguage}
               value={notifications.templateLanguage}
               onChange={(value) => setForm('notifications', { templateLanguage: value })}
+              placeholder={copy.placeholders.templateLanguage}
+              hint={copy.hints.templateLanguage}
             />
             <TextField
               label={fields.otpExpiry}
               value={notifications.otpExpiryMinutes}
               onChange={(value) => setForm('notifications', { otpExpiryMinutes: value })}
+              placeholder={copy.placeholders.otpExpiry}
+              hint={copy.hints.otpExpiry}
               type="number"
             />
           </div>

@@ -9,6 +9,7 @@
  * DB errors always throw — never silently fall back to mocks.
  */
 import 'server-only'
+import { cache } from 'react'
 
 // Mock layout (data/mock/):
 //   pages/   — page content modules (home, about, testimonials, site-content
@@ -84,7 +85,7 @@ function provider() {
 
 // ── Public pages ─────────────────────────────────────
 
-export async function getPageContent(slug) {
+export const getPageContent = cache(async (slug) => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const doc = await db.collection('siteContent').findOne({ slug })
@@ -94,27 +95,27 @@ export async function getPageContent(slug) {
   const page = siteContent[slug]
   if (!page) return null
   return pageContentSchema.parse(page)
-}
+})
 
 // ── Sports + courts ──────────────────────────────────
 
-export async function getSports() {
+export const getSports = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const docs = await db.collection('sports').find({}).sort({ order: 1 }).toArray()
     return docs.map((d) => sportSchema.parse(toPlain(d)))
   }
   return sports.map((s) => sportSchema.parse(s))
-}
+})
 
-export async function getCourts(sportId) {
+export const getCourts = cache(async (sportId) => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const docs = await db.collection('courts').find({ sportId }).sort({ order: 1 }).toArray()
     return docs.map((d) => courtSchema.parse(toPlain(d)))
   }
   return courts.filter((c) => c.sportId === sportId).map((c) => courtSchema.parse(c))
-}
+})
 
 export async function getSlotPrice(courtId, date, slotStart) {
   if (provider() === 'atlas') {
@@ -128,7 +129,7 @@ export async function getSlotPrice(courtId, date, slotStart) {
 
 // ── Settings ─────────────────────────────────────────
 
-export async function getSettings() {
+export const getSettings = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const doc = await db.collection('settings').findOne({ _id: 'site' })
@@ -136,27 +137,27 @@ export async function getSettings() {
     return settingsSchema.parse(toPlain(doc))
   }
   return settingsSchema.parse(settings)
-}
+})
 
 // ── Auth support ─────────────────────────────────────
 
-export async function getSecurityQuestions() {
+export const getSecurityQuestions = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const docs = await db.collection('securityQuestions').find({}).toArray()
     return docs.map((d) => securityQuestionSchema.parse(toPlain(d)))
   }
   return securityQuestions.map((q) => securityQuestionSchema.parse(q))
-}
+})
 
-export async function getAvatars() {
+export const getAvatars = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const docs = await db.collection('avatars').find({}).toArray()
     return docs.map((d) => avatarSchema.parse(toPlain(d)))
   }
   return avatars.map((a) => avatarSchema.parse(a))
-}
+})
 
 export async function getUserByPhone(phone) {
   if (provider() === 'atlas') {
@@ -558,24 +559,34 @@ export async function getBookingsByIds(ids) {
   return bookings.filter((b) => wanted.includes(b.id)).map((b) => bookingSchema.parse(b))
 }
 
-/** @param {{ statuses: string[], page?: number, limit?: number, date?: string | null, phone?: string | null, splitCharges?: boolean, from?: string | null, to?: string | null }} args */
-export async function getBookingsPage({ statuses, page = 1, limit = 20, date = null, phone = null, splitCharges = false, from = null, to = null }) {
+/** @param {{ statuses: string[], page?: number, limit?: number, date?: string | null, phone?: string | null, phones?: string[] | null, splitCharges?: boolean, from?: string | null, to?: string | null }} args */
+export async function getBookingsPage({ statuses, page = 1, limit = 20, date = null, phone = null, phones = null, splitCharges = false, from = null, to = null }) {
   // Numbered pages need offsets, not cursors: jumping to page N must
   // not walk N-1 pages first. The (date + status + _id) index keeps
   // skip+limit instant into the thousands — staff tooling, not a feed.
   // Phone search is exact E.164 on the indexed userPhone (the
   // user types 10 digits; normalization happens at the route).
+  // `phones` is an exact-match set for legacy rows stored without +91;
+  // it still uses the userPhone index instead of a regex scan.
   // splitCharges moves the line: a paid booking with open charges is
   // still Active; without them it is Completed. `hasPendingCharges`
   // is maintained at every charge/capture write so tabs and counts
   // stay single-query.
   const safePage = Math.max(1, Math.floor(page) || 1)
   const activeSet = statuses.length === 1 && statuses[0] === 'pending'
+  const phoneList = [
+    ...new Set(
+      (Array.isArray(phones) ? phones : phone ? [phone] : [])
+        .map((value) => String(value ?? '').trim())
+        .filter(Boolean),
+    ),
+  ]
   const buildQuery = () => {
     const base = {}
     if (from && to) base.date = { $gte: from, $lte: to }
     else if (date) base.date = date
-    if (phone) base.userPhone = phone
+    if (phoneList.length === 1) base.userPhone = phoneList[0]
+    else if (phoneList.length > 1) base.userPhone = { $in: phoneList }
     if (!splitCharges) return { ...base, status: { $in: statuses } }
     if (activeSet) {
       return { ...base, $or: [{ status: { $in: statuses } }, { status: 'paid', hasPendingCharges: true }] }
@@ -592,7 +603,7 @@ export async function getBookingsPage({ statuses, page = 1, limit = 20, date = n
     if (from && to) {
       if (b.date < from || b.date > to) return false
     } else if (date && b.date !== date) return false
-    if (phone && b.userPhone !== phone) return false
+    if (phoneList.length > 0 && !phoneList.includes(b.userPhone)) return false
     if (!splitCharges) return statuses.includes(b.status)
     if (activeSet) return statuses.includes(b.status) || (b.status === 'paid' && b.hasPendingCharges === true)
     if (statuses.includes(b.status) && b.status !== 'paid') return true
@@ -1145,7 +1156,7 @@ export async function getRefundsByBooking(bookingId) {
 
 // ── Home ─────────────────────────────────────────────
 
-export async function getHomeHero() {
+export const getHomeHero = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const doc = await db.collection('siteContent').findOne({ slug: 'home-hero' })
@@ -1164,9 +1175,9 @@ export async function getHomeHero() {
     slideSeconds: hero.slideSeconds,
     sections: homeSectionsSchema.parse(homeSections),
   }
-}
+})
 
-export async function getTestimonials() {
+export const getTestimonials = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const docs = await db
@@ -1177,11 +1188,11 @@ export async function getTestimonials() {
     return docs.map((d) => testimonialSchema.parse(toPlain(d)))
   }
   return testimonials.map((t) => testimonialSchema.parse(t))
-}
+})
 
 // ── About page ──────────────────────────────────────
 
-export async function getAboutHero() {
+export const getAboutHero = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const doc = await db.collection('siteContent').findOne({ slug: 'about-hero' })
@@ -1202,11 +1213,11 @@ export async function getAboutHero() {
     faq: aboutFaqSchema.parse(aboutFaq),
     closer: aboutCloserSchema.parse(aboutCloser),
   }
-}
+})
 
 // ── Public pages (dedicated modules) ─────────────
 
-export async function getEventsPage() {
+export const getEventsPage = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const doc = await db.collection('siteContent').findOne({ slug: 'events-page' })
@@ -1214,7 +1225,7 @@ export async function getEventsPage() {
     return eventsPageSchema.parse(toPlain(doc).page)
   }
   return eventsPageSchema.parse(eventsPage)
-}
+})
 
 // ── UI strings ─────────────────────────────────────────
 
@@ -1235,7 +1246,7 @@ export function mergeUi(base, override) {
   return override === undefined ? base : override
 }
 
-export async function getUi() {
+export const getUi = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const doc = await db.collection('settings').findOne({ _id: 'ui' })
@@ -1248,11 +1259,11 @@ export async function getUi() {
     return uiSchema.parse(merged)
   }
   return uiSchema.parse(ui)
-}
+})
 
 // ── Enquiries + disabled days ────────────────────────
 
-export async function getEnquiryPage() {
+export const getEnquiryPage = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const doc = await db.collection('siteContent').findOne({ slug: 'enquiry-page' })
@@ -1260,9 +1271,9 @@ export async function getEnquiryPage() {
     return enquiryPageSchema.parse(toPlain(doc).page)
   }
   return enquiryPageSchema.parse(enquiryPage)
-}
+})
 
-export async function getRegisterPage() {
+export const getRegisterPage = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const doc = await db.collection('siteContent').findOne({ slug: 'register-page' })
@@ -1272,9 +1283,9 @@ export async function getRegisterPage() {
     return registerPageSchema.parse(mergeUi(registerPage, toPlain(doc).page))
   }
   return registerPageSchema.parse(registerPage)
-}
+})
 
-export async function getLoginPage() {
+export const getLoginPage = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const doc = await db.collection('siteContent').findOne({ slug: 'login-page' })
@@ -1282,9 +1293,9 @@ export async function getLoginPage() {
     return loginPageSchema.parse(toPlain(doc).page)
   }
   return loginPageSchema.parse(loginPage)
-}
+})
 
-export async function getSuperAdminLoginPage() {
+export const getSuperAdminLoginPage = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const doc = await db.collection('siteContent').findOne({ slug: 'super-admin-login' })
@@ -1292,9 +1303,9 @@ export async function getSuperAdminLoginPage() {
     return superAdminLoginPageSchema.parse(toPlain(doc).page)
   }
   return superAdminLoginPageSchema.parse(superAdminLoginPage)
-}
+})
 
-export async function getAdminLoginPage() {
+export const getAdminLoginPage = cache(async () => {
   if (provider() === 'atlas') {
     try {
       const db = await getDb()
@@ -1305,7 +1316,7 @@ export async function getAdminLoginPage() {
     }
   }
   return superAdminLoginPageSchema.parse(adminLoginPage)
-}
+})
 
 export async function getEnquiries() {
   if (provider() === 'atlas') {
@@ -1325,7 +1336,7 @@ export async function getDisabledDays() {
   return disabledDays.map((d) => disabledDaySchema.parse(d))
 }
 
-export async function getClosures() {
+export const getClosures = cache(async () => {
   if (provider() === 'atlas') {
     const db = await getDb()
     const docs = await db.collection('closures').find({}).toArray()
@@ -1335,7 +1346,7 @@ export async function getClosures() {
     })
   }
   return closures.map((c) => ({ ...closureSchema.parse(c), id: c.id ?? null }))
-}
+})
 
 export async function isDateDisabled(date) {
   const days = await getDisabledDays()

@@ -58,7 +58,14 @@ export async function PATCH(request: Request) {
   }
   const parsed = integrationSaveSchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+    const fields = [
+      ...new Set(
+        parsed.error.issues
+          .map((issue) => (issue.path[0] === 'values' ? String(issue.path[1] ?? '') : ''))
+          .filter(Boolean),
+      ),
+    ]
+    return NextResponse.json({ ok: false, code: 'invalid', fields }, { status: 422 })
   }
 
   try {

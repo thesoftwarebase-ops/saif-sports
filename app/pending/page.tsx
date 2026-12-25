@@ -35,14 +35,16 @@ export default async function PendingPage({
     ? (sp.filter as PlayerFilter)
     : 'to-pay'
 
-  const ui = await getUi()
   const { getCheckoutConfig } = await import('@/lib/payments.js')
-  const payment = await getCheckoutConfig()
   const { listOrdersForStaff } = await import('@/lib/order-list.js')
   const { playerOrderView } = await import('@/lib/player-orders.js')
-  // Last 10 digits so old 10-digit and +91 booking rows both match.
-  const phoneTerm = session.user.phone.replace(/\D/g, '').slice(-10)
-  const orders = await listOrdersForStaff({ term: phoneTerm, player: true })
+  const [ui, payment, orders] = await Promise.all([
+    getUi(),
+    getCheckoutConfig(),
+    // The session phone is exact; the order list matches its stored legacy
+    // shapes (10 digits, 91, +91) on the userPhone index — no regex scan.
+    listOrdersForStaff({ phone: session.user.phone, player: true }),
+  ])
   const today = venueToday()
   const view = playerOrderView(orders.items as PlayerOrderRow[], today)
 

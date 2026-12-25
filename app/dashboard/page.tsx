@@ -19,20 +19,19 @@ export default async function DashboardPage() {
   if (!session) redirect('/login')
   // Players only — staff use a separate profile/tab.
   if (session.role !== 'player') redirect('/super-admin')
-  const [sports, ui] = await Promise.all([
+  const { listOrdersForStaff } = await import('@/lib/order-list.js')
+  const { playerOrderView } = await import('@/lib/player-orders.js')
+  const [sports, ui, orders] = await Promise.all([
     getSports(),
     getUi(),
+    // Exact session phone (plus legacy stored shapes) — indexed, not regex.
+    listOrdersForStaff({ phone: session.user.phone, player: true }),
   ])
 
   const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
 
   // One source of truth with /pending: order-level payable (live,
   // non-shut slot balances + open extras), counted by ORDER, not slot.
-  const { listOrdersForStaff } = await import('@/lib/order-list.js')
-  const { playerOrderView } = await import('@/lib/player-orders.js')
-  // Last 10 digits so old 10-digit and +91 booking rows both match.
-  const phoneTerm = session.user.phone.replace(/\D/g, '').slice(-10)
-  const orders = await listOrdersForStaff({ term: phoneTerm, player: true })
   const todayStr = venueToday()
   const view = playerOrderView(orders.items, todayStr)
   const owed = view.owedTotal

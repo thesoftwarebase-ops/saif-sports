@@ -10,6 +10,5 @@ export const settings = {
   defaultAdvancePercent: 30,
   holdMinutes: 5,
   unpaidExpiryMinutes: 30,
-  otpExpiryMinutes: 10,
   currency: 'INR',
 }

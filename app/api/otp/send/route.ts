@@ -15,7 +15,11 @@ const bodySchema = phoneSchema.transform((phone) => ({ phone }))
 // 5 sends per IP per hour — OTPs are abuse-prone, tighter than enquiries.
 const WINDOW_MS = 60 * 60 * 1000
 const MAX_PER_WINDOW = 5
+// 5 sends per phone per hour — a botnet spread across IPs can still only
+// message one number five times, and WhatsApp spend stays capped per number.
+const MAX_PER_PHONE = 5
 const hits = new Map<string, { count: number; reset: number }>()
+const phoneHits = new Map<string, { count: number; reset: number }>()
 
 // Returns 0 when allowed, otherwise seconds until the window resets.
 function limited(ip: string) {
@@ -28,6 +32,31 @@ function limited(ip: string) {
   record.count += 1
   if (record.count <= MAX_PER_WINDOW) return 0
   return Math.ceil((record.reset - now) / 1000)
+}
+
+// Returns 0 when allowed, otherwise seconds until the window resets.
+function phoneLimited(phone: string) {
+  const now = Date.now()
+  const record = phoneHits.get(phone)
+  if (!record || now > record.reset) {
+    phoneHits.set(phone, { count: 1, reset: now + WINDOW_MS })
+    return 0
+  }
+  if (record.count >= MAX_PER_PHONE) return Math.ceil((record.reset - now) / 1000)
+  record.count += 1
+  return 0
+}
+
+// A failed provider send must not burn the number's or the caller's hourly
+// quota — the route returns 503 and the user retries the same request.
+function releaseHit(
+  store: Map<string, { count: number; reset: number }>,
+  key: string,
+) {
+  const record = store.get(key)
+  if (!record) return
+  record.count -= 1
+  if (record.count <= 0) store.delete(key)
 }
 
 export async function POST(request: Request) {
@@ -68,9 +97,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: 'taken' }, { status: 409 })
   }
 
+  const phoneRetryAfter = phoneLimited(phone)
+  if (phoneRetryAfter > 0) {
+    const res = NextResponse.json(
+      { ok: false, code: 'slow-down', retryAfterSecs: phoneRetryAfter },
+      { status: 429 },
+    )
+    res.headers.set('Retry-After', String(phoneRetryAfter))
+    return res
+  }
+
   const { sendOtp } = await import('@/lib/notify.js')
   const sent = await sendOtp(phone)
   if (!sent.ok) {
+    releaseHit(phoneHits, phone)
+    releaseHit(hits, ip)
     return NextResponse.json({ ok: false, code: 'send-failed' }, { status: 503 })
   }
 

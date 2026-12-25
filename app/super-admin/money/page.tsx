@@ -17,12 +17,11 @@ export default async function SuperAdminMoneyPage() {
   if (!session) redirect('/super-admin/login')
   if (session.role !== 'super-admin') redirect('/admin/bookings')
 
-  const ui = await getUi()
-  const m = ui.money
   const todayIso = venueToday()
   const { getDayMoney } = await import('@/lib/reconcile.js')
   const { listOrdersForStaff, pendingOrdersAcrossDates } = await import('@/lib/order-list.js')
-  const [initial, sportsList, allOrders] = await Promise.all([
+  const [ui, initial, sportsList, allOrders] = await Promise.all([
+    getUi(),
     getDayMoney(todayIso).catch(() => null) as Promise<{
       tally: unknown
       lines: unknown[]
@@ -37,6 +36,7 @@ export default async function SuperAdminMoneyPage() {
     // unpaid booking from any past day is on the board.
     listOrdersForStaff({}),
   ])
+  const m = ui.money
   const initialLines = Array.isArray(initial?.tableLines)
     ? initial.tableLines
     : Array.isArray(initial?.lines)

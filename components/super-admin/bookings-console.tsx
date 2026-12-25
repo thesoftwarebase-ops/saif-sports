@@ -62,29 +62,40 @@ export async function BookingsConsole({
   const year = my ?? base?.[0] ?? now.getFullYear()
   const month = (mm !== undefined ? mm - 1 : (base?.[1] ?? now.getMonth() + 1) - 1) as number
 
-  const [ui, monthCounts] = await Promise.all([
+  const rawPage = typeof sp.page === 'string' ? parseInt(sp.page, 10) : 1
+  const { listOrdersForStaff, pendingOrdersAcrossDates } = await import('@/lib/order-list.js')
+  // Start the list reads with the header/calendar reads: same inputs, one
+  // wave instead of calendar -> list -> sports waterfalls.
+  const pendingAllPromise =
+    status === 'pending-all'
+      ? Promise.all([
+          listOrdersForStaff({ term: hunt }),
+          hunt ? Promise.resolve(null) : listOrdersForStaff({ date }),
+        ])
+      : Promise.resolve(null)
+  const singlePromise =
+    status === 'pending-all' ? Promise.resolve(null) : listOrdersForStaff({ date, term: hunt })
+  const [ui, monthCounts, sports, pendingAll, single] = await Promise.all([
     getUi(),
     getBookingMonthCounts({ from: isoDay(year, month, 1), to: isoDay(year, month + 1, 0) }),
+    getSports(),
+    pendingAllPromise,
+    singlePromise,
   ])
   const dots: Record<string, { active: number; completed: number }> = {}
   for (const [d, c] of monthCounts) dots[d] = c as { active: number; completed: number }
-  const rawPage = typeof sp.page === 'string' ? parseInt(sp.page, 10) : 1
-  const { listOrdersForStaff, pendingOrdersAcrossDates } = await import('@/lib/order-list.js')
   let firstList
   let firstCounts
   let firstTruncated
   if (status === 'pending-all') {
     // The all-pending view ignores the selected day for its list, while the
     // day's own counts still ride along so the date tabs stay honest.
-    const [all, day] = await Promise.all([
-      listOrdersForStaff({ term: hunt }),
-      hunt ? Promise.resolve(null) : listOrdersForStaff({ date }),
-    ])
+    const [all, day] = pendingAll!
     firstList = pendingOrdersAcrossDates(all.items)
     firstCounts = (day ?? all).statusCounts
     firstTruncated = all.truncated === true
   } else {
-    const first = await listOrdersForStaff({ date, term: hunt })
+    const first = single!
     firstList =
       status === 'all'
         ? first.items
@@ -97,7 +108,6 @@ export async function BookingsConsole({
   const firstPages = Math.max(1, Math.ceil(firstList.length / PAGE_SIZE))
   const firstPage = Math.min(Math.max(1, rawPage), firstPages)
   const firstSlice = firstList.slice((firstPage - 1) * PAGE_SIZE, firstPage * PAGE_SIZE)
-  const sports = await getSports()
   const sportNames = new Map(sports.map((s: { slug: string; name: string }) => [s.slug, s.name]))
   const enriched = firstSlice.map((o) => ({
     ...o,

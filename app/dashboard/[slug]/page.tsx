@@ -17,11 +17,16 @@ export default async function DashboardSportPage({ params }: { params: Promise<{
   if (session.role !== 'player') redirect('/super-admin')
 
   const { slug } = await params
-  const [sports, settings, closures, ui] = await Promise.all([getSports(), getSettings(), getClosures(), getUi()])
+  const { getCheckoutConfig } = await import('@/lib/payments.js')
+  const [sports, settings, closures, ui, payment] = await Promise.all([
+    getSports(),
+    getSettings(),
+    getClosures(),
+    getUi(),
+    getCheckoutConfig(),
+  ])
   const sport = sports.find((s: { slug: string }) => s.slug === slug) ?? null
   if (!sport) redirect('/dashboard')
-  const { getCheckoutConfig } = await import('@/lib/payments.js')
-  const payment = await getCheckoutConfig()
 
   const days = []
   const today = venueToday()

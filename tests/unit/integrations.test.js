@@ -30,7 +30,15 @@ function resetStore() {
 
 const requiredLiveKeys = [
   ['payments', { keyId: 'rzp_test_key', keySecret: 'rzp_test_secret', webhookSecret: 'rzp_test_hook' }],
-  ['notifications', { adminPhone: '+919999999999', token: 'wa_token', phoneId: 'wa_phone' }],
+  [
+    'notifications',
+    {
+      adminPhone: '+919999999999',
+      token: 'wa_token',
+      phoneId: 'wa_phone',
+      businessAccountId: 'waba_1',
+    },
+  ],
   ['email', { accessKey: 'w3f_key' }],
 ]
 
@@ -131,6 +139,119 @@ describe('integration settings', () => {
   })
 })
 
+describe('notification field validation', () => {
+  beforeEach(resetStore)
+
+  it('rejects an invalid admin phone even in Mock mode', async () => {
+    const result = await saveIntegrationSection({
+      section: 'notifications',
+      values: { adminPhone: 'not-a-phone' },
+      actor: 'test',
+    })
+    expect(result).toEqual({ ok: false, code: 'invalid-phone', fields: ['adminPhone'] })
+  })
+
+  it('rejects invalid template names, language and expiry in Mock mode', async () => {
+    const template = await saveIntegrationSection({
+      section: 'notifications',
+      values: { otpTemplate: 'bad template!' },
+      actor: 'test',
+    })
+    expect(template).toEqual({ ok: false, code: 'invalid-template', fields: ['otpTemplate'] })
+
+    const language = await saveIntegrationSection({
+      section: 'notifications',
+      values: { templateLanguage: 'english' },
+      actor: 'test',
+    })
+    expect(language).toEqual({ ok: false, code: 'invalid-template-language', fields: ['templateLanguage'] })
+
+    const expiry = await saveIntegrationSection({
+      section: 'notifications',
+      values: { otpExpiryMinutes: 0 },
+      actor: 'test',
+    })
+    expect(expiry).toEqual({ ok: false, code: 'invalid-otp-expiry', fields: ['otpExpiryMinutes'] })
+  })
+
+  it('normalizes blank template fields and language to their defaults', async () => {
+    const result = await saveIntegrationSection({
+      section: 'notifications',
+      values: {
+        adminPhone: '9876543210',
+        otpTemplate: '',
+        confirmationTemplate: '',
+        templateLanguage: '',
+        otpExpiryMinutes: '',
+      },
+      actor: 'test',
+    })
+    expect(result.ok).toBe(true)
+    const config = await getIntegrationConfig()
+    expect(config.notifications.adminPhone).toBe('9876543210')
+    expect(config.notifications.otpTemplate).toBe('saif_otp')
+    expect(config.notifications.confirmationTemplate).toBe('saif_booking_confirmation')
+    expect(config.notifications.templateLanguage).toBe('en_US')
+    expect(config.notifications.otpExpiryMinutes).toBe(10)
+
+    await saveIntegrationSection({
+      section: 'notifications',
+      values: { templateLanguage: 'en_us' },
+      actor: 'test',
+    })
+    expect((await getIntegrationConfig()).notifications.templateLanguage).toBe('en_US')
+  })
+
+  it('preserves untouched notification fields on a partial save', async () => {
+    await saveIntegrationSection({
+      section: 'notifications',
+      values: {
+        adminPhone: '+919876543210',
+        token: 'wa_token',
+        phoneId: 'wa_phone',
+        businessAccountId: 'waba_1',
+        otpTemplate: 'custom_otp',
+        confirmationTemplate: 'custom_confirm',
+        templateLanguage: 'hi',
+        otpExpiryMinutes: 15,
+      },
+      actor: 'test',
+    })
+    const result = await saveIntegrationSection({
+      section: 'notifications',
+      values: { phoneId: 'wa_phone_2' },
+      actor: 'test',
+    })
+    expect(result.ok).toBe(true)
+    const config = await getIntegrationConfig()
+    expect(config.notifications.phoneId).toBe('wa_phone_2')
+    expect(config.notifications.adminPhone).toBe('+919876543210')
+    expect(config.notifications.token).toBe('wa_token')
+    expect(config.notifications.businessAccountId).toBe('waba_1')
+    expect(config.notifications.otpTemplate).toBe('custom_otp')
+    expect(config.notifications.confirmationTemplate).toBe('custom_confirm')
+    expect(config.notifications.templateLanguage).toBe('hi')
+    expect(config.notifications.otpExpiryMinutes).toBe(15)
+  })
+
+  it('preserves the email destination on a partial save', async () => {
+    await saveIntegrationSection({
+      section: 'email',
+      values: { accessKey: 'w3f_key', toEmail: 'owner@example.com' },
+      actor: 'test',
+    })
+    const result = await saveIntegrationSection({
+      section: 'email',
+      values: { accessKey: 'w3f_key_2' },
+      actor: 'test',
+    })
+    expect(result.ok).toBe(true)
+    const email = (await getIntegrationConfig()).email
+    expect(email.toEmail).toBe('owner@example.com')
+    expect(email.accessKey).toBe('w3f_key_2')
+  })
+})
+
 describe('provider keys are database-only', () => {
   const envKeys = {
     RAZORPAY_KEY_ID: 'rzp_test_env_should_be_ignored',
@@ -183,6 +304,7 @@ describe('global mode', () => {
         'adminPhone',
         'token',
         'phoneId',
+        'businessAccountId',
         'accessKey',
       ]),
     )
@@ -244,5 +366,40 @@ describe('global mode', () => {
     expect(result.code).toBe('mode-blocked')
     expect(result.fields).toEqual(['keyId', 'keySecret', 'webhookSecret'])
     expect((await getIntegrationAdminView()).payments.provider).toBe('mock')
+  })
+
+  it('blocks notifications live without a WABA id or valid field values', async () => {
+    await saveIntegrationSection({
+      section: 'notifications',
+      values: { adminPhone: '+919999999999', token: 'wa_token', phoneId: 'wa_phone' },
+      actor: 'test',
+    })
+    const missingWaba = await saveIntegrationSectionMode({
+      section: 'notifications',
+      mode: 'live',
+      actor: 'test',
+    })
+    expect(missingWaba).toEqual({ ok: false, code: 'mode-blocked', fields: ['businessAccountId'] })
+
+    integrationSettings.notifications = {
+      ...integrationSettings.notifications,
+      businessAccountId: 'waba_1',
+      adminPhone: 'not-a-phone',
+    }
+    const badPhone = await saveIntegrationSectionMode({
+      section: 'notifications',
+      mode: 'live',
+      actor: 'test',
+    })
+    expect(badPhone).toEqual({ ok: false, code: 'invalid-phone', fields: ['adminPhone'] })
+
+    await saveIntegrationSection({
+      section: 'notifications',
+      values: { adminPhone: '+919999999999', businessAccountId: 'waba_1' },
+      actor: 'test',
+    })
+    const ok = await saveIntegrationSectionMode({ section: 'notifications', mode: 'live', actor: 'test' })
+    expect(ok.ok).toBe(true)
+    expect((await getIntegrationAdminView()).notifications.provider).toBe('whatsapp')
   })
 })
