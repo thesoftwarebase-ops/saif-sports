@@ -7,6 +7,9 @@ const state = vi.hoisted(() => ({
   norm: null,
   result: { applied: 1, status: 'captured' },
   captureError: null,
+  captureFails: false,
+  captures: [],
+  payment: { id: 'pay_WEB1', orderId: 'order_WEB1', amountPaise: 45000, currency: 'INR', status: 'captured' },
   calls: [],
   audits: [],
 }))
@@ -30,6 +33,12 @@ vi.mock('@/lib/payments.js', () => ({
     if (state.captureError) throw state.captureError
     return state.result
   },
+  captureRazorpayPayment: async (input) => {
+    if (state.captureFails) throw new Error('capture-failed')
+    state.captures.push(input)
+    return { status: 'captured' }
+  },
+  getRazorpayPayment: async () => state.payment,
 }))
 
 vi.mock('@/lib/audit.js', () => ({
@@ -66,6 +75,9 @@ beforeEach(() => {
   state.norm = captured()
   state.result = { applied: 1, status: 'captured' }
   state.captureError = null
+  state.captureFails = false
+  state.captures.length = 0
+  state.payment = { id: 'pay_WEB1', orderId: 'order_WEB1', amountPaise: 45000, currency: 'INR', status: 'captured' }
   state.calls.length = 0
   state.audits.length = 0
 })
@@ -134,6 +146,40 @@ describe('POST /api/payments/webhook capture validation', () => {
         meta: { code: 'amount-mismatch', paymentId: 'pay_WEB1' },
       },
     ])
+  })
+
+  it('captures an authorized payment from the webhook before applying', async () => {
+    state.norm = { ...captured(), type: 'payment.authorized', status: 'authorized' }
+    const { POST } = await import('@/app/api/payments/webhook/route')
+    const res = await POST(request())
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true, applied: 1 })
+    expect(state.captures).toEqual([
+      {
+        paymentId: 'pay_WEB1',
+        amountPaise: 45000,
+        currency: 'INR',
+        keyId: 'rzp_test_webhook',
+        keySecret: undefined,
+      },
+    ])
+    expect(state.calls).toHaveLength(1)
+    expect(state.audits[0]).toMatchObject({ action: 'payment.captured', target: 'order_WEB1' })
+  })
+
+  it('answers 503 when an authorized payment cannot be captured or found captured', async () => {
+    state.norm = { ...captured(), type: 'payment.authorized', status: 'authorized' }
+    state.captureFails = true
+    const { POST } = await import('@/app/api/payments/webhook/route')
+    let res = await POST(request())
+    expect(res.status).toBe(200)
+    expect(state.calls).toHaveLength(1)
+    state.payment = { ...state.payment, status: 'authorized' }
+    state.calls.length = 0
+    res = await POST(request())
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ ok: false, code: 'capture-failed' })
+    expect(state.calls).toHaveLength(0)
   })
 
   it('leaves unknown and failed statuses unaffected by captured validation', async () => {

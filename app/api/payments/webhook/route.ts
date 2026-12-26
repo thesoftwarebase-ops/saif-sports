@@ -79,16 +79,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: 'forbidden' }, { status: 403 })
   }
   const norm = normalizeWebhookEvent(event)
-  if (norm.status !== 'captured' && norm.status !== 'failed') {
+  const isCapture = norm.status === 'captured' || norm.status === 'authorized'
+  if (!isCapture && norm.status !== 'failed') {
     return NextResponse.json({ ok: true, ignored: true }, { status: 200 })
   }
   if (!norm.orderId) return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   if (
-    norm.status === 'captured' &&
+    isCapture &&
     (!Number.isInteger(norm.amountPaise) ||
       (norm.amountPaise as number) <= 0 ||
       typeof norm.currency !== 'string' ||
-      !norm.currency)
+      !norm.currency ||
+      (norm.status === 'authorized' && (!norm.paymentId || typeof norm.paymentId !== 'string')))
   ) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
@@ -111,11 +113,39 @@ export async function POST(request: Request) {
       })
       return NextResponse.json({ ok: true, ignored: true }, { status: 200 })
     }
+    let outcome: 'captured' | 'failed' = 'captured'
+    if (norm.status === 'authorized') {
+      // Bank authorised the payment but Razorpay has not captured it yet.
+      // Capture it now so a closed browser tab cannot leave it unconfirmed.
+      const { captureRazorpayPayment, getRazorpayPayment } = await import('@/lib/payments.js')
+      try {
+        await captureRazorpayPayment({
+          paymentId: norm.paymentId as string,
+          amountPaise: norm.amountPaise as number,
+          currency: norm.currency as string,
+          keyId: integration.payments.keyId,
+          keySecret: integration.payments.keySecret,
+        })
+      } catch {
+        try {
+          const latest = await getRazorpayPayment({
+            paymentId: norm.paymentId as string,
+            keyId: integration.payments.keyId,
+            keySecret: integration.payments.keySecret,
+          })
+          if (latest.orderId !== norm.orderId || latest.status !== 'captured') {
+            return NextResponse.json({ ok: false, code: 'capture-failed' }, { status: 503 })
+          }
+        } catch {
+          return NextResponse.json({ ok: false, code: 'capture-failed' }, { status: 503 })
+        }
+      }
+    }
     let result
     try {
       result = await applyCapture({
         orderId: norm.orderId,
-        outcome: norm.status,
+        outcome,
         paymentId: norm.paymentId,
         amountPaise: norm.amountPaise,
         currency: norm.currency,
@@ -140,11 +170,11 @@ export async function POST(request: Request) {
     const { logAudit } = await import('@/lib/audit.js')
     await logAudit({
       actor: 'razorpay-webhook',
-      action: norm.status === 'captured' ? 'payment.captured' : 'payment.failed',
+      action: outcome === 'captured' ? 'payment.captured' : 'payment.failed',
       target: norm.orderId,
       meta: { applied: result.applied },
     })
-    if (norm.status === 'captured' && result.applied > 0) {
+    if (outcome === 'captured' && result.applied > 0) {
       const orderId = norm.orderId
       after(() => notifyBooking(orderId))
     }
