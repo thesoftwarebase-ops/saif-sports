@@ -4,6 +4,7 @@ const state = vi.hoisted(() => ({
   valid: true,
   applied: 1,
   terms: { mode: 'full', totalPaise: 100000, advancePaise: 100000 },
+  balanceTopUp: false,
   payment: { id: 'pay_CB1', orderId: 'order_CB1', amountPaise: 100000, currency: 'INR', status: 'captured' },
   paymentError: null,
   captureError: null,
@@ -24,6 +25,7 @@ vi.mock('@/lib/integrations.js', () => ({
 vi.mock('@/lib/payments.js', () => ({
   verifyCheckoutSignature: () => state.valid,
   orderBookingTerms: async () => state.terms,
+  orderIsBalanceTopUp: async () => state.balanceTopUp,
   getRazorpayPayment: async () => {
     if (state.paymentError) throw state.paymentError
     return state.payment
@@ -52,6 +54,7 @@ beforeEach(() => {
   state.valid = true
   state.applied = 1
   state.terms = { mode: 'full', totalPaise: 100000, advancePaise: 100000 }
+  state.balanceTopUp = false
   state.payment = { id: 'pay_CB1', orderId: 'order_CB1', amountPaise: 100000, currency: 'INR', status: 'captured' }
   state.paymentError = null
   state.captureError = null
@@ -84,6 +87,16 @@ describe('POST /api/payments/callback', () => {
     expect(res.status).toBe(303)
     expect(res.headers.get('location')).toBe('http://test/pending')
     expect(state.calls[0]).toMatchObject({ amountPaise: 30000, currency: 'INR' })
+  })
+
+  it('sends a balance top-up with no sale row back to Pending', async () => {
+    state.terms = null
+    state.balanceTopUp = true
+    state.payment = { ...state.payment, amountPaise: 40000 }
+    const { POST } = await import('@/app/api/payments/callback/route')
+    const res = await POST(request())
+    expect(res.status).toBe(303)
+    expect(res.headers.get('location')).toBe('http://test/pending')
   })
 
   it('rejects a bad signature before asking the gateway', async () => {

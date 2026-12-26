@@ -20,6 +20,7 @@ import {
   type PaymentCheckoutConfig,
   type RazorpaySuccessResponse,
 } from '@/components/lib/razorpay-checkout'
+import { startRouteLoader, stopRouteLoader } from '@/components/nav/route-loader'
 import { quoteForSlots } from '@/lib/pricing'
 import { bookingLandingTarget } from '@/lib/booking-landing.js'
 import { venueMinutes, venueToday } from '@/lib/venue-time.js'
@@ -593,9 +594,12 @@ export function BookingScreen({
   const verifyPayment = async (response: RazorpaySuccessResponse) => {
     setCapturing(true)
     setCaptureFailed(false)
+    // The loader covers the real wait: server verification, then the landing.
+    startRouteLoader()
     try {
       const result = await verifyRazorpayCheckout(response)
       if (!result.ok || result.code) {
+        stopRouteLoader()
         if (result.ok) {
           // Money captured, but the slot was lost before confirmation.
           // The server audited a manual refund; never ask for a re-pay.
@@ -614,6 +618,7 @@ export function BookingScreen({
       setReloadKey((k) => k + 1)
       setCapturing(false)
     } catch {
+      stopRouteLoader()
       // A network drop after a successful payment must retry verification,
       // never open Checkout again.
       setPendingVerify(response)
@@ -763,14 +768,14 @@ export function BookingScreen({
         advancePaise: advance,
         orderId,
       })
-    const t = setTimeout(() => {
-      try {
-        router.push(target)
-      } catch {
-        // Stay on the sheet if navigation misfires.
-      }
-    }, 1400)
-    return () => clearTimeout(t)
+    // The server already confirmed the capture. Go now and show the
+    // route loader until the new page is ready.
+    startRouteLoader()
+    try {
+      router.push(target)
+    } catch {
+      // Stay on the sheet if navigation misfires.
+    }
   }, [payStatus, orderTarget, payMode, total, advance, orderId, router])
 
   useEffect(() => {

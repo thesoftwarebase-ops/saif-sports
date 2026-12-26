@@ -102,10 +102,13 @@ export async function POST(request: Request) {
     }
     let target = receipt
     try {
-      const { orderBookingTerms } = await import('@/lib/payments.js')
+      const { orderBookingTerms, orderIsBalanceTopUp } = await import('@/lib/payments.js')
       const terms = await orderBookingTerms(orderId)
       if (terms) {
         target = new URL(bookingLandingTarget({ ...terms, orderId }), request.url)
+      } else if (await orderIsBalanceTopUp(orderId)) {
+        // A balance top-up has no sale row, so no receipt page exists.
+        target = new URL('/pending', request.url)
       }
     } catch {
       // Keep the receipt fallback if the order terms cannot be read.

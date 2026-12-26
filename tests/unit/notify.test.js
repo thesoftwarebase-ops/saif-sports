@@ -43,7 +43,7 @@ describe('sendBookingConfirmation', () => {
       orderId: 'order_TEST1',
     })
     expect(entry.adminParams).toMatchObject({
-      sport: 'badminton · Player: Test Player',
+      sport: 'NEW BOOKING · badminton · Player: Test Player',
       date: '22 Nov 2026',
       time: '06:00 PM – 07:00 PM',
       amount: '₹900',
@@ -156,7 +156,7 @@ describe('live WhatsApp booking confirmations', () => {
       'order_LIVE_NAME',
     ])
     expect(calls[1].template.components[0].parameters.map((p) => p.text)).toEqual([
-      'Badminton · Player: Rahul',
+      'NEW BOOKING · Badminton · Player: Rahul',
       '05 Dec 2026',
       '06:00 PM – 07:00 PM',
       '₹900',
@@ -485,7 +485,7 @@ describe('notifyBookingConfirmed order matching', () => {
         orderId,
       })
       expect(entry.adminParams).toEqual({
-        sport: 'Shuttle / Badminton · Player: Test Player',
+        sport: 'NEW BOOKING · Shuttle / Badminton · Player: Test Player · +919876543210',
         date: '05 Dec 2026',
         time: '06:00 PM – 07:00 PM, 07:30 PM – 08:30 PM',
         amount: '₹1,500',

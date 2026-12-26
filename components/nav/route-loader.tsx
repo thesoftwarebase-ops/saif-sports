@@ -43,6 +43,22 @@ const HARD_STOP_MS = 8000
 // id is fixed and needs no per-render randomness.
 const RING_ID = 'saif-loader-ring'
 
+// Programmatic navigations (router.push after a payment, etc.) are not
+// link clicks, so they announce themselves with this event.
+const ROUTE_START_EVENT = 'saif:route-start'
+
+const ROUTE_STOP_EVENT = 'saif:route-stop'
+
+export function startRouteLoader() {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new Event(ROUTE_START_EVENT))
+}
+
+export function stopRouteLoader() {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new Event(ROUTE_STOP_EVENT))
+}
+
 export function RouteLoader({ label, brandName }: { label: string; brandName: string }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -137,11 +153,20 @@ export function RouteLoader({ label, brandName }: { label: string; brandName: st
       }
       begin()
     }
+    const onStart = () => begin()
+    const onStop = () => {
+      clearTimers()
+      setPhase((p) => (p === 'idle' ? 'idle' : 'done'))
+    }
     document.addEventListener('click', onClick, true)
     window.addEventListener('popstate', onPop)
+    window.addEventListener(ROUTE_START_EVENT, onStart)
+    window.addEventListener(ROUTE_STOP_EVENT, onStop)
     return () => {
       document.removeEventListener('click', onClick, true)
       window.removeEventListener('popstate', onPop)
+      window.removeEventListener(ROUTE_START_EVENT, onStart)
+      window.removeEventListener(ROUTE_STOP_EVENT, onStop)
     }
   }, [begin])
 
