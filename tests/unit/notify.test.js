@@ -42,12 +42,14 @@ describe('sendBookingConfirmation', () => {
       paid: '₹900',
       orderId: 'order_TEST1',
     })
-    expect(entry.adminParams).toMatchObject({
-      sport: 'NEW BOOKING · badminton · Player: Test Player',
+    expect(entry.adminParams).toEqual({
+      sport: 'badminton',
       date: '22 Nov 2026',
       time: '06:00 PM – 07:00 PM',
       amount: '₹900',
       paid: '₹900',
+      playerName: 'Test Player',
+      playerPhone: '',
       orderId: 'order_TEST1',
     })
     expect(entry.bookingId).toBe('bk-test-1')
@@ -155,12 +157,15 @@ describe('live WhatsApp booking confirmations', () => {
       '₹900',
       'order_LIVE_NAME',
     ])
+    expect(calls[1].template.name).toBe('saif_admin_alert')
     expect(calls[1].template.components[0].parameters.map((p) => p.text)).toEqual([
-      'NEW BOOKING · Badminton · Player: Rahul',
+      'Badminton',
       '05 Dec 2026',
       '06:00 PM – 07:00 PM',
       '₹900',
       '₹900',
+      'Rahul',
+      '',
       'order_LIVE_NAME',
     ])
   })
@@ -484,12 +489,15 @@ describe('notifyBookingConfirmed order matching', () => {
         paid: '₹750',
         orderId,
       })
+      expect(entry.adminTemplate).toBe('saif_admin_alert')
       expect(entry.adminParams).toEqual({
-        sport: 'NEW BOOKING · Shuttle / Badminton · Player: Test Player · +919876543210',
+        sport: 'Shuttle / Badminton',
         date: '05 Dec 2026',
         time: '06:00 PM – 07:00 PM, 07:30 PM – 08:30 PM',
         amount: '₹1,500',
         paid: '₹750',
+        playerName: 'Test Player',
+        playerPhone: '+919876543210',
         orderId,
       })
     },
