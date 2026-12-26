@@ -45,7 +45,7 @@ export async function POST(request: Request) {
 
   const receipt = new URL(`/orders/${encodeURIComponent(orderId)}`, request.url)
   try {
-    const { applyCapture, getRazorpayPayment } = await import('@/lib/payments.js')
+    const { applyCapture, getRazorpayPayment, captureRazorpayPayment } = await import('@/lib/payments.js')
     let payment: { id: string; orderId: string; amountPaise: number; currency: string; status: string }
     try {
       payment = await getRazorpayPayment({
@@ -56,7 +56,32 @@ export async function POST(request: Request) {
     } catch {
       return NextResponse.redirect(new URL('/pending', request.url), 303)
     }
-    if (payment.orderId !== orderId || payment.status !== 'captured') {
+    if (payment.orderId !== orderId) {
+      return NextResponse.redirect(new URL('/pending', request.url), 303)
+    }
+    if (payment.status === 'authorized') {
+      try {
+        await captureRazorpayPayment({
+          paymentId,
+          amountPaise: payment.amountPaise,
+          currency: payment.currency,
+          keyId: integration.payments.keyId,
+          keySecret: integration.payments.keySecret,
+        })
+        payment = { ...payment, status: 'captured' }
+      } catch {
+        try {
+          payment = await getRazorpayPayment({
+            paymentId,
+            keyId: integration.payments.keyId,
+            keySecret: integration.payments.keySecret,
+          })
+        } catch {
+          return NextResponse.redirect(new URL('/pending', request.url), 303)
+        }
+      }
+    }
+    if (payment.status !== 'captured') {
       return NextResponse.redirect(new URL('/pending', request.url), 303)
     }
     let result

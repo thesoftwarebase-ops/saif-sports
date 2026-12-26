@@ -86,22 +86,45 @@ export async function POST(request: Request) {
     }
     const data = await res.json().catch(() => null)
     const items = Array.isArray(data?.items) ? data.items : []
-    const captured = items.find(
-      (p: { id?: unknown; status?: unknown; order_id?: unknown; amount?: unknown; currency?: unknown }) =>
-        typeof p?.id === 'string' &&
-        p.status === 'captured' &&
-        p.order_id === orderId &&
-        typeof p.amount === 'number' &&
-        Number.isInteger(p.amount) &&
-        p.amount > 0 &&
-        typeof p.currency === 'string' &&
-        p.currency.length > 0,
-    ) as { id: string; amount: number; currency: string } | undefined
+    type Item = { id?: unknown; status?: unknown; order_id?: unknown; amount?: unknown; currency?: unknown }
+    const valid = (p: Item): p is { id: string; status: string; order_id: string; amount: number; currency: string } =>
+      typeof p?.id === 'string' &&
+      p.order_id === orderId &&
+      typeof p.amount === 'number' &&
+      Number.isInteger(p.amount) &&
+      p.amount > 0 &&
+      typeof p.currency === 'string' &&
+      p.currency.length > 0
+    let captured = items.find((p: Item) => valid(p) && p.status === 'captured') as
+      | { id: string; amount: number; currency: string }
+      | undefined
+    const { applyCapture, captureRazorpayPayment } = await import('@/lib/payments.js')
+    if (!captured) {
+      // Bank authorised but Razorpay has not captured it yet. Capture it
+      // now so the player is not left waiting on auto-capture.
+      const authorized = items.find((p: Item) => valid(p) && p.status === 'authorized')
+      if (authorized) {
+        try {
+          await captureRazorpayPayment({
+            paymentId: String(authorized.id),
+            amountPaise: Number(authorized.amount),
+            currency: String(authorized.currency),
+            keyId,
+            keySecret,
+          })
+          captured = {
+            id: String(authorized.id),
+            amount: Number(authorized.amount),
+            currency: String(authorized.currency),
+          }
+        } catch {
+          return NextResponse.json({ ok: true, status: 'pending', applied: 0 }, { status: 200 })
+        }
+      }
+    }
     if (!captured) {
       return NextResponse.json({ ok: true, status: 'pending', applied: 0 }, { status: 200 })
     }
-
-    const { applyCapture } = await import('@/lib/payments.js')
     let result
     try {
       result = await applyCapture({

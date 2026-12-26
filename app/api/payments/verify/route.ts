@@ -78,6 +78,7 @@ export async function POST(request: Request) {
     orderOwnerPhone,
     applyCapture,
     getRazorpayPayment,
+    captureRazorpayPayment,
   } = await import('@/lib/payments.js')
   if (
     !verifyCheckoutSignature({
@@ -112,6 +113,30 @@ export async function POST(request: Request) {
     }
     if (payment.orderId !== orderId) {
       return NextResponse.json({ ok: false, code: 'order-mismatch' }, { status: 409 })
+    }
+    if (payment.status === 'authorized') {
+      // Bank approved the payment but Razorpay has not captured it yet.
+      // Capture it now; if auto-capture won the race, re-read the status.
+      try {
+        await captureRazorpayPayment({
+          paymentId,
+          amountPaise: payment.amountPaise,
+          currency: payment.currency,
+          keyId: integration.payments.keyId,
+          keySecret: integration.payments.keySecret,
+        })
+        payment = { ...payment, status: 'captured' }
+      } catch {
+        try {
+          payment = await getRazorpayPayment({
+            paymentId,
+            keyId: integration.payments.keyId,
+            keySecret: integration.payments.keySecret,
+          })
+        } catch {
+          return NextResponse.json({ ok: false, code: 'provider-failed' }, { status: 502 })
+        }
+      }
     }
     if (payment.status === 'authorized') {
       return NextResponse.json({ ok: false, code: 'processing' }, { status: 409 })

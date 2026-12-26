@@ -7,7 +7,9 @@ const state = vi.hoisted(() => ({
   captureError: null,
   payment: { id: 'pay_CHECKOUT1', orderId: 'order_CHECKOUT1', amountPaise: 100000, currency: 'INR', status: 'captured' },
   paymentError: null,
+  captureFails: false,
   captures: [],
+  capturedPayments: [],
   audits: [],
 }))
 
@@ -55,6 +57,11 @@ vi.mock('@/lib/payments.js', () => ({
     if (state.paymentError) throw state.paymentError
     return state.payment
   },
+  captureRazorpayPayment: async (input) => {
+    if (state.captureFails) throw Object.assign(new Error('provider-http-400'), { code: 'provider-http-400', status: 502 })
+    state.capturedPayments.push(input)
+    return { status: 'captured' }
+  },
   applyCapture: async (input) => {
     state.captures.push(input)
     if (state.captureError) throw state.captureError
@@ -83,7 +90,9 @@ beforeEach(() => {
   state.captureError = null
   state.payment = { id: 'pay_CHECKOUT1', orderId: 'order_CHECKOUT1', amountPaise: 100000, currency: 'INR', status: 'captured' }
   state.paymentError = null
+  state.captureFails = false
   state.captures.length = 0
+  state.capturedPayments.length = 0
   state.audits.length = 0
 })
 
@@ -139,14 +148,38 @@ describe('POST /api/payments/verify', () => {
     expect(state.captures).toHaveLength(0)
   })
 
-  it('refuses authorized and other non-captured gateway payments', async () => {
-    const { POST } = await import('@/app/api/payments/verify/route')
+  it('captures an authorized gateway payment and applies it', async () => {
     state.payment = { ...state.payment, status: 'authorized' }
-    let res = await POST(request())
+    const { POST } = await import('@/app/api/payments/verify/route')
+    const res = await POST(request())
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true, applied: 1, status: 'captured' })
+    expect(state.capturedPayments).toEqual([
+      {
+        paymentId: 'pay_CHECKOUT1',
+        amountPaise: 100000,
+        currency: 'INR',
+        keyId: 'rzp_test_public',
+        keySecret: 'key_secret',
+      },
+    ])
+    expect(state.captures).toHaveLength(1)
+  })
+
+  it('returns processing when an authorized payment still cannot be captured', async () => {
+    state.payment = { ...state.payment, status: 'authorized' }
+    state.captureFails = true
+    const { POST } = await import('@/app/api/payments/verify/route')
+    const res = await POST(request())
     expect(res.status).toBe(409)
     expect((await res.json()).code).toBe('processing')
+    expect(state.captures).toHaveLength(0)
+  })
+
+  it('refuses other non-captured gateway payments', async () => {
     state.payment = { ...state.payment, status: 'failed' }
-    res = await POST(request())
+    const { POST } = await import('@/app/api/payments/verify/route')
+    const res = await POST(request())
     expect(res.status).toBe(409)
     expect((await res.json()).code).toBe('not-captured')
     expect(state.captures).toHaveLength(0)

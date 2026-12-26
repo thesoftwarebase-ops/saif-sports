@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({
   items: [{ id: 'pay_REC1', status: 'captured', order_id: 'order_REC1', amount: 100000, currency: 'INR' }],
   applied: 1,
   calls: [],
+  capturedPayments: [],
+  captureFails: false,
 }))
 
 vi.mock('next/headers', () => ({
@@ -36,6 +38,11 @@ vi.mock('@/lib/payments.js', () => ({
     return { applied: state.applied, status: 'captured' }
   },
   verifyCheckoutSignature: ({ signature }) => signature === 'good',
+  captureRazorpayPayment: async (input) => {
+    if (state.captureFails) throw new Error('capture-failed')
+    state.capturedPayments.push(input)
+    return { status: 'captured' }
+  },
 }))
 
 function request(body = { orderId: 'order_REC1' }, headers = {}) {
@@ -52,6 +59,8 @@ beforeEach(() => {
   state.items = [{ id: 'pay_REC1', status: 'captured', order_id: 'order_REC1', amount: 100000, currency: 'INR' }]
   state.applied = 1
   state.calls.length = 0
+  state.capturedPayments.length = 0
+  state.captureFails = false
   vi.unstubAllGlobals()
   vi.stubGlobal(
     'fetch',
@@ -80,10 +89,30 @@ describe('POST /api/payments/reconcile', () => {
     ])
   })
 
-  it('stays pending while Razorpay has no captured payment', async () => {
+  it('captures an authorized payment and applies it', async () => {
     state.items = [{ id: 'pay_REC1', status: 'authorized', order_id: 'order_REC1', amount: 100000, currency: 'INR' }]
     const { POST } = await import('@/app/api/payments/reconcile/route')
     const res = await POST(request())
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      ok: true,
+      status: 'captured',
+      applied: 1,
+      paymentId: 'pay_REC1',
+    })
+    expect(state.capturedPayments).toHaveLength(1)
+    expect(state.calls).toHaveLength(1)
+  })
+
+  it('stays pending when an authorized payment cannot be captured or none exists', async () => {
+    state.items = [{ id: 'pay_REC1', status: 'authorized', order_id: 'order_REC1', amount: 100000, currency: 'INR' }]
+    state.captureFails = true
+    const { POST } = await import('@/app/api/payments/reconcile/route')
+    let res = await POST(request())
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ ok: true, status: 'pending', applied: 0 })
+    state.items = [{ id: 'pay_REC1', status: 'failed', order_id: 'order_REC1', amount: 100000, currency: 'INR' }]
+    res = await POST(request())
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ ok: true, status: 'pending', applied: 0 })
     expect(state.calls).toHaveLength(0)

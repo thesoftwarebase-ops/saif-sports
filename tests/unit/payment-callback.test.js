@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   payment: { id: 'pay_CB1', orderId: 'order_CB1', amountPaise: 100000, currency: 'INR', status: 'captured' },
   paymentError: null,
   captureError: null,
+  capturePaymentError: null,
+  capturedPayments: [],
   calls: [],
   audits: [],
 }))
@@ -29,6 +31,11 @@ vi.mock('@/lib/payments.js', () => ({
   getRazorpayPayment: async () => {
     if (state.paymentError) throw state.paymentError
     return state.payment
+  },
+  captureRazorpayPayment: async (input) => {
+    if (state.capturePaymentError) throw state.capturePaymentError
+    state.capturedPayments.push(input)
+    return { status: 'captured' }
   },
   applyCapture: async (input) => {
     state.calls.push(input)
@@ -58,6 +65,8 @@ beforeEach(() => {
   state.payment = { id: 'pay_CB1', orderId: 'order_CB1', amountPaise: 100000, currency: 'INR', status: 'captured' }
   state.paymentError = null
   state.captureError = null
+  state.capturePaymentError = null
+  state.capturedPayments.length = 0
   state.calls.length = 0
   state.audits.length = 0
 })
@@ -119,13 +128,32 @@ describe('POST /api/payments/callback', () => {
     expect(state.calls).toHaveLength(0)
   })
 
+  it('captures an authorized payment before applying the booking', async () => {
+    state.payment = { ...state.payment, status: 'authorized' }
+    state.terms = { mode: 'advance', totalPaise: 100000, advancePaise: 30000 }
+    const { POST } = await import('@/app/api/payments/callback/route')
+    const res = await POST(request())
+    expect(res.status).toBe(303)
+    expect(res.headers.get('location')).toBe('http://test/pending')
+    expect(state.capturedPayments).toEqual([
+      {
+        paymentId: 'pay_CB1',
+        amountPaise: 100000,
+        currency: 'INR',
+        keyId: 'rzp_test_cb',
+        keySecret: 'secret',
+      },
+    ])
+    expect(state.calls).toHaveLength(1)
+  })
+
   it('refuses a payment for another order or a non-captured status', async () => {
     const { POST } = await import('@/app/api/payments/callback/route')
     state.payment = { ...state.payment, orderId: 'order_OTHER' }
     let res = await POST(request())
     expect(res.status).toBe(303)
     expect(res.headers.get('location')).toBe('http://test/pending')
-    state.payment = { ...state.payment, orderId: 'order_CB1', status: 'authorized' }
+    state.payment = { ...state.payment, orderId: 'order_CB1', status: 'failed' }
     res = await POST(request())
     expect(res.status).toBe(303)
     expect(res.headers.get('location')).toBe('http://test/pending')
