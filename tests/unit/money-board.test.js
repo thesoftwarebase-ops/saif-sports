@@ -6,7 +6,7 @@ vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }) => createElement('a', { href, ...rest }, children),
 }))
 
-import { MoneyBoard } from '@/components/super-admin/money-board'
+import { MoneyBoard, MoneyDetailPopup, bookingActionLinks, buildMoneyCards } from '@/components/super-admin/money-board'
 import { ui } from '@/data/mock/ui.js'
 
 const TALLY_15 = {
@@ -98,6 +98,72 @@ function render(overrides = {}) {
     }),
   )
 }
+
+describe('MoneyDetailPopup booking buttons', () => {
+  const multiOrderLines = [
+    {
+      ...line('Cricket / Football · Court 1 · 10:00–11:00'),
+      section: 'owed',
+      status: 'pending',
+      bookingStatus: 'pending',
+      bookingId: 'bk-mxyque1sf66f-0',
+      orderId: 'order_UF6sElS6mZbM1M',
+      player: 'Anish king',
+      phone: '+919488990495',
+      balance: 96000,
+      totalDue: 146000,
+    },
+    {
+      ...line('Cricket / Football · Court 1 · 11:00–12:00'),
+      section: 'owed',
+      status: 'pending',
+      bookingStatus: 'pending',
+      bookingId: 'bk-mxyque1sf66f-1',
+      orderId: 'order_UF6sElS6mZbM1M',
+      player: 'Anish king',
+      phone: '+919488990495',
+      balance: 96000,
+      totalDue: 96000,
+    },
+  ]
+
+  it('labels each booking button with its slot time instead of the booking id', () => {
+    const [card] = buildMoneyCards(multiOrderLines)
+    expect(card.bookingIds).toEqual(['bk-mxyque1sf66f-0', 'bk-mxyque1sf66f-1'])
+
+    expect(bookingActionLinks(card, ui.money)).toEqual([
+      { id: 'bk-mxyque1sf66f-0', label: 'Open booking · 10:00–11:00' },
+      { id: 'bk-mxyque1sf66f-1', label: 'Open booking · 11:00–12:00' },
+    ])
+
+    const html = renderToStaticMarkup(
+      createElement(MoneyDetailPopup, {
+        dialogRef: { current: null },
+        card,
+        copy: ui.money,
+        onClose: () => {},
+      }),
+    )
+    expect(html).toContain('Open booking · 10:00–11:00')
+    expect(html).toContain('Open booking · 11:00–12:00')
+    // Detail rows keep the full IDs, but button labels never show raw suffixes.
+    expect(html).not.toMatch(/Open booking[^<]*f66f/)
+  })
+
+  it('falls back to numbered labels when a booking has no slot text', () => {
+    const noSlotLines = multiOrderLines.map((l) => ({ ...l, slot: '' }))
+    const [card] = buildMoneyCards(noSlotLines)
+    expect(bookingActionLinks(card, ui.money)).toEqual([
+      { id: 'bk-mxyque1sf66f-0', label: 'Open booking 1' },
+      { id: 'bk-mxyque1sf66f-1', label: 'Open booking 2' },
+    ])
+
+    const single = { ...card, bookingIds: [card.bookingIds[0]], lines: card.lines.filter((l) => l.bookingId === card.bookingIds[0]) }
+    expect(bookingActionLinks(single, ui.money)).toEqual([
+      { id: 'bk-mxyque1sf66f-0', label: 'Open booking' },
+    ])
+  })
+})
 
 describe('MoneyBoard selected-day header', () => {
   it('hides the previous day summary and counts while the next day loads', () => {

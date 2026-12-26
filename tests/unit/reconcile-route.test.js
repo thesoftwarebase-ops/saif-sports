@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({
   provider: 'razorpay',
   owner: '+919000000001',
-  items: [{ id: 'pay_REC1', status: 'captured', order_id: 'order_REC1' }],
+  items: [{ id: 'pay_REC1', status: 'captured', order_id: 'order_REC1', amount: 100000, currency: 'INR' }],
   applied: 1,
   calls: [],
 }))
@@ -31,8 +31,8 @@ vi.mock('@/lib/integrations.js', () => ({
 }))
 vi.mock('@/lib/payments.js', () => ({
   orderOwnerPhone: async () => state.owner,
-  applyCapture: async ({ orderId, paymentId }) => {
-    state.calls.push({ orderId, paymentId })
+  applyCapture: async ({ orderId, paymentId, amountPaise, currency }) => {
+    state.calls.push({ orderId, paymentId, amountPaise, currency })
     return { applied: state.applied, status: 'captured' }
   },
   verifyCheckoutSignature: ({ signature }) => signature === 'good',
@@ -49,7 +49,7 @@ function request(body = { orderId: 'order_REC1' }, headers = {}) {
 beforeEach(() => {
   state.provider = 'razorpay'
   state.owner = '+919000000001'
-  state.items = [{ id: 'pay_REC1', status: 'captured', order_id: 'order_REC1' }]
+  state.items = [{ id: 'pay_REC1', status: 'captured', order_id: 'order_REC1', amount: 100000, currency: 'INR' }]
   state.applied = 1
   state.calls.length = 0
   vi.unstubAllGlobals()
@@ -65,7 +65,7 @@ beforeEach(() => {
 })
 
 describe('POST /api/payments/reconcile', () => {
-  it('pulls a captured Razorpay payment and applies it', async () => {
+  it('pulls a captured Razorpay payment and applies it with amount + currency', async () => {
     const { POST } = await import('@/app/api/payments/reconcile/route')
     const res = await POST(request())
     expect(res.status).toBe(200)
@@ -75,15 +75,35 @@ describe('POST /api/payments/reconcile', () => {
       applied: 1,
       paymentId: 'pay_REC1',
     })
-    expect(state.calls).toEqual([{ orderId: 'order_REC1', paymentId: 'pay_REC1' }])
+    expect(state.calls).toEqual([
+      { orderId: 'order_REC1', paymentId: 'pay_REC1', amountPaise: 100000, currency: 'INR' },
+    ])
   })
 
   it('stays pending while Razorpay has no captured payment', async () => {
-    state.items = [{ id: 'pay_REC1', status: 'authorized', order_id: 'order_REC1' }]
+    state.items = [{ id: 'pay_REC1', status: 'authorized', order_id: 'order_REC1', amount: 100000, currency: 'INR' }]
     const { POST } = await import('@/app/api/payments/reconcile/route')
     const res = await POST(request())
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ ok: true, status: 'pending', applied: 0 })
+    expect(state.calls).toHaveLength(0)
+  })
+
+  it('ignores a captured item missing amount, currency or matching order_id', async () => {
+    const { POST } = await import('@/app/api/payments/reconcile/route')
+    const base = { id: 'pay_REC1', status: 'captured', order_id: 'order_REC1', amount: 100000, currency: 'INR' }
+    for (const bad of [
+      { ...base, amount: undefined },
+      { ...base, amount: 0 },
+      { ...base, currency: '' },
+      { ...base, order_id: undefined },
+      { ...base, order_id: 'order_OTHER' },
+    ]) {
+      state.items = [bad]
+      const res = await POST(request())
+      expect(res.status).toBe(200)
+      expect(await res.json()).toMatchObject({ ok: true, status: 'pending', applied: 0 })
+    }
     expect(state.calls).toHaveLength(0)
   })
 

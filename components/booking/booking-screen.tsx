@@ -21,6 +21,7 @@ import {
   type RazorpaySuccessResponse,
 } from '@/components/lib/razorpay-checkout'
 import { quoteForSlots } from '@/lib/pricing'
+import { bookingLandingTarget } from '@/lib/booking-landing.js'
 import { venueMinutes, venueToday } from '@/lib/venue-time.js'
 
 export interface BookingDay {
@@ -185,6 +186,7 @@ export function BookingScreen({
   const [ordering, setOrdering] = useState(false)
   const [orderFailed, setOrderFailed] = useState(false)
   const [orderId, setOrderId] = useState<string | null>(null)
+  const [orderTarget, setOrderTarget] = useState<string | null>(null)
   const [holdExpiry, setHoldExpiry] = useState<number | null>(null)
   const [nowTick, setNowTick] = useState(() => Date.now())
   const [payStatus, setPayStatus] = useState<'created' | 'captured' | 'failed' | null>(null)
@@ -409,6 +411,7 @@ export function BookingScreen({
     setTaken(false)
     setPayMode(null)
     setOrderId(null)
+    setOrderTarget(null)
     setHoldExpiry(null)
     setNowTick(nowMs())
     setOrdering(false)
@@ -455,6 +458,14 @@ export function BookingScreen({
     setOrderFailed(false)
     setTaken(false)
     setOrderId(orderId)
+    setOrderTarget(
+      bookingLandingTarget({
+        mode,
+        totalPaise: resumed.totalPaise,
+        advancePaise: resumed.advancePaise,
+        orderId,
+      }),
+    )
     setOrderAmountPaise(mode === 'advance' ? resumed.advancePaise : resumed.totalPaise)
     setOrderCurrency('INR')
     setHoldExpiry(expiry)
@@ -503,6 +514,7 @@ export function BookingScreen({
       setElapsed(false)
       setPayMode(null)
       setOrderId(null)
+      setOrderTarget(null)
       setHoldExpiry(null)
       setPayStatus(null)
       setCheckoutBusy(false)
@@ -712,7 +724,18 @@ export function BookingScreen({
       }
       const amount = typeof data.order?.amount === 'number' && data.order.amount > 0 ? data.order.amount : dueNow
       const currency = typeof data.order?.currency === 'string' ? data.order.currency : 'INR'
+      const landedMode = data.mode === 'advance' || data.mode === 'full' ? data.mode : payMode
+      const landedTotal = typeof data.totalPaise === 'number' ? data.totalPaise : total
+      const landedAdvance = typeof data.advancePaise === 'number' ? data.advancePaise : advance
       setOrderId(id)
+      setOrderTarget(
+        bookingLandingTarget({
+          mode: landedMode,
+          totalPaise: landedTotal,
+          advancePaise: landedAdvance,
+          orderId: id,
+        }),
+      )
       setOrderAmountPaise(amount)
       setOrderCurrency(currency)
       const fallback = nowMs() + copy.expiryMinutes * 60000
@@ -733,7 +756,13 @@ export function BookingScreen({
     // Advance leaves money on the table — Pending is where it lives.
     // Full settles everything — land on the booking receipt.
     const target =
-      payMode === 'advance' && total > advance ? '/pending' : `/orders/${orderId}`
+      orderTarget ??
+      bookingLandingTarget({
+        mode: payMode,
+        totalPaise: total,
+        advancePaise: advance,
+        orderId,
+      })
     const t = setTimeout(() => {
       try {
         router.push(target)
@@ -742,7 +771,7 @@ export function BookingScreen({
       }
     }, 1400)
     return () => clearTimeout(t)
-  }, [payStatus, payMode, total, advance, orderId, router])
+  }, [payStatus, orderTarget, payMode, total, advance, orderId, router])
 
   useEffect(() => {
     if (payment.provider !== 'razorpay' || !orderId || payStatus !== 'created') return

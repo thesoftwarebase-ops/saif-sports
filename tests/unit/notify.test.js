@@ -18,6 +18,7 @@ describe('sendBookingConfirmation', () => {
       adminPhone: '+912222222222',
       booking: {
         id: 'bk-test-1',
+        playerName: 'Test Player',
         sportSlug: 'badminton',
         date: '2026-11-22',
         slotStart: '18:00',
@@ -35,6 +36,14 @@ describe('sendBookingConfirmation', () => {
     expect(typeof entry.template).toBe('string')
     expect(entry.params).toMatchObject({
       sport: 'badminton',
+      date: '22 Nov 2026',
+      time: '06:00 PM – 07:00 PM',
+      amount: '₹900',
+      paid: '₹900',
+      orderId: 'order_TEST1',
+    })
+    expect(entry.adminParams).toMatchObject({
+      sport: 'badminton · Player: Test Player',
       date: '22 Nov 2026',
       time: '06:00 PM – 07:00 PM',
       amount: '₹900',
@@ -108,6 +117,51 @@ describe('live WhatsApp booking confirmations', () => {
       '₹900',
       '₹900',
       'order_LIVE1',
+    ])
+  })
+
+  it('adds the player name to the admin copy only', async () => {
+    const calls = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url, init) => {
+        calls.push(JSON.parse(init.body))
+        return { ok: true, status: 200, json: async () => ({ messages: [{ id: `wamid.name-${calls.length}` }] }), text: async () => '' }
+      }),
+    )
+    const res = await sendBookingConfirmation({
+      playerPhone: '9876543210',
+      adminPhone: '+919876543211',
+      booking: {
+        id: 'bk-live-name',
+        playerName: 'Rahul',
+        sportSlug: 'badminton',
+        sportName: 'Badminton',
+        date: '2026-12-05',
+        slotStart: '18:00',
+        slotEnd: '19:00',
+        amountPaise: 90000,
+        paidPaise: 90000,
+        orderId: 'order_LIVE_NAME',
+      },
+    })
+    expect(res.ok).toBe(true)
+    expect(calls).toHaveLength(2)
+    expect(calls[0].template.components[0].parameters.map((p) => p.text)).toEqual([
+      'Badminton',
+      '05 Dec 2026',
+      '06:00 PM – 07:00 PM',
+      '₹900',
+      '₹900',
+      'order_LIVE_NAME',
+    ])
+    expect(calls[1].template.components[0].parameters.map((p) => p.text)).toEqual([
+      'Badminton · Player: Rahul',
+      '05 Dec 2026',
+      '06:00 PM – 07:00 PM',
+      '₹900',
+      '₹900',
+      'order_LIVE_NAME',
     ])
   })
 
@@ -221,6 +275,46 @@ describe('live WhatsApp OTP send failures', () => {
   function attemptedOtp(init) {
     return JSON.parse(init.body).template.components[0].parameters[0].text
   }
+
+  it('sends the approved auth-template shape: 6-digit body + copy-code button param', async () => {
+    liveNotifications()
+    let sentBody = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url, init) => {
+        sentBody = JSON.parse(init.body)
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ messages: [{ id: 'wamid.otp-shape' }] }),
+          text: async () => '',
+        }
+      }),
+    )
+    expect(await sendOtp('+919900000034')).toEqual({ ok: true, provider: 'whatsapp' })
+    expect(sentBody).toMatchObject({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: '+919900000034',
+      type: 'template',
+      template: {
+        name: 'saif_otp',
+        language: { code: 'en_US' },
+      },
+    })
+    const components = sentBody.template.components
+    expect(components).toHaveLength(2)
+    expect(components[0].type).toBe('body')
+    expect(components[0].parameters).toHaveLength(1)
+    expect(components[0].parameters[0].type).toBe('text')
+    expect(components[0].parameters[0].text).toMatch(/^\d{6}$/)
+    expect(components[1]).toEqual({
+      type: 'button',
+      sub_type: 'url',
+      index: '0',
+      parameters: [{ type: 'text', text: components[0].parameters[0].text }],
+    })
+  })
 
   it('restores the previous valid code when a resend is explicitly rejected', async () => {
     liveNotifications()
@@ -384,6 +478,14 @@ describe('notifyBookingConfirmed order matching', () => {
       expect(entry.to).toEqual(['+919876543210', '+919876543211'])
       expect(entry.params).toEqual({
         sport: 'Shuttle / Badminton',
+        date: '05 Dec 2026',
+        time: '06:00 PM – 07:00 PM, 07:30 PM – 08:30 PM',
+        amount: '₹1,500',
+        paid: '₹750',
+        orderId,
+      })
+      expect(entry.adminParams).toEqual({
+        sport: 'Shuttle / Badminton · Player: Test Player',
         date: '05 Dec 2026',
         time: '06:00 PM – 07:00 PM, 07:30 PM – 08:30 PM',
         amount: '₹1,500',

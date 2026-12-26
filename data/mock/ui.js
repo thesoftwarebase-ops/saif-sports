@@ -1602,7 +1602,7 @@ export const ui = {
     payCancellingLabel: 'Cancelling...',
     payCancelFailedLabel: 'Could not cancel the payment safely. Try again.',
     payProcessingLabel: 'Payment is processing. We will confirm it automatically — do not pay again.',
-    payTestModeHint: 'Razorpay test mode: the UPI QR is not scannable. Use Cards or Netbanking. A real QR appears with live keys.',
+    payTestModeHint: 'Razorpay test mode: the UPI QR is not scannable. Use Cards, Netbanking, or the test UPI ID success@razorpay. A real QR appears with live keys.',
     payBalanceLabel: 'Left to pay',
     payUnpaidTitle: 'Not paid yet',
     payHoldLeftPost: 'left — complete payment or the slot goes free.',

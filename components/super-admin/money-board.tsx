@@ -526,6 +526,43 @@ function slotPieces(slot: string) {
     .filter(Boolean)
 }
 
+function slotTimeOf(piece: string) {
+  const segs = piece.split(' · ').map((s) => s.trim()).filter(Boolean)
+  return segs.length > 1 ? (segs[segs.length - 1] ?? piece) : piece
+}
+
+function bookingSlotTimes(card: MoneyCardModel, bookingId: string) {
+  const times: string[] = []
+  const seen = new Set<string>()
+  for (const line of card.lines) {
+    if (line.bookingId !== bookingId) continue
+    for (const piece of slotPieces(line.slot)) {
+      const time = slotTimeOf(piece)
+      if (time && !seen.has(time)) {
+        seen.add(time)
+        times.push(time)
+      }
+    }
+  }
+  return times
+}
+
+/** Meaningful action labels for a card's booking buttons (never raw IDs). */
+export function bookingActionLinks(
+  card: MoneyCardModel,
+  copy: Pick<MoneyBoardCopy, 'openBookingLabel'>,
+): Array<{ id: string; label: string }> {
+  return card.bookingIds.map((id, i) => {
+    const times = bookingSlotTimes(card, id)
+    let suffix = ''
+    if (times.length === 1) suffix = times[0] ?? ''
+    else if (times.length === 2) suffix = times.join(', ')
+    else if (times.length > 2) suffix = `${times[0]} +${times.length - 1}`
+    if (suffix) return { id, label: `${copy.openBookingLabel} · ${suffix}` }
+    return { id, label: card.bookingIds.length > 1 ? `${copy.openBookingLabel} ${i + 1}` : copy.openBookingLabel }
+  })
+}
+
 export function buildMoneyCards(lines: MoneyLine[]): MoneyCardModel[] {
   const groups = new Map<string, MoneyLine[]>()
   for (const l of lines) {
@@ -589,7 +626,7 @@ export function buildMoneyCards(lines: MoneyLine[]): MoneyCardModel[] {
       for (const piece of slotPieces(l.slot)) {
         const segs = piece.split(' · ').map((s) => s.trim()).filter(Boolean)
         if (!sportName && segs.length > 1) sportName = segs[0] ?? ''
-        const time = segs.length > 1 ? (segs[segs.length - 1] ?? piece) : piece
+        const time = slotTimeOf(piece)
         const dedupe = `${l.bookingId}|${time}`
         if (!slotSeen.has(dedupe)) {
           slotSeen.add(dedupe)
@@ -2230,7 +2267,7 @@ function WeekOrderCard({ order, copy }: { order: WeekOrder; copy: MoneyBoardCopy
   )
 }
 
-function MoneyDetailPopup({
+export function MoneyDetailPopup({
   dialogRef,
   card,
   copy,
@@ -2532,14 +2569,13 @@ function MoneyDetailPopup({
               {copy.openOrderLabel}
             </Link>
           )}
-          {card.bookingIds.map((id, i) => (
+          {bookingActionLinks(card, copy).map(({ id, label }, i) => (
             <Link
               key={`${id}-${i}`}
               href={`/super-admin/bookings/${id}`}
-              className="flex min-h-[50px] items-center justify-center rounded-2xl bg-white/[0.06] px-5 text-[14px] font-extrabold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.1] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+              className="flex min-h-[50px] items-center justify-center rounded-2xl bg-white/[0.06] px-4 text-center text-[14px] font-extrabold text-white ring-1 ring-white/15 transition-all hover:bg-white/[0.1] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
             >
-              {copy.openBookingLabel}
-              {card.bookingIds.length > 1 ? ` · …${id.slice(-6)}` : ''}
+              {label}
             </Link>
           ))}
         </div>

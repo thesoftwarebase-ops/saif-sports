@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       const { getDb } = await import('@/lib/db')
       const db = await getDb()
       await db.collection('webhookSamples').updateOne(
-        { _id: keyMode },
+        valid ? { _id: keyMode } : { _id: keyMode, verified: { $ne: true } },
         {
           $set: {
             rawBody: raw,
@@ -83,6 +83,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, ignored: true }, { status: 200 })
   }
   if (!norm.orderId) return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+  if (
+    norm.status === 'captured' &&
+    (!Number.isInteger(norm.amountPaise) ||
+      (norm.amountPaise as number) <= 0 ||
+      typeof norm.currency !== 'string' ||
+      !norm.currency)
+  ) {
+    return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
+  }
 
   try {
     if (process.env.DATA_PROVIDER === 'atlas') {
@@ -104,7 +113,13 @@ export async function POST(request: Request) {
     }
     let result
     try {
-      result = await applyCapture({ orderId: norm.orderId, outcome: norm.status, paymentId: norm.paymentId })
+      result = await applyCapture({
+        orderId: norm.orderId,
+        outcome: norm.status,
+        paymentId: norm.paymentId,
+        amountPaise: norm.amountPaise,
+        currency: norm.currency,
+      })
     } catch (err) {
       // Confirm-time refusal with real money captured but no booking:
       // hold the 200 (gateway stops retrying) and flag the manual refund.

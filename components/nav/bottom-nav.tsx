@@ -51,6 +51,7 @@ export function BottomNav({ tabs, label }: { tabs: NavTab[]; label: string }) {
               key={href}
               href={href}
               aria-current={active ? 'page' : undefined}
+              data-route-refresh={active ? '' : undefined}
               onClick={(e) => {
                 if (!active) return
                 e.preventDefault()

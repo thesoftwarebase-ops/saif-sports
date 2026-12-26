@@ -56,6 +56,19 @@ describe('route loader intent', () => {
     ).toBe(false)
   })
 
+  it('stays quiet for a refresh-only tap (active tab with a different href)', () => {
+    expect(
+      isRouteNavigation(
+        click({
+          href: '/dashboard',
+          resolved: { origin: 'https://saif.test', pathname: '/dashboard', search: '' },
+          current: { origin: 'https://saif.test', pathname: '/dashboard/cricket-football', search: '' },
+          refreshOnly: true,
+        }),
+      ),
+    ).toBe(false)
+  })
+
   it('stays quiet for links that leave the page alone', () => {
     expect(isRouteNavigation(click({ ctrlKey: true }))).toBe(false)
     expect(isRouteNavigation(click({ metaKey: true }))).toBe(false)

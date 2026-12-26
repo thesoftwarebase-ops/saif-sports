@@ -87,11 +87,16 @@ export async function POST(request: Request) {
     const data = await res.json().catch(() => null)
     const items = Array.isArray(data?.items) ? data.items : []
     const captured = items.find(
-      (p: { id?: unknown; status?: unknown; order_id?: unknown }) =>
+      (p: { id?: unknown; status?: unknown; order_id?: unknown; amount?: unknown; currency?: unknown }) =>
         typeof p?.id === 'string' &&
         p.status === 'captured' &&
-        (p.order_id === undefined || p.order_id === orderId),
-    ) as { id: string } | undefined
+        p.order_id === orderId &&
+        typeof p.amount === 'number' &&
+        Number.isInteger(p.amount) &&
+        p.amount > 0 &&
+        typeof p.currency === 'string' &&
+        p.currency.length > 0,
+    ) as { id: string; amount: number; currency: string } | undefined
     if (!captured) {
       return NextResponse.json({ ok: true, status: 'pending', applied: 0 }, { status: 200 })
     }
@@ -99,7 +104,13 @@ export async function POST(request: Request) {
     const { applyCapture } = await import('@/lib/payments.js')
     let result
     try {
-      result = await applyCapture({ orderId, outcome: 'captured', paymentId: captured.id })
+      result = await applyCapture({
+        orderId,
+        outcome: 'captured',
+        paymentId: captured.id,
+        amountPaise: captured.amount,
+        currency: captured.currency,
+      })
     } catch (err) {
       const code = (err as { code?: unknown }).code
       const status = (err as { status?: unknown }).status

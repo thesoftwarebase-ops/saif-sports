@@ -49,11 +49,6 @@ interface RazorpayOptions {
   prefill?: { name?: string; contact?: string; email?: string }
   notes?: Record<string, string>
   theme?: { color?: string }
-  config?: {
-    display: {
-      hide?: Array<{ method: string; flows?: string[] }>
-    }
-  }
   modal?: { ondismiss?: () => void; escape?: boolean; backdropclose?: boolean }
 }
 
@@ -169,11 +164,6 @@ export async function openRazorpayCheckout({
     },
     notes: { orderId: order.id },
     theme: { color: '#dc2626' },
-    // Razorpay test-mode QR encodes a sandbox VPA that real UPI apps reject.
-    // Hide only the QR flow for test keys; live keys keep the real UPI QR.
-    ...(keyId.startsWith('rzp_test_')
-      ? { config: { display: { hide: [{ method: 'upi', flows: ['qr'] }] } } }
-      : {}),
     modal: {
       ondismiss: () => {
         if (!settled) onDismiss?.()

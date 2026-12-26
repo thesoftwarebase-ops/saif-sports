@@ -233,7 +233,6 @@ export async function PATCH(request: Request) {
       return invalid('paymentMode')
     }
     patch.paymentMode = b.paymentMode
-    patch.status = statusFor(b.paymentMode as string)
   }
   if (Object.keys(patch).length === 0) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
@@ -243,29 +242,57 @@ export async function PATCH(request: Request) {
     if (process.env.DATA_PROVIDER === 'atlas') {
       const { getDb } = await import('@/lib/db')
       const db = await getDb()
+      const existing = await db.collection('extraCharges').findOne({ _id: b.id })
+      if (!existing) return NextResponse.json({ ok: false, code: 'no-charge' }, { status: 404 })
+      const modeChanged = patch.paymentMode !== undefined && patch.paymentMode !== existing.paymentMode
+      const amountChanged = patch.amountPaise !== undefined && patch.amountPaise !== existing.amountPaise
+      // Status follows a real mode change only: a label-only form PATCH on a
+      // gateway-paid charge still sends the saved paymentMode (`pending`)
+      // and must never reopen the charge by resetting its status.
+      if (modeChanged) patch.status = statusFor(b.paymentMode as string)
+      const gateway = await db.collection('payments').findOne({
+        chargeId: b.id,
+        status: 'captured',
+        method: { $nin: ['cash', 'online'] },
+      })
+      if (gateway) {
+        // Gateway-captured money is fixed: staff may edit only the label.
+        if (amountChanged) return invalid('amountPaise')
+        if (modeChanged) return invalid('paymentMode')
+      }
       const r = await db.collection('extraCharges').updateOne({ _id: b.id }, { $set: patch })
       if (r.matchedCount === 0) return NextResponse.json({ ok: false, code: 'no-charge' }, { status: 404 })
       const after = await db.collection('extraCharges').findOne({ _id: b.id })
-      // Settling now (pending → cash/GPay): record the payment too.
-      // Reopening (settled → pending): void its manual payment rows;
-      // gateway payments are never touched by staff edits.
-      if (after.status === 'paid' && (after.paymentMode === 'cash' || after.paymentMode === 'online')) {
-        const exists = await db.collection('payments').findOne({ chargeId: b.id, status: 'captured' })
-        if (!exists) {
-          await recordManualPayment(db, {
-            bookingId: after.bookingId,
-            chargeId: b.id as string,
-            amountPaise: after.amountPaise,
-            method: after.paymentMode,
-          })
+      if (!gateway) {
+        // Settled manual charge (cash/GPay): keep its captured payment row in
+        // sync (amount/method edits) or create it when missing.
+        if (after.status === 'paid' && (after.paymentMode === 'cash' || after.paymentMode === 'online')) {
+          const exists = await db.collection('payments').findOne({ chargeId: b.id, status: 'captured' })
+          if (exists) {
+            await db
+              .collection('payments')
+              .updateMany(
+                { chargeId: b.id, status: 'captured', method: { $in: ['cash', 'online'] } },
+                { $set: { amountPaise: after.amountPaise, method: after.paymentMode } },
+              )
+          } else {
+            await recordManualPayment(db, {
+              bookingId: after.bookingId,
+              chargeId: b.id as string,
+              amountPaise: after.amountPaise,
+              method: after.paymentMode,
+            })
+          }
+        } else if (after.status === 'pending') {
+          // Reopening to pending voids the manual settlement row; captured
+          // gateway rows are never reached here (guarded above).
+          await db
+            .collection('payments')
+            .updateMany(
+              { chargeId: b.id, status: 'captured', method: { $in: ['cash', 'online'] } },
+              { $set: { status: 'failed' } },
+            )
         }
-      } else if (after.status === 'pending') {
-        await db
-          .collection('payments')
-          .updateMany(
-            { chargeId: b.id, status: 'captured', method: { $in: ['cash', 'online'] } },
-            { $set: { status: 'failed' } },
-          )
       }
       const afterSettle = await db.collection('extraCharges').findOne({ _id: b.id })
       const stillOpen = await db.collection('extraCharges').findOne({
@@ -281,29 +308,49 @@ export async function PATCH(request: Request) {
       const { extraCharges } = await import('@/data/mock/booking/extra-charges.js')
       const row = extraCharges.find((x) => x.id === b.id)
       if (!row) return NextResponse.json({ ok: false, code: 'no-charge' }, { status: 404 })
-      Object.assign(row, patch)
+      const rec = row as unknown as Record<string, unknown>
+      const modeChanged = patch.paymentMode !== undefined && patch.paymentMode !== rec.paymentMode
+      const amountChanged = patch.amountPaise !== undefined && patch.amountPaise !== rec.amountPaise
+      if (modeChanged) patch.status = statusFor(b.paymentMode as string)
       const { payments } = await import('@/data/mock/booking/payments.js')
       const mockPays = payments as Array<Record<string, unknown>>
-      const mockRow = row as unknown as Record<string, unknown>
-      if (mockRow.status === 'paid' && (mockRow.paymentMode === 'cash' || mockRow.paymentMode === 'online')) {
-        if (!mockPays.some((p) => p.chargeId === b.id && p.status === 'captured')) {
-          const tag = mockRow.paymentMode === 'cash' ? 'cash' : 'manual'
-          mockPays.push({
-            id: `pay-${Date.now().toString(36)}`,
-            bookingId: mockRow.bookingId,
-            chargeId: b.id as string,
-            razorpayPaymentId: `${tag}_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-            amountPaise: mockRow.amountPaise,
-            currency: 'INR',
-            status: 'captured',
-            method: mockRow.paymentMode,
-            createdAt: new Date().toISOString(),
-          })
-        }
-      } else if (mockRow.status === 'pending') {
-        for (const p of mockPays) {
-          if (p.chargeId === b.id && p.status === 'captured' && (p.method === 'cash' || p.method === 'online')) {
-            p.status = 'failed'
+      const gateway = mockPays.some(
+        (p) => p.chargeId === b.id && p.status === 'captured' && p.method !== 'cash' && p.method !== 'online',
+      )
+      if (gateway) {
+        if (amountChanged) return invalid('amountPaise')
+        if (modeChanged) return invalid('paymentMode')
+      }
+      Object.assign(rec, patch)
+      if (!gateway) {
+        if (rec.status === 'paid' && (rec.paymentMode === 'cash' || rec.paymentMode === 'online')) {
+          const capturedManual = mockPays.filter(
+            (p) => p.chargeId === b.id && p.status === 'captured' && (p.method === 'cash' || p.method === 'online'),
+          )
+          if (capturedManual.length > 0) {
+            for (const p of capturedManual) {
+              p.amountPaise = rec.amountPaise
+              p.method = rec.paymentMode
+            }
+          } else {
+            const tag = rec.paymentMode === 'cash' ? 'cash' : 'manual'
+            mockPays.push({
+              id: `pay-${Date.now().toString(36)}`,
+              bookingId: rec.bookingId,
+              chargeId: b.id as string,
+              razorpayPaymentId: `${tag}_MOCK${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+              amountPaise: rec.amountPaise,
+              currency: 'INR',
+              status: 'captured',
+              method: rec.paymentMode,
+              createdAt: new Date().toISOString(),
+            })
+          }
+        } else if (rec.status === 'pending') {
+          for (const p of mockPays) {
+            if (p.chargeId === b.id && p.status === 'captured' && (p.method === 'cash' || p.method === 'online')) {
+              p.status = 'failed'
+            }
           }
         }
       }

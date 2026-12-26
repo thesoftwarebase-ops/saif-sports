@@ -242,6 +242,7 @@ export function DashboardSidebar({ tabs, logoutLabel, logoutToastTitle, logoutTo
               key={href}
               href={href}
               aria-current={active ? 'page' : undefined}
+              data-route-refresh={active ? '' : undefined}
               onClick={(e) => onTabClick(e, active)}
               suppressHydrationWarning
               className={`group flex min-h-[54px] items-center gap-3 rounded-2xl px-3 text-[15px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] ${

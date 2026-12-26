@@ -1,4 +1,5 @@
 import { NextResponse, after } from 'next/server'
+import { bookingLandingTarget } from '@/lib/booking-landing.js'
 
 /*
  * POST /api/payments/callback — Razorpay Checkout callback URL.
@@ -6,8 +7,9 @@ import { NextResponse, after } from 'next/server'
  * When callback_url is supplied, Razorpay redirects the customer here with
  * the three signed fields. We verify them with the Key Secret, apply the
  * capture through the same idempotent `applyCapture()`, then send the
- * customer to the receipt. This is what makes the post-payment landing
- * reliable even when Checkout itself would have reloaded the booking page.
+ * customer to Pending when a balance remains, or to the receipt when the
+ * order is settled. This is what makes the post-payment landing reliable
+ * even when Checkout itself would have reloaded the booking page.
  */
 
 export async function POST(request: Request) {
@@ -43,10 +45,29 @@ export async function POST(request: Request) {
 
   const receipt = new URL(`/orders/${encodeURIComponent(orderId)}`, request.url)
   try {
-    const { applyCapture } = await import('@/lib/payments.js')
+    const { applyCapture, getRazorpayPayment } = await import('@/lib/payments.js')
+    let payment: { id: string; orderId: string; amountPaise: number; currency: string; status: string }
+    try {
+      payment = await getRazorpayPayment({
+        paymentId,
+        keyId: integration.payments.keyId,
+        keySecret: integration.payments.keySecret,
+      })
+    } catch {
+      return NextResponse.redirect(new URL('/pending', request.url), 303)
+    }
+    if (payment.orderId !== orderId || payment.status !== 'captured') {
+      return NextResponse.redirect(new URL('/pending', request.url), 303)
+    }
     let result
     try {
-      result = await applyCapture({ orderId, outcome: 'captured', paymentId })
+      result = await applyCapture({
+        orderId,
+        outcome: 'captured',
+        paymentId,
+        amountPaise: payment.amountPaise,
+        currency: payment.currency,
+      })
     } catch (err) {
       const code = (err as { code?: unknown }).code
       const status = (err as { status?: unknown }).status
@@ -79,7 +100,17 @@ export async function POST(request: Request) {
         }
       })
     }
-    return NextResponse.redirect(receipt, 303)
+    let target = receipt
+    try {
+      const { orderBookingTerms } = await import('@/lib/payments.js')
+      const terms = await orderBookingTerms(orderId)
+      if (terms) {
+        target = new URL(bookingLandingTarget({ ...terms, orderId }), request.url)
+      }
+    } catch {
+      // Keep the receipt fallback if the order terms cannot be read.
+    }
+    return NextResponse.redirect(target, 303)
   } catch {
     return NextResponse.redirect(new URL('/pending', request.url), 303)
   }

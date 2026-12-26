@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 process.env.DATA_PROVIDER = 'atlas'
 
-const state = vi.hoisted(() => ({ valid: true, samples: [] }))
+const state = vi.hoisted(() => ({ valid: true, samples: [], verifiedSample: false }))
 
 vi.mock('next/server', async (importOriginal) => {
   const actual = await importOriginal()
@@ -33,6 +33,9 @@ vi.mock('@/lib/db', () => ({
       if (name === 'webhookSamples') {
         return {
           updateOne: async (query, update) => {
+            if (query.verified && state.verifiedSample) {
+              throw Object.assign(new Error('E11000 duplicate key error'), { code: 11000 })
+            }
             state.samples.push({ query, update })
             return {}
           },
@@ -62,6 +65,7 @@ function request(headers = {}) {
 beforeEach(() => {
   state.valid = true
   state.samples.length = 0
+  state.verifiedSample = false
 })
 
 describe('real Razorpay delivery sample', () => {
@@ -78,13 +82,23 @@ describe('real Razorpay delivery sample', () => {
     })
   })
 
-  it('stores a mismatched real delivery as unverified', async () => {
+  it('stores a mismatched real delivery as unverified when no verified sample exists', async () => {
     state.valid = false
     const { POST } = await import('@/app/api/payments/webhook/route')
     const res = await POST(request())
     expect(res.status).toBe(403)
     expect(state.samples).toHaveLength(1)
+    expect(state.samples[0].query).toEqual({ _id: 'test', verified: { $ne: true } })
     expect(state.samples[0].update.$set).toMatchObject({ verified: false })
+  })
+
+  it('cannot overwrite an already-verified sample with an invalid delivery', async () => {
+    state.valid = false
+    state.verifiedSample = true
+    const { POST } = await import('@/app/api/payments/webhook/route')
+    const res = await POST(request())
+    expect(res.status).toBe(403)
+    expect(state.samples).toHaveLength(0)
   })
 
   it('never stores the settings probe as a real sample', async () => {

@@ -786,26 +786,141 @@ export async function savePaymentRow(payment) {
   return payment
 }
 
-// Add money to one booking. Returns the new paid amount and status.
-export async function bumpBookingPaid(bookingId, amountPaise) {
+function updateApplied(result) {
+  const rec = /** @type {{ matchedCount?: number, modifiedCount?: number } | null | undefined} */ (result)
+  return (rec?.matchedCount ?? rec?.modifiedCount ?? 0) === 1
+}
+
+function paidPaiseFilter(value) {
+  if (value === undefined || value === null) {
+    return { $or: [{ paidPaise: { $exists: false } }, { paidPaise: null }] }
+  }
+  return { paidPaise: value }
+}
+
+// Add money to one booking without losing a concurrent credit. CAS on the
+// exact paidPaise that was read (or its missing/null state) so two credits
+// can never overwrite each other; bounded retries report busy instead of
+// looping forever. Refuses overpay so a ledger row always matches the move.
+/**
+ * @param {string} bookingId
+ * @param {number} amountPaise
+ * @returns {Promise<{ ok: true, paidPaise: number, status: string } | { ok: false, code: 'invalid' | 'no-booking' | 'not-live' | 'overpay' | 'busy' }>}
+ */
+export async function creditBookingPaid(bookingId, amountPaise) {
+  if (typeof bookingId !== 'string' || !bookingId || !Number.isInteger(amountPaise) || amountPaise <= 0) {
+    return { ok: false, code: 'invalid' }
+  }
   if (provider() === 'atlas') {
     const db = await getDb()
-    const doc = await db.collection('bookings').findOne({ _id: bookingId })
-    if (!doc) return null
-    const booking = doc
-    const paid = booking.paidPaise + amountPaise
-    const status = paid >= booking.amountPaise ? 'paid' : 'pending'
-    const upd = await db
-      .collection('bookings')
-      .updateOne({ _id: bookingId, status: { $in: ['pending', 'paid'] } }, { $set: { paidPaise: paid, status } })
-    if (upd.modifiedCount !== 1) return null
-    return { paidPaise: paid, status }
+    const col = db.collection('bookings')
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const doc = await col.findOne({ _id: bookingId })
+      if (!doc) return { ok: false, code: 'no-booking' }
+      if (doc.status !== 'pending' && doc.status !== 'paid') return { ok: false, code: 'not-live' }
+      if (!Number.isInteger(doc.amountPaise) || doc.amountPaise <= 0) return { ok: false, code: 'invalid' }
+      const paidBefore = doc.paidPaise ?? 0
+      if (!Number.isInteger(paidBefore) || paidBefore < 0) return { ok: false, code: 'invalid' }
+      if (paidBefore + amountPaise > doc.amountPaise) return { ok: false, code: 'overpay' }
+      const paidPaise = paidBefore + amountPaise
+      const status = paidPaise >= doc.amountPaise ? 'paid' : 'pending'
+      const upd = await col.updateOne(
+        { _id: bookingId, status: doc.status, ...paidPaiseFilter(doc.paidPaise) },
+        { $set: { paidPaise, status } },
+      )
+      if (updateApplied(upd)) return { ok: true, paidPaise, status }
+    }
+    return { ok: false, code: 'busy' }
   }
   const row = bookings.find((x) => x.id === bookingId)
-  if (!row) return null
-  row.paidPaise += amountPaise
-  if (row.paidPaise >= row.amountPaise) row.status = 'paid'
-  return { paidPaise: row.paidPaise, status: row.status }
+  if (!row) return { ok: false, code: 'no-booking' }
+  if (row.status !== 'pending' && row.status !== 'paid') return { ok: false, code: 'not-live' }
+  if (!Number.isInteger(row.amountPaise) || row.amountPaise <= 0) return { ok: false, code: 'invalid' }
+  const paidBefore = row.paidPaise ?? 0
+  if (!Number.isInteger(paidBefore) || paidBefore < 0) return { ok: false, code: 'invalid' }
+  if (paidBefore + amountPaise > row.amountPaise) return { ok: false, code: 'overpay' }
+  const paidPaise = paidBefore + amountPaise
+  const status = paidPaise >= row.amountPaise ? 'paid' : 'pending'
+  row.paidPaise = paidPaise
+  row.status = status
+  return { ok: true, paidPaise, status }
+}
+
+// Undo a credit (order-payment rollback): clamp at zero, CAS on the row
+// state that was read, and leave closed bookings' status untouched.
+/**
+ * @param {string} bookingId
+ * @param {number} amountPaise
+ * @returns {Promise<{ ok: true, paidPaise: number, status: string } | { ok: false, code: 'invalid' | 'no-booking' | 'busy' }>}
+ */
+export async function reverseBookingPaid(bookingId, amountPaise) {
+  if (typeof bookingId !== 'string' || !bookingId || !Number.isInteger(amountPaise) || amountPaise <= 0) {
+    return { ok: false, code: 'invalid' }
+  }
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const col = db.collection('bookings')
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const doc = await col.findOne({ _id: bookingId })
+      if (!doc) return { ok: false, code: 'no-booking' }
+      const paidBefore = doc.paidPaise ?? 0
+      if (
+        !Number.isInteger(paidBefore) ||
+        paidBefore < 0 ||
+        !Number.isInteger(doc.amountPaise) ||
+        doc.amountPaise <= 0
+      ) {
+        return { ok: false, code: 'invalid' }
+      }
+      const paidPaise = Math.max(0, paidBefore - amountPaise)
+      const live = doc.status === 'pending' || doc.status === 'paid'
+      const status = live ? (paidPaise >= doc.amountPaise ? 'paid' : 'pending') : doc.status
+      const upd = await col.updateOne(
+        { _id: bookingId, status: doc.status, ...paidPaiseFilter(doc.paidPaise) },
+        { $set: { paidPaise, status } },
+      )
+      if (updateApplied(upd)) return { ok: true, paidPaise, status }
+    }
+    return { ok: false, code: 'busy' }
+  }
+  const row = bookings.find((x) => x.id === bookingId)
+  if (!row) return { ok: false, code: 'no-booking' }
+  const paidBefore = row.paidPaise ?? 0
+  if (!Number.isInteger(paidBefore) || paidBefore < 0 || !Number.isInteger(row.amountPaise) || row.amountPaise <= 0) {
+    return { ok: false, code: 'invalid' }
+  }
+  const paidPaise = Math.max(0, paidBefore - amountPaise)
+  row.paidPaise = paidPaise
+  if (row.status === 'pending' || row.status === 'paid') {
+    row.status = paidPaise >= row.amountPaise ? 'paid' : 'pending'
+  }
+  return { ok: true, paidPaise, status: row.status }
+}
+
+// Void a just-written manual payment row when the matching booking credit
+// could not land, so a failed record call never leaves captured money behind.
+export async function voidPaymentRow(paymentId) {
+  if (typeof paymentId !== 'string' || !paymentId) return false
+  if (provider() === 'atlas') {
+    const db = await getDb()
+    const upd = await db
+      .collection('payments')
+      .updateOne(
+        { _id: paymentId, status: { $in: ['captured', 'created'] } },
+        { $set: { status: 'failed' } },
+      )
+    return updateApplied(upd)
+  }
+  const row = payments.find((p) => p.id === paymentId)
+  if (!row || (row.status !== 'captured' && row.status !== 'created')) return false
+  row.status = 'failed'
+  return true
+}
+
+// Add money to one booking. Returns the new paid amount and status.
+export async function bumpBookingPaid(bookingId, amountPaise) {
+  const result = await creditBookingPaid(bookingId, amountPaise)
+  return result.ok ? { paidPaise: result.paidPaise, status: result.status } : null
 }
 
 // Counter sale rows (a booking + its payment). The doorway owns the

@@ -73,7 +73,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: 'invalid' }, { status: 422 })
   }
 
-  const { verifyCheckoutSignature, orderOwnerPhone, applyCapture } = await import('@/lib/payments.js')
+  const {
+    verifyCheckoutSignature,
+    orderOwnerPhone,
+    applyCapture,
+    getRazorpayPayment,
+  } = await import('@/lib/payments.js')
   if (
     !verifyCheckoutSignature({
       orderId,
@@ -91,9 +96,39 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
     }
 
+    let payment: { id: string; orderId: string; amountPaise: number; currency: string; status: string }
+    try {
+      payment = await getRazorpayPayment({
+        paymentId,
+        keyId: integration.payments.keyId,
+        keySecret: integration.payments.keySecret,
+      })
+    } catch (err) {
+      const code = (err as { code?: unknown }).code
+      return NextResponse.json(
+        { ok: false, code: typeof code === 'string' ? code : 'provider-failed' },
+        { status: 502 },
+      )
+    }
+    if (payment.orderId !== orderId) {
+      return NextResponse.json({ ok: false, code: 'order-mismatch' }, { status: 409 })
+    }
+    if (payment.status === 'authorized') {
+      return NextResponse.json({ ok: false, code: 'processing' }, { status: 409 })
+    }
+    if (payment.status !== 'captured') {
+      return NextResponse.json({ ok: false, code: 'not-captured' }, { status: 409 })
+    }
+
     let result
     try {
-      result = await applyCapture({ orderId, outcome: 'captured', paymentId })
+      result = await applyCapture({
+        orderId,
+        outcome: 'captured',
+        paymentId,
+        amountPaise: payment.amountPaise,
+        currency: payment.currency,
+      })
     } catch (err) {
       // The payment is real but the slot was lost before capture. Hold the
       // response so the player is not asked to pay twice; audit for refund.

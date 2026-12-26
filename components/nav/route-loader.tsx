@@ -18,7 +18,10 @@
  *  - It never fetches anything. It only listens.
  *  - It stays quiet on fast, prefetched routes: the bar appears after
  *    90ms and the veil after 260ms, so an instant transition shows
- *    nothing at all.
+ *    nothing at all (a commit before the bar appears goes straight idle).
+ *  - Taps that only refresh the current screen (active tabs call
+ *    router.refresh() without changing the URL) are marked with
+ *    data-route-refresh and never start the loader.
  *  - It can never get stuck: a hard stop clears it, and the veil never
  *    blocks a click.
  *  - Reduced motion is respected.
@@ -49,6 +52,7 @@ export function RouteLoader({ label, brandName }: { label: string; brandName: st
   const [phase, setPhase] = useState<Phase>('idle')
   const [lastUrl, setLastUrl] = useState(url)
   const timers = useRef<number[]>([])
+  const renderedLocation = useRef<{ pathname: string; search: string } | null>(null)
 
   const clearTimers = useCallback(() => {
     for (const t of timers.current) window.clearTimeout(t)
@@ -57,9 +61,12 @@ export function RouteLoader({ label, brandName }: { label: string; brandName: st
 
   // The route committed: the loader is done. React's documented way to
   // adjust state when an input changes - no effect, no extra render pass.
+  // A commit before the bar has even appeared means the route was fast:
+  // go straight back to idle so no bar flashes on an instant transition.
   if (url !== lastUrl) {
     setLastUrl(url)
-    if (phase !== 'idle') setPhase('done')
+    if (phase === 'pending') setPhase('idle')
+    else if (phase !== 'idle') setPhase('done')
   }
 
   // Start: an internal link was clicked (or the history moved).
@@ -99,6 +106,7 @@ export function RouteLoader({ label, brandName }: { label: string; brandName: st
       }
       const navigation = isRouteNavigation({
         href: anchor.getAttribute('href'),
+        refreshOnly: anchor.hasAttribute('data-route-refresh'),
         target: anchor.getAttribute('target'),
         hasDownload: anchor.hasAttribute('download'),
         button: event.button,
@@ -116,7 +124,19 @@ export function RouteLoader({ label, brandName }: { label: string; brandName: st
       })
       if (navigation) begin()
     }
-    const onPop = () => begin()
+    const onPop = () => {
+      // Back/forward can also step between hash entries on the same page.
+      // Only a real pathname/search change is a route transition.
+      const last = renderedLocation.current
+      if (
+        last &&
+        last.pathname === window.location.pathname &&
+        last.search === window.location.search
+      ) {
+        return
+      }
+      begin()
+    }
     document.addEventListener('click', onClick, true)
     window.addEventListener('popstate', onPop)
     return () => {
@@ -124,6 +144,10 @@ export function RouteLoader({ label, brandName }: { label: string; brandName: st
       window.removeEventListener('popstate', onPop)
     }
   }, [begin])
+
+  useEffect(() => {
+    renderedLocation.current = { pathname: window.location.pathname, search: window.location.search }
+  }, [url])
 
   // The fade-out, then the loader is gone.
   useEffect(() => {

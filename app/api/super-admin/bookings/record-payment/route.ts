@@ -43,6 +43,13 @@ function invalid(field: string) {
   return NextResponse.json({ ok: false, code: 'invalid', field }, { status: 422 })
 }
 
+function creditFailure(code: string) {
+  if (code === 'overpay' || code === 'invalid') return invalid('amountPaise')
+  if (code === 'no-booking') return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
+  if (code === 'not-live') return invalid('bookingId')
+  return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
+}
+
 export async function POST(request: Request) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
   const retryAfter = limited(ip)
@@ -71,10 +78,25 @@ export async function POST(request: Request) {
   if (b.method !== 'cash' && b.method !== 'gpay') return invalid('method')
 
   const by = session.user.email ?? session.user.username ?? session.user.id
+  let insertedPaymentId: string | null = null
 
   try {
     const { closureForBlock } = await import('@/lib/closures.js')
-    const { getSports, getCourts } = await import('@/data/site')
+    const {
+      getBooking,
+      getPaymentsByBooking,
+      getSports,
+      getCourts,
+      getClosures,
+      savePaymentRow,
+      creditBookingPaid,
+      voidPaymentRow,
+    } = await import('@/data/site')
+
+    const booking = await getBooking(b.bookingId)
+    if (!booking) return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
+    if (booking.status !== 'pending' && booking.status !== 'paid') return invalid('bookingId')
+
     const sports = await getSports()
     const courtsBySport = await Promise.all(sports.map((s: { slug: string }) => getCourts(s.slug)))
     const courtSport = new Map<string, string>()
@@ -83,99 +105,76 @@ export async function POST(request: Request) {
         courtSport.set(c.id, c.sportId ?? s.slug)
       }
     })
-
-    if (process.env.DATA_PROVIDER !== 'atlas') {
-      const { bookings } = await import('@/data/mock/booking/bookings.js')
-      const { payments } = await import('@/data/mock/booking/payments.js')
-      const { closures } = await import('@/data/mock/booking/closures.js')
-      const rows = bookings as Array<Record<string, unknown>>
-      const payRows = payments as Array<Record<string, unknown>>
-      const shutRows = closures as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null }>
-      const booking = rows.find((x) => x.id === b.bookingId) as
-        | { id: string; sportSlug: string; courtId: string; date: string; slotStart: string; status: string; amountPaise: number; paidPaise: number }
-        | undefined
-      if (!booking) return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
-      if (booking.status !== 'pending' && booking.status !== 'paid') return invalid('bookingId')
-      const shut = shutRows.some(
-        (c) =>
-          c.date === booking.date &&
-          (closureForBlock([c], { sportId: courtSport.get(booking.courtId) ?? booking.sportSlug, courtId: booking.courtId, start: booking.slotStart }) as unknown) !== null,
-      )
-      if (shut) return NextResponse.json({ ok: false, code: 'shut' }, { status: 422 })
-      const balance = booking.amountPaise - booking.paidPaise
-      if (!Number.isInteger(b.amountPaise as number) || (b.amountPaise as number) < 1 || (b.amountPaise as number) > balance) {
-        return invalid('amountPaise')
-      }
-      const orderId =
-        (payRows.filter((p) => p.bookingId === booking.id).map((p) => p.orderId as string | undefined).filter(Boolean).pop() as string | undefined) ??
-        `manual-${Date.now().toString(36)}`
-      payRows.push({
-        id: `pay-manual-${Date.now().toString(36)}`,
-        bookingId: booking.id,
-        orderId,
-        razorpayPaymentId: `pay_MANUAL${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-        amountPaise: b.amountPaise,
-        currency: 'INR',
-        status: 'captured',
-        method: b.method,
-        createdAt: new Date().toISOString(),
-      } as never)
-      booking.paidPaise += b.amountPaise as number
-      if (booking.paidPaise >= booking.amountPaise) booking.status = 'paid'
-      const { logAudit } = await import('@/lib/audit.js')
-      await logAudit({ actor: by, action: 'bookings.recordPayment', target: booking.id, meta: { amount: b.amountPaise, method: b.method } })
-      return NextResponse.json({ ok: true, paidPaise: booking.paidPaise, status: booking.status }, { status: 200 })
-    }
-
-    const { getDb } = await import('@/lib/db')
-    const db = await getDb()
-    const doc = await db.collection('bookings').findOne({ _id: b.bookingId })
-    if (!doc) return NextResponse.json({ ok: false, code: 'no-booking' }, { status: 404 })
-    const booking = doc as unknown as { id: string; sportSlug: string; courtId: string; date: string; slotStart: string; status: string; amountPaise: number; paidPaise: number }
-    if (booking.status !== 'pending' && booking.status !== 'paid') return invalid('bookingId')
-    const dayShuts = (await db.collection('closures').find({ date: booking.date }).toArray()) as Array<{ date: string; sport: string | null; court: string | null; start: string | null; end: string | null }>
-    const isShut = dayShuts.some(
+    const closures = (await getClosures()) as Array<{
+      date: string
+      sport: string | null
+      court: string | null
+      start: string | null
+      end: string | null
+    }>
+    const shut = closures.some(
       (c) =>
-        closureForBlock([c], { sportId: courtSport.get(booking.courtId) ?? booking.sportSlug, courtId: booking.courtId, start: booking.slotStart }) !== null,
+        c.date === booking.date &&
+        closureForBlock([c], {
+          sportId: courtSport.get(booking.courtId) ?? booking.sportSlug,
+          courtId: booking.courtId,
+          start: booking.slotStart,
+        }) !== null,
     )
-    if (isShut) return NextResponse.json({ ok: false, code: 'shut' }, { status: 422 })
+    if (shut) return NextResponse.json({ ok: false, code: 'shut' }, { status: 422 })
+
     const balance = booking.amountPaise - booking.paidPaise
-    if (!Number.isInteger(b.amountPaise) || (b.amountPaise as number) < 1 || (b.amountPaise as number) > balance) {
+    const amountPaise = b.amountPaise
+    if (!Number.isInteger(amountPaise) || (amountPaise as number) < 1 || (amountPaise as number) > balance) {
       return invalid('amountPaise')
     }
-    const prior = (await db.collection('payments').find({ bookingId: b.bookingId }).sort({ createdAt: 1 }).toArray()) as Array<{ orderId?: string }>
-    const orderId = (prior.map((p) => p.orderId).filter(Boolean).pop() as string | undefined) ?? `manual-${Date.now().toString(36)}`
+
+    const prior = await getPaymentsByBooking(booking.id)
+    const orderId =
+      (prior.map((p: { orderId?: string }) => p.orderId).filter(Boolean).pop() as string | undefined) ??
+      `manual-${Date.now().toString(36)}`
     const pid = `pay-manual-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`
-    try {
-      await db.collection('payments').insertOne({
-        _id: pid,
-        bookingId: b.bookingId,
-        orderId,
-        razorpayPaymentId: `pay_MANUAL${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
-        amountPaise: b.amountPaise,
-        currency: 'INR',
-        status: 'captured',
-        method: b.method,
-        createdAt: new Date().toISOString(),
-      })
-      const paid = booking.paidPaise + (b.amountPaise as number)
-      const upd = await db.collection('bookings').updateOne(
-        { _id: b.bookingId, status: { $in: ['pending', 'paid'] } },
-        { $set: { paidPaise: paid, status: paid >= booking.amountPaise ? 'paid' : 'pending' } },
-      )
-      if (upd.modifiedCount !== 1) {
-        await db.collection('payments').updateOne({ _id: pid }, { $set: { status: 'failed' } })
-        return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
-      }
-      const { logAudit } = await import('@/lib/audit.js')
-      await logAudit({ actor: by, action: 'bookings.recordPayment', target: b.bookingId as string, meta: { amount: b.amountPaise, method: b.method } })
-      const after = await db.collection('bookings').findOne({ _id: b.bookingId })
-      return NextResponse.json({ ok: true, paidPaise: (after as { paidPaise: number } | null)?.paidPaise ?? paid, status: (after as { status: string } | null)?.status ?? 'pending' }, { status: 200 })
-    } catch {
-      await db.collection('payments').updateMany({ _id: pid }, { $set: { status: 'failed' } }).catch(() => null)
-      return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
+    insertedPaymentId = pid
+    await savePaymentRow({
+      id: pid,
+      bookingId: booking.id,
+      orderId,
+      razorpayPaymentId: `pay_MANUAL${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+      amountPaise: amountPaise as number,
+      currency: 'INR',
+      status: 'captured',
+      method: b.method,
+      createdAt: new Date().toISOString(),
+    })
+
+    const credited = await creditBookingPaid(booking.id, amountPaise as number)
+    if (!credited.ok) {
+      await voidPaymentRow(pid).catch(() => false)
+      insertedPaymentId = null
+      return creditFailure(credited.code)
     }
+    insertedPaymentId = null
+
+    const { logAudit } = await import('@/lib/audit.js')
+    await logAudit({
+      actor: by,
+      action: 'bookings.recordPayment',
+      target: booking.id,
+      meta: { amount: amountPaise, method: b.method },
+    })
+    return NextResponse.json(
+      { ok: true, paidPaise: credited.paidPaise, status: credited.status },
+      { status: 200 },
+    )
   } catch {
+    if (insertedPaymentId) {
+      try {
+        const { voidPaymentRow } = await import('@/data/site')
+        await voidPaymentRow(insertedPaymentId)
+      } catch {
+        // Best-effort void; the original failure still answers 503.
+      }
+    }
     return NextResponse.json({ ok: false, code: 'store-failed' }, { status: 503 })
   }
 }
