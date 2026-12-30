@@ -669,8 +669,8 @@ export function Navbar({
         {/* Ambient crown glow, stronger once the bar floats over content */}
         <span
           aria-hidden
-          className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#7aa2ff] to-transparent shadow-[0_0_16px_rgba(37,99,235,0.5)] transition-opacity duration-300 ${
-            scrolled ? 'opacity-100' : 'opacity-60'
+          className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#7aa2ff]/60 to-transparent transition-opacity duration-300 ${
+            scrolled ? 'opacity-100' : 'opacity-40'
           }`}
         />
 
