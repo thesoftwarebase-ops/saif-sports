@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next'
 import { Suspense } from 'react'
-import localFont from 'next/font/local'
 import './globals.css'
 import { Navbar } from '@/components/nav/navbar'
 import { Footer } from '@/components/nav/footer'
@@ -12,16 +11,6 @@ import { RouteLoader } from '@/components/nav/route-loader'
 import { Toaster } from '@/components/ui/toaster'
 import { SessionGuard } from '@/components/lib/session-guard'
 import { getSettings, getUi } from '@/data/site'
-
-// Self-hosted Plus Jakarta Sans (variable, latin): committed under
-// public/fonts so the brand type renders with zero network — online,
-// offline, installed PWA, everywhere. No Google Fonts fetch at
-// build time or runtime.
-const jakarta = localFont({
-  src: '../public/fonts/plus-jakarta-sans-latin-variable.woff2',
-  variable: '--font-plus-jakarta',
-  display: 'swap',
-})
 
 export async function generateMetadata(): Promise<Metadata> {
   const [settings, ui] = await Promise.all([getSettings(), getUi()])
@@ -62,7 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // client navigations swap instantly. The layout always mounts everything —
   // conditional mounting here would go stale on client-side transitions.
   return (
-    <html lang="en" data-theme="light" className={jakarta.variable} suppressHydrationWarning>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
         {/* Apply the saved theme before first paint. Light is the default;
             only an explicit dark choice removes the attribute. */}
