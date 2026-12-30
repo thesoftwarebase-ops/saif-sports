@@ -81,11 +81,11 @@ function AboutSlide({ slide, active, position }: { slide: AboutSlide; active: bo
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-navy/10" />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas/95 via-canvas/20 to-transparent"
+        className="hero-scrim-bottom pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas/95 via-canvas/20 to-transparent"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-canvas/80 via-canvas/35 to-canvas/10"
+        className="hero-scrim-left pointer-events-none absolute inset-0 bg-gradient-to-r from-canvas/80 via-canvas/35 to-canvas/10"
       />
     </div>
   )
@@ -163,6 +163,7 @@ export function AboutCarousel({
   return (
     <section
       ref={rootRef}
+      data-keep-dark
       aria-roledescription="carousel"
       aria-label={carouselLabel}
       className="public-hero about-hero relative overflow-hidden bg-canvas text-white"
@@ -178,7 +179,7 @@ export function AboutCarousel({
 
       {/* Content block: docked just above the controls */}
       <div className="pointer-events-none absolute inset-0 flex items-end">
-        <div className="mx-auto w-full max-w-5xl px-5 pb-28 pt-16">
+        <div className="hero-copy mx-auto w-full max-w-5xl px-5 pb-28 pt-16">
           <SectionEyebrow>{eyebrow}</SectionEyebrow>
           <h1 className="mt-3 max-w-3xl text-[clamp(2.5rem,10vw,3.75rem)] font-extrabold leading-[1.04] tracking-tight drop-shadow-[0_2px_16px_rgba(6,15,40,0.9)] md:text-5xl">
             {pre}{' '}

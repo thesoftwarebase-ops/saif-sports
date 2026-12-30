@@ -249,10 +249,10 @@ function DesktopNav({ links, activeHref, navLabel }: DesktopNavProps) {
                 else linkRefs.current.delete(href)
               }}
               aria-current={active ? 'page' : undefined}
-              className={`group/link relative px-1 py-2.5 text-base font-extrabold tracking-tight transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
+              className={`public-nav-link group/link relative px-1 py-2.5 text-base font-extrabold tracking-tight transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
                 active
-                  ? 'text-white [text-shadow:0_0_22px_rgba(122,162,255,0.65)]'
-                  : 'text-white/55 hover:-translate-y-px hover:text-white hover:[text-shadow:0_0_18px_rgba(255,255,255,0.5)] active:scale-95'
+                  ? 'is-active [text-shadow:0_0_22px_rgba(122,162,255,0.65)]'
+                  : 'hover:-translate-y-px hover:[text-shadow:0_0_18px_rgba(255,255,255,0.5)] active:scale-95'
               }`}
             >
               {label}
@@ -456,7 +456,7 @@ function MobileDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={menuLabel}
-        className={`safe-top safe-bottom absolute right-0 top-0 flex h-dvh w-[86%] max-w-sm flex-col overflow-hidden bg-gradient-to-b from-card via-canvas to-chrome shadow-[-24px_0_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 transition-transform duration-300 ease-out motion-safe:duration-300 ${
+        className={`public-drawer safe-top safe-bottom absolute right-0 top-0 flex h-dvh w-[86%] max-w-sm flex-col overflow-hidden shadow-[-24px_0_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 transition-transform duration-300 ease-out motion-safe:duration-300 ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -663,17 +663,14 @@ export function Navbar({
   return (
     <>
       <header
-        className={`safe-top sticky top-0 z-40 text-white transition-all duration-300 ${
-          scrolled
-            ? 'border-b border-white/10 bg-canvas/92 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl'
-            : 'border-b border-white/5 bg-canvas/70 backdrop-blur-md'
-        }`}
+        data-scrolled={scrolled ? 'true' : 'false'}
+        className="public-nav safe-top sticky top-0 z-40 border-b text-white backdrop-blur-xl transition-all duration-300"
       >
         {/* Ambient crown glow, stronger once the bar floats over content */}
         <span
           aria-hidden
-          className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#7aa2ff]/60 to-transparent transition-opacity duration-300 ${
-            scrolled ? 'opacity-100' : 'opacity-40'
+          className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#7aa2ff] to-transparent shadow-[0_0_16px_rgba(37,99,235,0.5)] transition-opacity duration-300 ${
+            scrolled ? 'opacity-100' : 'opacity-60'
           }`}
         />
 

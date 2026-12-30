@@ -137,7 +137,7 @@ export function SuperAdminLoginForm({
   const inputClass = (hasError: boolean) =>
     `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 ${
       hasError
-        ? 'ring-red/70 focus-visible:ring-red focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.2)]'
+        ? 'ring-blue-400/70 focus-visible:ring-blue-400 focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.2)]'
         : 'ring-white/12 hover:ring-white/25 focus-visible:ring-blue-400 focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.18)] focus-visible:bg-white/[0.06]'
     }`
 
@@ -179,7 +179,7 @@ export function SuperAdminLoginForm({
                 />
               </span>
               {errors.identifier && (
-                <span id="staff-identifier-error" className="mt-1.5 block text-[13px] font-bold text-red-300">
+                <span id="staff-identifier-error" className="mt-1.5 block text-[13px] font-bold text-blue-400">
                   {errors.identifier}
                 </span>
               )}
@@ -214,24 +214,24 @@ export function SuperAdminLoginForm({
                 </button>
               </span>
               {errors.password && (
-                <span id="staff-password-error" className="mt-1.5 block text-[13px] font-bold text-red-300">
+                <span id="staff-password-error" className="mt-1.5 block text-[13px] font-bold text-blue-400">
                   {errors.password}
                 </span>
               )}
             </label>
 
             {formError && (
-              <p role="alert" className="mt-4 rounded-2xl bg-red/10 px-4 py-3 text-sm font-bold text-red-200 ring-1 ring-red/40">
+              <p role="alert" className="mt-4 rounded-2xl bg-blue-400/10 px-4 py-3 text-sm font-bold text-blue-200 ring-1 ring-blue-400/40">
                 {formError}
               </p>
             )}
             {slow && (
-              <p role="alert" className="mt-4 rounded-2xl bg-red/10 px-4 py-3 text-sm font-bold text-red-200 ring-1 ring-red/40">
+              <p role="alert" className="mt-4 rounded-2xl bg-blue-400/10 px-4 py-3 text-sm font-bold text-blue-200 ring-1 ring-blue-400/40">
                 {outcome.slowDownLabel}
               </p>
             )}
             {failed && (
-              <p role="alert" className="mt-4 rounded-2xl bg-red/10 px-4 py-3 text-sm font-bold text-red-200 ring-1 ring-red/40">
+              <p role="alert" className="mt-4 rounded-2xl bg-blue-400/10 px-4 py-3 text-sm font-bold text-blue-200 ring-1 ring-blue-400/40">
                 {outcome.failureHeading} {outcome.failureBody}
               </p>
             )}

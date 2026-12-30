@@ -99,7 +99,7 @@ type Status = 'idle' | 'sending' | 'failure' | 'slow-down'
 function inputClass(hasError: boolean) {
   return `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 ${
     hasError
-      ? 'ring-red/70 focus-visible:ring-red focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.2)]'
+      ? 'ring-blue-400/70 focus-visible:ring-blue-400 focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.2)]'
       : 'ring-white/12 hover:ring-white/25 focus-visible:ring-blue-400 focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.18)] focus-visible:bg-white/[0.06]'
   }`
 }
@@ -109,7 +109,7 @@ function labelClass() {
 }
 
 function errorClass() {
-  return 'mt-1.5 block text-[13px] font-bold text-red-300'
+  return 'mt-1.5 block text-[13px] font-bold text-blue-400'
 }
 
 export function RegisterForm({
@@ -325,12 +325,12 @@ export function RegisterForm({
           {taken && step === 'details' && (
             <p
               role="alert"
-              className="mb-6 rounded-2xl bg-red/10 px-4 py-3.5 text-sm font-bold leading-relaxed text-red-100 ring-1 ring-red/40"
+              className="mb-6 rounded-2xl bg-blue-400/10 px-4 py-3.5 text-sm font-bold leading-relaxed text-blue-100 ring-1 ring-blue-400/40"
             >
               {outcome.takenLabel}{' '}
               <Link
                 href="/login"
-                className="underline decoration-red/70 decoration-2 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                className="underline decoration-blue-400/70 decoration-2 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
               >
                 {switchCopy.loginLinkLabel}
               </Link>
@@ -538,7 +538,7 @@ export function RegisterForm({
               </div>
 
               {(status === 'failure' || status === 'slow-down') && (
-                <p role="alert" className="mt-4 rounded-2xl bg-red/10 px-4 py-3 text-sm font-bold text-red-200 ring-1 ring-red/40">
+                <p role="alert" className="mt-4 rounded-2xl bg-blue-400/10 px-4 py-3 text-sm font-bold text-blue-200 ring-1 ring-blue-400/40">
                   {status === 'slow-down' ? outcome.slowDownLabel : outcome.failureBody}
                 </p>
               )}
@@ -587,7 +587,7 @@ export function RegisterForm({
                 <p className="mt-3 text-sm font-bold text-white/60">{otpCopy.resentLabel}</p>
               )}
               {(status === 'failure' || status === 'slow-down') && (
-                <p role="alert" className="mt-4 rounded-2xl bg-red/10 px-4 py-3 text-sm font-bold text-red-200 ring-1 ring-red/40">
+                <p role="alert" className="mt-4 rounded-2xl bg-blue-400/10 px-4 py-3 text-sm font-bold text-blue-200 ring-1 ring-blue-400/40">
                   {status === 'slow-down' ? outcome.slowDownLabel : outcome.failureBody}
                 </p>
               )}

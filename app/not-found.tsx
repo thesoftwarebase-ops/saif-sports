@@ -6,7 +6,7 @@ export default async function NotFound() {
   const ui = await getUi()
   const nf = ui.stubs.notFound
   return (
-    <section className="relative overflow-hidden">
+    <section data-public-page className="relative overflow-hidden">
       {/* Ambient stage */}
       <div aria-hidden className="ambient-notfound pointer-events-none absolute inset-0" />
       <span
@@ -17,9 +17,9 @@ export default async function NotFound() {
       </span>
 
       <div className="relative mx-auto flex min-h-[85svh] max-w-5xl flex-col items-center justify-center px-4 py-16 text-center">
-        <p className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.24em] text-red-300">
-          <span aria-hidden className="inline-block h-[2px] w-10 bg-gradient-to-r from-red to-red/10" />
-          <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full bg-red" />
+        <p className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.24em] text-blue-400">
+          <span aria-hidden className="inline-block h-[2px] w-10 bg-gradient-to-r from-blue-400 to-blue-400/10" />
+          <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full bg-blue-400" />
           {nf.eyebrow}
         </p>
 
@@ -27,7 +27,7 @@ export default async function NotFound() {
           aria-hidden
           className="mt-4 select-none text-7xl font-extrabold leading-none tracking-tighter text-white md:text-8xl"
         >
-          404<span className="text-red">.</span>
+          404<span className="text-blue-400">.</span>
         </p>
 
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">{nf.heading}</h1>
@@ -63,7 +63,7 @@ export default async function NotFound() {
                 {link.label}
                 <ArrowRight
                   aria-hidden
-                  className="h-4 w-4 text-white/30 transition-all group-hover:translate-x-0.5 group-hover:text-red"
+                  className="h-4 w-4 text-white/30 transition-all group-hover:translate-x-0.5 group-hover:text-blue-400"
                 />
               </Link>
             ))}

@@ -161,6 +161,7 @@ export function HeroCarousel({
   return (
     <section
       ref={rootRef}
+      data-keep-dark
       aria-roledescription="carousel"
       aria-label={carouselLabel}
       className="public-hero relative overflow-hidden bg-canvas text-white"
@@ -218,16 +219,16 @@ export function HeroCarousel({
       {/* Readability scrims: strong only where text sits, sheer elsewhere. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas/95 via-canvas/20 to-transparent"
+        className="hero-scrim-bottom pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas/95 via-canvas/20 to-transparent"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-canvas/80 via-canvas/30 to-transparent"
+        className="hero-scrim-left pointer-events-none absolute inset-0 bg-gradient-to-r from-canvas/80 via-canvas/30 to-transparent"
       />
 
       {/* Content */}
       <div className="absolute inset-0 flex items-end">
-        <div className="mx-auto w-full max-w-5xl px-5 pb-28 pt-28 md:pb-28">
+        <div className="hero-copy mx-auto w-full max-w-5xl px-5 pb-28 pt-28 md:pb-28">
           <SectionEyebrow>
             {`${eyebrow} · ${active.caption}`}
           </SectionEyebrow>

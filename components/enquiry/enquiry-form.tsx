@@ -77,7 +77,7 @@ function sendOwnerEmail(
 function inputClass(hasError: boolean) {
   return `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 ${
     hasError
-      ? 'ring-red/70 focus-visible:ring-red focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.2)]'
+      ? 'ring-blue-400/70 focus-visible:ring-blue-400 focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.2)]'
       : 'ring-white/12 hover:ring-white/25 focus-visible:ring-blue-400 focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.18)] focus-visible:bg-white/[0.06]'
   }`
 }
@@ -191,7 +191,7 @@ export function EnquiryForm({
               className={inputClass(Boolean(errors.name))}
             />
             {errors.name && (
-              <span className="mt-1.5 block text-[13px] font-bold text-red-300">{errors.name}</span>
+              <span className="mt-1.5 block text-[13px] font-bold text-blue-400">{errors.name}</span>
             )}
           </label>
           <label className="block">
@@ -211,7 +211,7 @@ export function EnquiryForm({
               className={inputClass(Boolean(errors.phone))}
             />
             {errors.phone && (
-              <span className="mt-1.5 block text-[13px] font-bold text-red-300">{errors.phone}</span>
+              <span className="mt-1.5 block text-[13px] font-bold text-blue-400">{errors.phone}</span>
             )}
           </label>
         </div>
@@ -232,7 +232,7 @@ export function EnquiryForm({
             className={inputClass(Boolean(errors.email))}
           />
           {errors.email && (
-            <span className="mt-1.5 block text-[13px] font-bold text-red-300">{errors.email}</span>
+            <span className="mt-1.5 block text-[13px] font-bold text-blue-400">{errors.email}</span>
           )}
         </label>
         <label className="mt-4 block">
@@ -250,14 +250,14 @@ export function EnquiryForm({
             className={`${inputClass(Boolean(errors.question))} resize-y py-3.5`}
           />
           {errors.question && (
-            <span className="mt-1.5 block text-[13px] font-bold text-red-300">
+            <span className="mt-1.5 block text-[13px] font-bold text-blue-400">
               {errors.question}
             </span>
           )}
         </label>
 
         {(status === 'failure' || status === 'slow-down') && (
-          <p role="alert" className="mt-4 rounded-2xl bg-red/10 px-4 py-3 text-sm font-bold text-red-200 ring-1 ring-red/40">
+          <p role="alert" className="mt-4 rounded-2xl bg-blue-400/10 px-4 py-3 text-sm font-bold text-blue-200 ring-1 ring-blue-400/40">
             {status === 'slow-down' ? copy.slowDownLabel : copy.failureBody}
           </p>
         )}

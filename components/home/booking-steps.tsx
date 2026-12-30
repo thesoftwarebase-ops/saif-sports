@@ -68,7 +68,7 @@ export function BookingSteps({
             return (
               <Reveal key={step.id} delayMs={i * 120}>
                 <article
-                  className="group relative h-full bg-panel p-6 ring-1 ring-blue/15 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:bg-card hover:ring-blue/35 hover:shadow-[0_16px_48px_rgba(31,58,147,0.25)] md:p-7"
+                  className="step-card group relative h-full p-6 ring-1 ring-blue/20 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:ring-blue/40 hover:shadow-[0_16px_48px_rgba(31,58,147,0.25)] md:p-7"
                   style={{ clipPath: 'polygon(0 0, calc(100% - 1.75rem) 0, 100% 1.75rem, 100% 100%, 0 100%)' }}
                 >
                   <div className="flex items-start justify-between">
