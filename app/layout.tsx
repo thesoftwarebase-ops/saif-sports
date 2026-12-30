@@ -6,7 +6,7 @@ import { Footer } from '@/components/nav/footer'
 import { BottomNav } from '@/components/nav/bottom-nav'
 import { AppTopBar } from '@/components/nav/app-topbar'
 import { StaffChrome, StaffSidebar } from '@/components/nav/staff-chrome'
-import { SuperAdminWhiteScope } from '@/components/super-admin/super-admin-white-scope'
+import { StaffWhiteScope } from '@/components/super-admin/staff-white-scope'
 import { DashboardSidebar } from '@/components/nav/dashboard-sidebar'
 import { RouteLoader } from '@/components/nav/route-loader'
 import { Toaster } from '@/components/ui/toaster'
@@ -130,7 +130,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 logoutToastBody: ui.staff.logoutToastBody,
               }}
             />
-            <SuperAdminWhiteScope>{children}</SuperAdminWhiteScope>
+            <StaffWhiteScope>{children}</StaffWhiteScope>
           </main>
         </div>
         <Footer

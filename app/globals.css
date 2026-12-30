@@ -1312,13 +1312,24 @@ h3 {
 :root[data-theme='light'] .staff-pure-white [class~='bg-black/20'],
 :root[data-theme='light'] .staff-pure-white [class~='bg-black/30'],
 :root[data-theme='light'] .staff-pure-white [class*='bg-black/['],
-:root[data-theme='light'] .staff-pure-white [class~='bg-card-deep'] {
+:root[data-theme='light'] .staff-pure-white [class*='bg-card-deep'],
+:root[data-theme='light'] .staff-pure-white [class~='bg-panel'],
+:root[data-theme='light'] .staff-pure-white [class*='bg-slate-500/'],
+:root[data-theme='light'] .staff-pure-white [class*='bg-slate-400/'] {
   background-color: #ffffff;
 }
 
 :root[data-theme='light'] .staff-pure-white [class*='from-white/['],
+:root[data-theme='light'] .staff-pure-white [class*='to-black/20'],
 :root[data-theme='light'] .staff-pure-white .surface-browser-card,
 :root[data-theme='light'] .staff-pure-white .surface-week-order {
+  background-image: none;
+  background-color: #ffffff;
+}
+
+/* Decorative blue/red blur glows behind staff page headers read as grey
+   washes in light mode. Hide them on white, but keep dark previews. */
+:root[data-theme='light'] .staff-pure-white [class*='bg-[radial-gradient(']:not([data-keep-dark] *):not([data-keep-dark]) {
   background-image: none;
   background-color: #ffffff;
 }
