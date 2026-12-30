@@ -161,10 +161,9 @@ export function HeroCarousel({
   return (
     <section
       ref={rootRef}
-      data-keep-dark
       aria-roledescription="carousel"
       aria-label={carouselLabel}
-      className="relative overflow-hidden bg-navy text-white"
+      className="public-hero relative overflow-hidden bg-canvas text-white"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
@@ -184,13 +183,7 @@ export function HeroCarousel({
             }}
           >
             {/* Poster flat (videos layer on top when clips exist) */}
-            <div
-              aria-hidden
-              className="hero-drift absolute inset-0"
-              style={{
-                background: `linear-gradient(180deg, #16295e 0%, #0B1F4D 55%, #060f28 100%)`,
-              }}
-            />
+            <div aria-hidden className="hero-drift hero-slide-fallback absolute inset-0" />
             <span
               aria-hidden
               className="pointer-events-none absolute -bottom-6 left-0 select-none whitespace-nowrap text-[22vw] font-extrabold leading-none text-white/[0.04] md:text-[10rem]"
@@ -200,7 +193,7 @@ export function HeroCarousel({
             {i === index && inView && hasVideo(slide) && (
               <video
                 key={slide.id}
-                className="hero-drift absolute inset-0 h-full w-full object-cover brightness-[0.95]"
+                className="hero-drift hero-media absolute inset-0 h-full w-full object-cover brightness-[0.95]"
                 autoPlay
                 muted
                 playsInline
@@ -242,7 +235,7 @@ export function HeroCarousel({
             {pre}{' '}
             <span
               aria-hidden
-              className="relative inline-grid overflow-hidden text-left align-bottom text-red"
+              className="relative inline-grid overflow-hidden text-left align-bottom text-blue-400"
             >
               {slides.map((slide, i) => (
                 <span
@@ -270,7 +263,7 @@ export function HeroCarousel({
             </Link>
             <Link
               href="/about"
-              className="hidden rounded-full border border-white/40 bg-white/10 px-6 py-3.5 text-center text-sm font-bold text-white backdrop-blur transition-colors hover:bg-white/20 sm:inline-block"
+              className="hidden rounded-full border border-blue-400/50 bg-blue-400/10 px-6 py-3.5 text-center text-sm font-bold text-blue-400 backdrop-blur transition-colors hover:bg-blue-400/20 sm:inline-block"
             >
               {secondaryCtaLabel}
             </Link>
@@ -303,15 +296,15 @@ export function HeroCarousel({
                   <span className="relative block h-1 overflow-hidden rounded-full bg-white/20">
                     {i === index ? (
                       <>
-                        {/* Always-visible red base: the diagonal reads on every
-                            device, even where the progress sweep is paused. */}
+                        {/* Always-visible blue base: the sweep reads on every
+                            device, even where the progress is paused. */}
                         <span
                           aria-hidden
-                          className="absolute inset-0 rounded-full bg-gradient-to-r from-blue/70 via-[#7aa2ff]/70 to-red/70"
+                          className="absolute inset-0 rounded-full bg-gradient-to-r from-blue/70 via-[#7aa2ff]/70 to-blue-400/70"
                         />
                         <span
                           key={`bar-${index}-${held}-${autoOK}-${effective(index)}`}
-                          className="hero-progress absolute inset-0 block origin-left rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red"
+                          className="hero-progress absolute inset-0 block origin-left rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400"
                           style={{
                             animationDuration: `${effective(i)}s`,
                             animationPlayState: held || !autoOK || !motionOK ? 'paused' : 'running',

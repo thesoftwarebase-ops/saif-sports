@@ -22,7 +22,7 @@ export interface FirstVisitSection {
 }
 
 // Flat block colors cycle per row — turftown discipline, our palette.
-const BLOCK_COLORS = ['#1F3A93', '#DC2626', '#0D9488']
+const BLOCK_COLORS = ['#1F3A93', '#2563EB', '#0D9488']
 
 /**
  * First visit as alternating rows: image panel one side, heading +
@@ -54,18 +54,16 @@ export function FirstVisit({ section }: { section: FirstVisitSection }) {
                     {/* Back slab: folded sheet, darker, offset */}
                     <div
                       aria-hidden
-                      className="absolute inset-0 translate-x-3 translate-y-3 bg-chrome"
+                      className="visit-slab-back absolute inset-0 translate-x-3 translate-y-3"
                       style={{ clipPath: 'polygon(24% 0, 100% 4%, 84% 100%, 0 96%)' }}
                     />
                     {/* Front slab: the blade — long diagonal cut, deep-navy gradient,
                         three finishes by row, frosted cut edge, corner pulse */}
                     <div
                       aria-hidden
-                      className="absolute inset-0 transition-transform duration-700 ease-out group-hover:-rotate-1"
+                      className="visit-slab-front absolute inset-0 transition-transform duration-700 ease-out group-hover:-rotate-1"
                       style={{
                         clipPath: 'polygon(0 6%, 78% 0, 100% 92%, 20% 100%)',
-                        background: 'linear-gradient(150deg, #16295e 0%, #0B1F4D 55%, #040b1e 100%)',
-                        filter: 'drop-shadow(0 0 1px rgba(255,255,255,0.3))',
                       }}
                     >
                       {finish === 1 && (
@@ -106,11 +104,7 @@ export function FirstVisit({ section }: { section: FirstVisitSection }) {
                           className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
                         />
                       ) : (
-                        <div
-                          aria-hidden
-                          className="absolute inset-0"
-                          style={{ background: 'linear-gradient(150deg, #16295e 0%, #040b1e 100%)' }}
-                        />
+                        <div aria-hidden className="visit-slab-fallback absolute inset-0" />
                       )}
                     </div>
                   </div>

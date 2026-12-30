@@ -185,10 +185,10 @@ function BrandBlock({ brandName, brandLogo }: BrandBlockProps) {
     <Link
       href="/"
       aria-label={`${brandName} home`}
-      className="group flex shrink-0 items-center rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+      className="group flex shrink-0 items-center rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
     >
       <span aria-hidden className="relative shrink-0">
-        <span className="block h-28 w-28 overflow-hidden rounded-full bg-white p-2 ring-2 ring-red/80 shadow-[0_0_30px_rgba(220,38,38,0.45)] transition-transform duration-300 group-hover:scale-105 group-active:scale-95">
+        <span className="block h-28 w-28 overflow-hidden rounded-full bg-white p-2 ring-2 ring-blue-400/80 shadow-[0_0_30px_rgba(37,99,235,0.45)] transition-transform duration-300 group-hover:scale-105 group-active:scale-95">
           <AssetImage
             src={brandLogo}
             alt=""
@@ -249,7 +249,7 @@ function DesktopNav({ links, activeHref, navLabel }: DesktopNavProps) {
                 else linkRefs.current.delete(href)
               }}
               aria-current={active ? 'page' : undefined}
-              className={`group/link relative px-1 py-2.5 text-base font-extrabold tracking-tight transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+              className={`group/link relative px-1 py-2.5 text-base font-extrabold tracking-tight transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
                 active
                   ? 'text-white [text-shadow:0_0_22px_rgba(122,162,255,0.65)]'
                   : 'text-white/55 hover:-translate-y-px hover:text-white hover:[text-shadow:0_0_18px_rgba(255,255,255,0.5)] active:scale-95'
@@ -258,7 +258,7 @@ function DesktopNav({ links, activeHref, navLabel }: DesktopNavProps) {
               {label}
               <span
                 aria-hidden
-                className={`absolute inset-x-1 -bottom-0.5 h-[2px] origin-left rounded-full bg-gradient-to-r from-blue to-red transition-transform duration-300 ${
+                className={`absolute inset-x-1 -bottom-0.5 h-[2px] origin-left rounded-full bg-gradient-to-r from-blue to-blue-400 transition-transform duration-300 ${
                   active ? 'scale-x-0' : 'scale-x-0 group-hover/link:scale-x-100'
                 }`}
               />
@@ -272,7 +272,7 @@ function DesktopNav({ links, activeHref, navLabel }: DesktopNavProps) {
             width: Math.max(frame.width - 8, 12),
             opacity: frame.ready ? 1 : 0,
           }}
-          className="absolute bottom-[3px] h-[2px] rounded-full bg-gradient-to-r from-blue via-red to-red shadow-[0_0_12px_rgba(220,38,38,0.9)] transition-all duration-300 ease-out"
+          className="absolute bottom-[3px] h-[2px] rounded-full bg-gradient-to-r from-blue via-blue-400 to-blue-400 shadow-[0_0_12px_rgba(37,99,235,0.9)] transition-all duration-300 ease-out"
         />
       </div>
     </nav>
@@ -287,7 +287,7 @@ function LoginCta({ label, href }: { label: string; href: string }) {
   return (
     <Link
       href={href}
-      className="group hidden shrink-0 items-center gap-1.5 rounded-full bg-red py-2.5 pl-6 pr-5 text-sm font-bold text-white shadow-[0_8px_28px_rgba(220,38,38,0.5)] transition-all duration-300 hover:scale-[1.04] hover:shadow-[0_8px_36px_rgba(220,38,38,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.97] md:inline-flex"
+      className="group hidden shrink-0 items-center gap-1.5 rounded-full bg-blue py-2.5 pl-6 pr-5 text-sm font-bold text-white shadow-[0_8px_28px_rgba(31,58,147,0.45)] transition-all duration-300 hover:scale-[1.04] hover:shadow-[0_8px_36px_rgba(37,99,235,0.5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.97] md:inline-flex"
     >
       {label}
       <ArrowUpRight
@@ -320,11 +320,11 @@ function NavbarInstallButton({ title }: { title: string }) {
   )
 
   const shell =
-    'relative flex h-11 w-11 items-center justify-center rounded-full bg-card transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red'
+    'relative flex h-11 w-11 items-center justify-center rounded-full bg-card transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400'
 
   if (deferred) {
     return (
-      <span className="block rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red p-[1.5px] shadow-[0_8px_28px_rgba(31,58,147,0.55)]">
+      <span className="block rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400 p-[1.5px] shadow-[0_8px_28px_rgba(31,58,147,0.55)]">
         <button
           type="button"
           onClick={async () => {
@@ -343,7 +343,7 @@ function NavbarInstallButton({ title }: { title: string }) {
   }
 
   return (
-    <span className="block rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red p-[1.5px] shadow-[0_8px_28px_rgba(31,58,147,0.55)]">
+    <span className="block rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400 p-[1.5px] shadow-[0_8px_28px_rgba(31,58,147,0.55)]">
       <Link href="/about#install-app" aria-label={title} className={shell}>
         {glyph}
       </Link>
@@ -364,7 +364,7 @@ function BurgerButton({ open, onToggle, openLabel, closeLabel, buttonRef }: Burg
       suppressHydrationWarning
       aria-expanded={open}
       aria-label={open ? closeLabel : openLabel}
-      className="flex h-11 w-11 items-center justify-center rounded-full bg-white/5 text-white ring-1 ring-white/15 backdrop-blur transition-all duration-300 hover:bg-white/10 hover:ring-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-95"
+      className="flex h-11 w-11 items-center justify-center rounded-full bg-white/5 text-white ring-1 ring-white/15 backdrop-blur transition-all duration-300 hover:bg-white/10 hover:ring-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-95"
     >
       <span className="relative block h-5 w-5" aria-hidden>
         <Menu
@@ -463,13 +463,13 @@ function MobileDrawer({
         {/* Signature stroke */}
         <span
           aria-hidden
-          className="block h-[3px] w-full shrink-0 bg-gradient-to-r from-blue via-[#7aa2ff] to-red"
+          className="block h-[3px] w-full shrink-0 bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400"
         />
 
         {/* Sheet header: logo mark + close */}
         <div className="flex shrink-0 items-center justify-between px-5 pb-4 pt-5">
           <span aria-hidden className="relative shrink-0">
-            <span className="block h-12 w-12 overflow-hidden rounded-full bg-white p-0.5 ring-2 ring-red/80 shadow-[0_0_20px_rgba(220,38,38,0.4)]">
+            <span className="block h-12 w-12 overflow-hidden rounded-full bg-white p-0.5 ring-2 ring-blue-400/80 shadow-[0_0_20px_rgba(37,99,235,0.4)]">
               <AssetImage
                 src={brandLogo}
                 alt=""
@@ -492,7 +492,7 @@ function MobileDrawer({
                 triggerRef.current?.focus()
               }}
               aria-label={closeLabel}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/5 text-white ring-1 ring-white/15 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-95"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/5 text-white ring-1 ring-white/15 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-95"
             >
               <X className="h-5 w-5" aria-hidden />
             </button>
@@ -511,7 +511,7 @@ function MobileDrawer({
                 aria-current={active ? 'page' : undefined}
                 tabIndex={open ? 0 : -1}
                 style={{ transitionDelay: open ? `${100 + index * 55}ms` : '0ms' }}
-                className={`flex min-h-[56px] items-center justify-between rounded-2xl px-4 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red motion-safe:transition-all ${
+                className={`flex min-h-[56px] items-center justify-between rounded-2xl px-4 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 motion-safe:transition-all ${
                   open ? 'translate-x-0 opacity-100' : 'translate-x-8 opacity-0'
                 } ${
                   active
@@ -530,7 +530,7 @@ function MobileDrawer({
                     aria-hidden
                     className={`h-6 w-1 rounded-full transition-colors ${
                       active
-                        ? 'bg-red shadow-[0_0_12px_rgba(220,38,38,0.9)]'
+                        ? 'bg-blue-400 shadow-[0_0_12px_rgba(37,99,235,0.9)]'
                         : 'bg-white/10'
                     }`}
                   />
@@ -539,7 +539,7 @@ function MobileDrawer({
                 <ArrowRight
                   aria-hidden
                   className={`h-4 w-4 shrink-0 transition-all ${
-                    active ? 'translate-x-0 text-red opacity-100' : '-translate-x-1 text-white/20 opacity-60'
+                    active ? 'translate-x-0 text-blue-400 opacity-100' : '-translate-x-1 text-white/20 opacity-60'
                   }`}
                 />
               </Link>
@@ -558,7 +558,7 @@ function MobileDrawer({
             href={ctaHref}
             onClick={onClose}
             tabIndex={open ? 0 : -1}
-            className="block rounded-full bg-red px-4 py-4 text-center text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(220,38,38,0.5)] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98]"
+            className="block rounded-full bg-blue px-4 py-4 text-center text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(31,58,147,0.45)] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98]"
           >
             {ctaLabel}
           </Link>

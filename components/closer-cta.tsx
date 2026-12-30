@@ -15,18 +15,11 @@ export function CloserCta({ copy, href = '/dashboard' }: { copy: CloserCopy; hre
   return (
     <section className="mx-auto max-w-5xl px-4 pb-16 md:pb-24">
       <Reveal>
-        <div data-keep-dark className="relative overflow-hidden rounded-3xl bg-navy px-6 py-14 text-center text-white ring-1 ring-white/10 md:py-16">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(60% 90% at 50% 110%, rgba(31,58,147,0.8), transparent 70%)',
-            }}
-          />
+        <div className="closer-card relative overflow-hidden rounded-3xl px-6 py-14 text-center text-white ring-1 ring-blue/20 md:py-16">
+          <div aria-hidden className="closer-glow pointer-events-none absolute inset-0" />
           <span
             aria-hidden
-            className="absolute inset-x-16 top-0 h-[3px] rounded-full bg-gradient-to-r from-transparent via-red to-transparent"
+            className="absolute inset-x-16 top-0 h-[3px] rounded-full bg-gradient-to-r from-transparent via-blue-400 to-transparent"
           />
           <h2 className="relative text-3xl font-extrabold tracking-tight md:text-5xl">
             {copy.heading}

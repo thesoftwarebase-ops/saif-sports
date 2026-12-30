@@ -22,7 +22,7 @@ export default async function HomePage() {
   ])
 
   return (
-    <div>
+    <div data-public-page>
       <HeroCarousel
         eyebrow={hero.eyebrow}
         pre={hero.pre}

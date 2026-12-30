@@ -5,8 +5,8 @@ import { usePathname } from 'next/navigation'
 import { ArrowUpRight, MapPin, Navigation } from 'lucide-react'
 import { Reveal } from '@/components/ui/reveal'
 import {
-  SOCIAL_GLOW,
-  SOCIAL_HOVER,
+  SOCIAL_GLOW_PUBLIC,
+  SOCIAL_HOVER_PUBLIC,
   SOCIAL_ICONS,
   type SocialId,
 } from '@/components/ui/brand-glyphs'
@@ -91,7 +91,7 @@ function FooterHeading({ children }: { children: string }) {
     <h2 className="flex items-center gap-2.5 text-xs font-extrabold uppercase tracking-[0.24em] text-white/45">
       <span
         aria-hidden
-        className="h-4 w-1 rounded-full bg-red shadow-[0_0_12px_rgba(220,38,38,0.9)]"
+        className="h-4 w-1 rounded-full bg-blue-400 shadow-[0_0_12px_rgba(37,99,235,0.9)]"
       />
       {children}
     </h2>
@@ -120,11 +120,11 @@ function FooterBrand({
       <Link
         href="/"
         aria-label={`${brandName} home`}
-        className="group inline-block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+        className="group inline-block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
       >
         {/* The circular clip lives on the wrapper: clipping the padded
             <img> itself shaves the right edge of the "Be Healthy" line. */}
-        <span className="inline-flex h-36 w-36 items-center justify-center overflow-hidden rounded-full bg-white p-4 ring-2 ring-red/80 shadow-[0_0_28px_rgba(220,38,38,0.4)] transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-95 md:h-40 md:w-40 md:p-5">
+        <span className="inline-flex h-36 w-36 items-center justify-center overflow-hidden rounded-full bg-white p-4 ring-2 ring-blue-400/80 shadow-[0_0_28px_rgba(37,99,235,0.4)] transition-transform duration-300 group-hover:scale-[1.03] group-active:scale-95 md:h-40 md:w-40 md:p-5">
           <AssetImage
             src={brandLogo}
             alt={`${brandName} logo`}
@@ -139,7 +139,7 @@ function FooterBrand({
         </span>
       </Link>
       <p className="mt-4 flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-white/45">
-        <MapPin aria-hidden className="h-3.5 w-3.5 text-red" />
+        <MapPin aria-hidden className="h-3.5 w-3.5 text-blue-400" />
         {area}
       </p>
     </div>
@@ -194,14 +194,14 @@ function SocialPill({ social }: { social: FooterSocial }) {
         target="_blank"
         rel="me noopener noreferrer"
         aria-label={`${label} (opens in a new tab)`}
-        className={`group/social flex min-h-[48px] items-center gap-2.5 rounded-full bg-white/5 py-2 pl-2.5 pr-5 text-sm font-bold text-white/80 ring-1 ring-white/15 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/10 hover:text-white hover:ring-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:translate-y-0 active:scale-[0.98] ${SOCIAL_GLOW[id]}`}
+        className={`group/social flex min-h-[48px] items-center gap-2.5 rounded-full bg-white/5 py-2 pl-2.5 pr-5 text-sm font-bold text-white/80 ring-1 ring-white/15 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/10 hover:text-white hover:ring-blue-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:translate-y-0 active:scale-[0.98] ${SOCIAL_GLOW_PUBLIC[id]}`}
       >
         <span
           aria-hidden
           className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/10 transition-colors duration-300 group-hover/social:bg-white/15"
         >
           <Icon
-            className={`h-[18px] w-[18px] transition-colors duration-300 ${SOCIAL_HOVER[id]}`}
+            className={`h-[18px] w-[18px] transition-colors duration-300 ${SOCIAL_HOVER_PUBLIC[id]}`}
           />
         </span>
         {label}
@@ -262,7 +262,7 @@ function ExploreLink({
       <Link
         href={href}
         aria-current={active ? 'page' : undefined}
-        className={`group/explore flex min-h-[44px] items-center justify-between gap-3 rounded-xl px-3 text-[15px] font-bold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.98] ${
+        className={`group/explore flex min-h-[44px] items-center justify-between gap-3 rounded-xl px-3 text-[15px] font-bold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-[0.98] ${
           active
             ? 'bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
             : 'text-white/65 hover:bg-white/5 hover:text-white'
@@ -279,8 +279,8 @@ function ExploreLink({
             aria-hidden
             className={`h-4 w-[3px] rounded-full transition-all duration-300 ${
               active
-                ? 'bg-red shadow-[0_0_10px_rgba(220,38,38,0.9)]'
-                : 'bg-white/10 group-hover/explore:bg-red group-hover/explore:shadow-[0_0_10px_rgba(220,38,38,0.9)]'
+                ? 'bg-blue-400 shadow-[0_0_10px_rgba(37,99,235,0.9)]'
+                : 'bg-white/10 group-hover/explore:bg-blue-400 group-hover/explore:shadow-[0_0_10px_rgba(37,99,235,0.9)]'
             }`}
           />
           {label}
@@ -289,8 +289,8 @@ function ExploreLink({
           aria-hidden
           className={`h-4 w-4 shrink-0 transition-all duration-300 ${
             active
-              ? 'translate-x-0 translate-y-0 text-red opacity-100'
-              : '-translate-x-1 translate-y-1 text-white/20 opacity-0 group-hover/explore:translate-x-0 group-hover/explore:translate-y-0 group-hover/explore:text-red group-hover/explore:opacity-100'
+              ? 'translate-x-0 translate-y-0 text-blue-400 opacity-100'
+              : '-translate-x-1 translate-y-1 text-white/20 opacity-0 group-hover/explore:translate-x-0 group-hover/explore:translate-y-0 group-hover/explore:text-blue-400 group-hover/explore:opacity-100'
           }`}
         />
       </Link>
@@ -319,17 +319,17 @@ function FooterFindUs({
   return (
     <div className="min-w-0">
       <FooterHeading>{heading}</FooterHeading>
-      <div className="relative mt-4 overflow-hidden rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10 transition-colors duration-300 focus-within:ring-white/25 hover:ring-white/20">
+      <div className="relative mt-4 overflow-hidden rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10 transition-colors duration-300 focus-within:ring-blue-400/30 hover:ring-blue-400/25">
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red to-transparent"
+          className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-blue-400 to-transparent"
         />
         <span
           aria-hidden
-          className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[radial-gradient(closest-side,rgba(220,38,38,0.22),transparent)] blur-xl"
+          className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[radial-gradient(closest-side,rgba(37,99,235,0.22),transparent)] blur-xl"
         />
         <address className="relative flex items-start gap-3 text-sm font-semibold leading-relaxed not-italic">
-          <MapPin aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-red" />
+          <MapPin aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-blue-400" />
           <span>
             <span className="block text-[15px] font-extrabold tracking-tight text-white">
               {street}
@@ -343,7 +343,7 @@ function FooterFindUs({
           href={mapsUrl(address)}
           target="_blank"
           rel="noopener noreferrer"
-          className="group/directions relative mt-4 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-red px-6 text-sm font-bold text-white shadow-[0_8px_28px_rgba(220,38,38,0.45)] transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_8px_36px_rgba(220,38,38,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.97]"
+          className="group/directions relative mt-4 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-blue px-6 text-sm font-bold text-white shadow-[0_8px_28px_rgba(31,58,147,0.45)] transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_8px_36px_rgba(37,99,235,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.97]"
         >
           <Navigation aria-hidden className="h-4 w-4" />
           {directionsLabel}
@@ -370,11 +370,11 @@ function FooterChrome() {
     <>
       <span
         aria-hidden
-        className="block h-[3px] w-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red"
+        className="block h-[3px] w-full bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400"
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_40%_at_15%_0%,rgba(31,58,147,0.35),transparent_70%),radial-gradient(40%_35%_at_90%_20%,rgba(220,38,38,0.1),transparent_70%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_40%_at_15%_0%,rgba(31,58,147,0.35),transparent_70%),radial-gradient(40%_35%_at_90%_20%,rgba(37,99,235,0.12),transparent_70%)]"
       />
     </>
   )

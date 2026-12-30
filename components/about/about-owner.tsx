@@ -46,7 +46,7 @@ function OwnerPortrait({ image, alt }: { image: string; alt: string }) {
           />
           <span
             aria-hidden
-            className="absolute inset-x-10 top-0 h-[3px] rounded-full bg-gradient-to-r from-transparent via-red to-transparent"
+            className="absolute inset-x-10 top-0 h-[3px] rounded-full bg-gradient-to-r from-transparent via-blue-400 to-transparent"
           />
           <span
             aria-hidden
@@ -78,11 +78,11 @@ export function AboutOwner({ section }: { section: AboutOwnerSection }) {
           <Reveal delayMs={80}>
             <blockquote className="mt-4">
               <p className="text-2xl font-extrabold leading-snug tracking-tight md:text-[2rem]">
-                <span aria-hidden className="mr-1 text-red">
+                <span aria-hidden className="mr-1 text-blue-400">
                   &ldquo;
                 </span>
                 {section.quote}
-                <span aria-hidden className="text-red">
+                <span aria-hidden className="text-blue-400">
                   &rdquo;
                 </span>
               </p>
@@ -92,7 +92,7 @@ export function AboutOwner({ section }: { section: AboutOwnerSection }) {
             <figcaption className="mt-5 flex items-center gap-3">
               <span
                 aria-hidden
-                className="h-6 w-1 rounded-full bg-red shadow-[0_0_12px_rgba(220,38,38,0.9)]"
+                className="h-6 w-1 rounded-full bg-blue-400 shadow-[0_0_12px_rgba(37,99,235,0.9)]"
               />
               <span className="text-lg font-extrabold tracking-tight">{section.name}</span>
             </figcaption>

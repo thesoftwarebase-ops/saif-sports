@@ -104,21 +104,21 @@ function formatDuration(duration: number) {
 function HireBanner({ hire }: { hire: EventsHire }) {
   return (
     <Reveal>
-      <div className="relative overflow-hidden rounded-[30px] border border-white/[0.08] bg-gradient-to-br from-white/[0.06] via-white/[0.02] to-red/[0.06] p-6 transition-colors hover:border-white/20 md:p-8">
+      <div className="relative overflow-hidden rounded-[30px] border border-white/[0.08] bg-gradient-to-br from-white/[0.06] via-white/[0.02] to-blue-400/[0.08] p-6 transition-colors hover:border-blue-400/40 md:p-8">
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-10 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red to-transparent"
+          className="pointer-events-none absolute inset-x-10 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-blue-400 to-transparent"
         />
         <span
           aria-hidden
-          className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(closest-side,rgba(220,38,38,0.18),transparent)] blur-2xl"
+          className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(closest-side,rgba(37,99,235,0.18),transparent)] blur-2xl"
         />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
           <span
             aria-hidden
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-red/15 ring-1 ring-red/50"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-400/15 ring-1 ring-blue-400/40"
           >
-            <Megaphone className="h-7 w-7 text-red" />
+            <Megaphone className="h-7 w-7 text-blue-400" />
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="text-2xl font-extrabold tracking-tight text-white md:text-3xl">
@@ -130,7 +130,7 @@ function HireBanner({ hire }: { hire: EventsHire }) {
           </div>
           <Link
             href="/enquiry"
-            className="inline-flex min-h-[52px] shrink-0 items-center justify-center rounded-full bg-red px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(220,38,38,0.5)] transition-all hover:scale-[1.03] active:scale-[0.98]"
+            className="inline-flex min-h-[52px] shrink-0 items-center justify-center rounded-full bg-blue px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(31,58,147,0.45)] transition-all hover:scale-[1.03] active:scale-[0.98]"
           >
             {hire.ctaLabel}
           </Link>
@@ -164,10 +164,10 @@ function EventFeature({
   const lead = event.videos[0]
   const supporting = event.videos.slice(1, 3)
   return (
-    <article className="group relative overflow-hidden rounded-[30px] border border-white/[0.08] bg-elevated/80 shadow-[0_24px_80px_rgba(0,0,0,0.35)] transition-all duration-500 hover:border-white/20">
+    <article className="group relative overflow-hidden rounded-[30px] border border-white/[0.08] bg-elevated/80 shadow-[0_24px_80px_rgba(0,0,0,0.35)] transition-all duration-500 hover:border-blue-400/30">
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-x-10 top-0 z-10 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red to-transparent"
+        className="pointer-events-none absolute inset-x-10 top-0 z-10 h-[2px] rounded-full bg-gradient-to-r from-transparent via-blue-400 to-transparent"
       />
       <div className="grid md:grid-cols-[1.15fr_0.85fr]">
         <button
@@ -176,7 +176,7 @@ function EventFeature({
           suppressHydrationWarning
           data-keep-dark
           aria-label={`${event.name}, ${event.date}, ${event.videos.length} ${labels.videosLabel}, ${event.photos.length} ${labels.photosLabel}`}
-          className="relative block aspect-[16/10] w-full overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red md:aspect-auto md:min-h-[390px]"
+          className="relative block aspect-[16/10] w-full overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 md:aspect-auto md:min-h-[390px]"
         >
           {loadCover ? (
             <AssetImage
@@ -204,12 +204,12 @@ function EventFeature({
           />
           <span className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-4 sm:p-5">
             <span className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-extrabold text-white ring-1 ring-white/20 backdrop-blur">
-              <CalendarDays aria-hidden className="h-3.5 w-3.5 text-red" />
+              <CalendarDays aria-hidden className="h-3.5 w-3.5 text-blue-400" />
               {event.date}
             </span>
             <span className="flex flex-wrap justify-end gap-1.5">
               <span className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-extrabold tabular-nums text-white/80 ring-1 ring-white/20 backdrop-blur">
-                <Video aria-hidden className="h-3.5 w-3.5 text-red" />
+                <Video aria-hidden className="h-3.5 w-3.5 text-blue-400" />
                 {event.videos.length}
               </span>
               <span className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-extrabold tabular-nums text-white/80 ring-1 ring-white/20 backdrop-blur">
@@ -219,7 +219,7 @@ function EventFeature({
             </span>
           </span>
           <span className="absolute inset-x-0 bottom-0 flex justify-end p-4 sm:p-5">
-            <span className="rounded-full bg-red px-4 py-2 text-[13px] font-extrabold text-white shadow-[0_8px_24px_rgba(220,38,38,0.5)]">
+            <span className="rounded-full bg-blue px-4 py-2 text-[13px] font-extrabold text-white shadow-[0_8px_24px_rgba(31,58,147,0.5)]">
               {labels.viewLabel}
             </span>
           </span>
@@ -228,7 +228,7 @@ function EventFeature({
         <div className="relative flex flex-col p-5 sm:p-6 md:p-7">
           <span
             aria-hidden
-            className="block h-[3px] w-12 rounded-full bg-gradient-to-r from-red via-red/60 to-transparent"
+            className="block h-[3px] w-12 rounded-full bg-gradient-to-r from-blue-400 via-blue-400/60 to-transparent"
           />
           <h3 className="mt-4 text-2xl font-extrabold leading-tight tracking-tight text-white md:text-[28px]">
             {event.name}
@@ -256,7 +256,7 @@ function EventFeature({
                   suppressHydrationWarning
                   aria-label={`${labels.playLabel}: ${lead.caption}`}
                   data-keep-dark
-                  className="group/reel relative col-span-2 row-span-2 min-w-0 overflow-hidden rounded-2xl bg-[#0B1F4D] ring-1 ring-white/10 transition-all hover:ring-red/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
+                  className="group/reel relative col-span-2 row-span-2 min-w-0 overflow-hidden rounded-2xl bg-[#0B1F4D] ring-1 ring-white/10 transition-all hover:ring-blue-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-[0.99]"
                 >
                   {loadCover ? (
                     <AssetImage
@@ -280,7 +280,7 @@ function EventFeature({
                     className="absolute inset-0 bg-gradient-to-t from-chrome via-chrome/20 to-black/10"
                   />
                   <span className="absolute left-3 top-3 flex items-center gap-1.5 text-[8px] font-extrabold uppercase tracking-[0.18em] text-white/60">
-                    <span aria-hidden className="h-[2px] w-4 rounded-full bg-red" />
+                    <span aria-hidden className="h-[2px] w-4 rounded-full bg-blue-400" />
                     01
                   </span>
                   <span className="absolute right-3 top-3 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-extrabold tabular-nums text-white/80 ring-1 ring-white/15 backdrop-blur">
@@ -288,7 +288,7 @@ function EventFeature({
                     {labels.secondsLabel}
                   </span>
                   <span className="absolute inset-x-3 bottom-3 flex items-end gap-2">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red text-white shadow-[0_8px_24px_rgba(220,38,38,0.45)] ring-1 ring-white/30 transition-transform group-hover/reel:scale-110">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue text-white shadow-[0_8px_24px_rgba(31,58,147,0.5)] ring-1 ring-white/30 transition-transform group-hover/reel:scale-110">
                       <Play aria-hidden className="h-3.5 w-3.5 fill-current" />
                     </span>
                     <span className="line-clamp-1 min-w-0 pb-0.5 text-[12px] font-extrabold leading-tight text-white">
@@ -306,7 +306,7 @@ function EventFeature({
                   suppressHydrationWarning
                   aria-label={`${labels.playLabel}: ${video.caption}`}
                   data-keep-dark
-                  className="group/reel relative min-w-0 overflow-hidden rounded-xl bg-[#0B1F4D] ring-1 ring-white/10 transition-all hover:ring-red/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
+                  className="group/reel relative min-w-0 overflow-hidden rounded-xl bg-[#0B1F4D] ring-1 ring-white/10 transition-all hover:ring-blue-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-[0.99]"
                 >
                   {loadCover ? (
                     <AssetImage
@@ -332,7 +332,7 @@ function EventFeature({
                     className={`absolute inset-0 ${
                       index === 0
                         ? 'bg-gradient-to-t from-[#0B1F4D]/95 via-[#0B1F4D]/15 to-transparent'
-                        : 'bg-gradient-to-t from-[#2a0b10]/95 via-[#DC2626]/10 to-transparent'
+                        : 'bg-gradient-to-t from-[#0B1F4D]/95 via-[#1F3A93]/25 to-transparent'
                     }`}
                   />
                   <span className="absolute left-2 top-2 text-[8px] font-extrabold uppercase tracking-[0.14em] text-white/55">
@@ -343,7 +343,7 @@ function EventFeature({
                     {labels.secondsLabel}
                   </span>
                   <span className="absolute inset-x-2 bottom-2 flex items-center gap-1.5">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-red/90 text-white ring-1 ring-white/25 transition-transform group-hover/reel:scale-110">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue/90 text-white ring-1 ring-white/25 transition-transform group-hover/reel:scale-110">
                       <Play aria-hidden className="h-2.5 w-2.5 fill-current" />
                     </span>
                     <span className="line-clamp-1 text-[8px] font-bold leading-tight text-white/70">
@@ -361,9 +361,9 @@ function EventFeature({
             suppressHydrationWarning
             className="mt-5 inline-flex min-h-[44px] w-full items-center gap-2 rounded-full bg-white/[0.05] px-4 text-[12px] font-extrabold text-white/75 ring-1 ring-white/10 transition-all hover:bg-white/[0.08] hover:text-white active:scale-[0.99] md:mt-auto"
           >
-            <Images aria-hidden className="h-4 w-4 text-red" />
+            <Images aria-hidden className="h-4 w-4 text-blue-400" />
             {labels.photosLabel}
-            <span className="rounded-full bg-black/30 px-2 py-0.5 text-[10px] tabular-nums text-white/45 ring-1 ring-white/10">
+            <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] tabular-nums text-white/50 ring-1 ring-white/10">
               {event.photos.length}
             </span>
             <ArrowUpRight aria-hidden className="ml-auto h-4 w-4 text-white/35" />
@@ -410,7 +410,7 @@ function EventSection({
           <h2 className="flex items-center gap-3 text-2xl font-extrabold tracking-tight text-white md:text-3xl">
             <span
               aria-hidden
-              className="h-7 w-1.5 rounded-full bg-red shadow-[0_0_16px_rgba(220,38,38,0.9)]"
+              className="h-7 w-1.5 rounded-full bg-blue-400 shadow-[0_0_16px_rgba(37,99,235,0.9)]"
             />
             {section.heading}
           </h2>
@@ -522,7 +522,7 @@ function EventSection({
                 aria-label={`${section.heading} ${i + 1}`}
                 aria-current={i === index ? 'true' : undefined}
                 className={`h-1.5 rounded-full transition-all ${
-                  i === index ? 'w-6 bg-red' : 'w-1.5 bg-white/20 hover:bg-white/40'
+                  i === index ? 'w-6 bg-blue-400' : 'w-1.5 bg-white/20 hover:bg-white/40'
                 }`}
               />
             ))}
@@ -613,7 +613,7 @@ function MediaViewer({
       <div className="relative z-10 mx-auto flex h-full max-w-6xl flex-col px-3 pb-3 pt-4 sm:px-6 sm:pb-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-red-200/70">
+            <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-blue-300/80">
               <CalendarDays aria-hidden className="h-3.5 w-3.5" />
               {event.date}
             </p>
@@ -630,7 +630,7 @@ function MediaViewer({
             onClick={onClose}
             suppressHydrationWarning
             aria-label={labels.closeLabel}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/25 backdrop-blur transition-all hover:bg-red hover:ring-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/25 backdrop-blur transition-all hover:bg-blue hover:ring-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95"
           >
             <X className="h-5 w-5" aria-hidden />
           </button>
@@ -644,7 +644,7 @@ function MediaViewer({
               suppressHydrationWarning
               aria-pressed={tab === 'videos'}
               className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[11px] font-extrabold transition-all ${
-                tab === 'videos' ? 'bg-red text-white shadow-[0_4px_16px_rgba(220,38,38,0.35)]' : 'text-white/55 hover:text-white'
+                tab === 'videos' ? 'bg-blue text-white shadow-[0_4px_16px_rgba(31,58,147,0.45)]' : 'text-white/55 hover:text-white'
               }`}
             >
               <Video aria-hidden className="h-3.5 w-3.5" />
@@ -657,7 +657,7 @@ function MediaViewer({
               suppressHydrationWarning
               aria-pressed={tab === 'photos'}
               className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[11px] font-extrabold transition-all ${
-                tab === 'photos' ? 'bg-red text-white shadow-[0_4px_16px_rgba(220,38,38,0.35)]' : 'text-white/55 hover:text-white'
+                tab === 'photos' ? 'bg-blue text-white shadow-[0_4px_16px_rgba(31,58,147,0.45)]' : 'text-white/55 hover:text-white'
               }`}
             >
               <Images aria-hidden className="h-3.5 w-3.5" />
@@ -742,11 +742,11 @@ function MediaViewer({
                   aria-label={`${labels.playLabel}: ${video.caption}`}
                   aria-current={index === videoIndex ? 'true' : undefined}
                   className={`relative flex h-14 min-w-[128px] flex-1 flex-col justify-between overflow-hidden rounded-xl bg-gradient-to-br from-[#16295e] via-[#0B1F4D] to-canvas p-2 text-left ring-1 transition-all ${
-                    index === videoIndex ? 'ring-red' : 'ring-white/10 hover:ring-white/25'
+                    index === videoIndex ? 'ring-blue-400' : 'ring-white/10 hover:ring-white/25'
                   }`}
                 >
                   <span className="flex items-center gap-1 text-[8px] font-extrabold uppercase tracking-[0.08em] text-white/65">
-                    <Play aria-hidden className="h-2.5 w-2.5 fill-current text-red" />
+                    <Play aria-hidden className="h-2.5 w-2.5 fill-current text-blue-400" />
                     {formatDuration(video.duration)}
                     {labels.secondsLabel}
                   </span>
@@ -769,7 +769,7 @@ function MediaViewer({
                     aria-label={`${labels.photosLabel} ${index + 1}: ${photo.caption}`}
                     aria-current={index === photoIndex ? 'true' : undefined}
                     className={`relative h-14 min-w-16 flex-1 overflow-hidden rounded-xl ring-1 transition-all ${
-                      index === photoIndex ? 'ring-red' : 'ring-white/10 hover:ring-white/25'
+                      index === photoIndex ? 'ring-blue-400' : 'ring-white/10 hover:ring-white/25'
                     }`}
                   >
                     {near ? (

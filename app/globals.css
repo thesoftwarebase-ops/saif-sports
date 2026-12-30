@@ -982,16 +982,17 @@ h3 {
 
 .ambient-testimonials {
   background: radial-gradient(45% 100% at 50% 0%, rgba(31, 58, 147, 0.45), transparent 70%),
-    radial-gradient(30% 70% at 80% 0%, rgba(220, 38, 38, 0.18), transparent 70%);
+    radial-gradient(30% 70% at 80% 0%, rgba(37, 99, 235, 0.18), transparent 70%);
 }
 
 :root[data-theme='light'] .ambient-testimonials {
   background: radial-gradient(45% 100% at 50% 0%, rgba(31, 58, 147, 0.14), transparent 70%),
-    radial-gradient(30% 70% at 80% 0%, rgba(220, 38, 38, 0.07), transparent 70%);
+    radial-gradient(30% 70% at 80% 0%, rgba(37, 99, 235, 0.07), transparent 70%);
 }
 
 /* Dark text/shadow glows over light surfaces: remove. */
 :root[data-theme='light'] [class*='drop-shadow-[0_2px_20px_rgba(6,15,40'],
+:root[data-theme='light'] [class*='drop-shadow-[0_2px_16px_rgba(6,15,40'],
 :root[data-theme='light'] [class*='drop-shadow-[0_1px_8px_rgba(6,15,40'] {
   filter: none;
 }
@@ -1139,4 +1140,149 @@ h3 {
 :root[data-theme='light'] .slot-pill-peak {
   background-color: rgba(139, 92, 246, 0.16);
   color: #6d28d9;
+}
+
+/* ================================================================== */
+/* Public pages — white + blue palette                                 */
+/* Dashboards/consoles keep their red brand accents.                   */
+/* ================================================================== */
+
+/* Global brand accents follow the public palette only while a public
+   page (marked with data-public-page) is rendered. */
+:root:has([data-public-page]) ::selection {
+  background-color: var(--color-blue);
+  color: #fff;
+}
+
+:root:has([data-public-page]) :focus-visible {
+  outline-color: var(--color-blue-400);
+}
+
+:root:has([data-public-page]) ::-webkit-scrollbar-thumb:hover {
+  background: var(--color-blue-400);
+}
+
+/* Shared theme toggle keeps its component classes; only its focus ring
+   shifts to blue on the public doors/chrome. */
+:root:has([data-public-page]) .theme-toggle:focus-visible {
+  --tw-ring-color: var(--color-blue-400);
+}
+
+/* Route loader: blue sweep while a public page is on screen. */
+:root:has([data-public-page]) .route-bar-run {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #1f3a93 22%,
+    #2563eb 58%,
+    #60a5fa 78%,
+    transparent 100%
+  );
+}
+
+:root:has([data-public-page]) .route-bar-done {
+  background-image: linear-gradient(90deg, #1f3a93, #60a5fa);
+}
+
+:root:has([data-public-page]) .route-loader-halo {
+  background-color: rgba(37, 99, 235, 0.25);
+}
+
+:root:has([data-public-page]) .route-loader-stop {
+  stop-color: #60a5fa;
+}
+
+:root:has([data-public-page]) .route-veil-accent {
+  background-image: radial-gradient(45% 85% at 16% 0%, rgba(37, 99, 235, 0.3), transparent 70%);
+}
+
+:root[data-theme='light']:has([data-public-page]) .route-veil-accent {
+  background-image: radial-gradient(45% 85% at 16% 0%, rgba(37, 99, 235, 0.18), transparent 70%);
+}
+
+/* Home hero fallback gradient: dark navy in dark mode, bright white/blue
+   wash in light mode. Real hero media sits above it with a white scrim. */
+.hero-slide-fallback {
+  background: linear-gradient(180deg, #16295e 0%, #0b1f4d 55%, #060f28 100%);
+}
+
+:root[data-theme='light'] .hero-slide-fallback {
+  background: linear-gradient(160deg, #ffffff 0%, #eef4ff 55%, #dbe8ff 100%);
+}
+
+.public-hero .hero-media {
+  transition: opacity 400ms ease;
+}
+
+:root[data-theme='light'] .public-hero .hero-media {
+  opacity: 0.4;
+}
+
+:root[data-theme='light'] .about-hero .hero-media {
+  opacity: 0.5;
+}
+
+/* Home booking steps: soft blue wash in light mode, navy glow in dark. */
+.steps-wash {
+  background: radial-gradient(50% 40% at 50% 0%, rgba(31, 58, 147, 0.7), transparent 70%);
+}
+
+:root[data-theme='light'] .steps-wash {
+  background: radial-gradient(50% 40% at 50% 0%, rgba(37, 99, 235, 0.12), transparent 70%);
+}
+
+/* Booking-steps visit card: deep blue in dark mode, bright pale blue
+   surface (ink text via token) in light mode. */
+.visit-card {
+  background: linear-gradient(150deg, #1f3a93 0%, #0b1f4d 70%);
+}
+
+:root[data-theme='light'] .visit-card {
+  background: linear-gradient(150deg, #eef4ff 0%, #d9e6ff 100%);
+}
+
+/* First-visit photo slabs: navy folded sheets in dark mode, pale blue
+   sheets in light mode. Photos sit above them untouched. */
+.visit-slab-back {
+  background-color: var(--color-chrome);
+}
+
+:root[data-theme='light'] .visit-slab-back {
+  background-color: #dbe8ff;
+}
+
+.visit-slab-front {
+  background: linear-gradient(150deg, #16295e 0%, #0b1f4d 55%, #040b1e 100%);
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.3));
+}
+
+:root[data-theme='light'] .visit-slab-front {
+  background: linear-gradient(150deg, #dbe8ff 0%, #eef4ff 55%, #ffffff 100%);
+  filter: drop-shadow(0 0 1px rgba(37, 99, 235, 0.25));
+}
+
+.visit-slab-fallback {
+  background: linear-gradient(150deg, #16295e 0%, #040b1e 100%);
+}
+
+:root[data-theme='light'] .visit-slab-fallback {
+  background: linear-gradient(150deg, #dbe8ff 0%, #f4f8ff 100%);
+}
+
+/* Shared closing CTA: dark navy card in dark mode, bright blue-tinted
+   card in light mode. */
+.closer-card {
+  background-color: #0b1f4d;
+}
+
+:root[data-theme='light'] .closer-card {
+  background-color: #f4f8ff;
+}
+
+.closer-glow {
+  background: radial-gradient(60% 90% at 50% 110%, rgba(31, 58, 147, 0.8), transparent 70%);
+}
+
+:root[data-theme='light'] .closer-glow {
+  background: radial-gradient(60% 90% at 50% 110%, rgba(37, 99, 235, 0.12), transparent 70%);
 }

@@ -25,7 +25,7 @@ export function TestimonialsSection({
         <Reveal>
           <h2 className="flex items-center justify-center gap-3 text-center text-3xl font-extrabold tracking-tight text-white md:text-4xl">
             {heading}
-            <Heart aria-hidden className="h-8 w-8 fill-red text-red md:h-9 md:w-9" />
+            <Heart aria-hidden className="h-8 w-8 fill-blue-400 text-blue-400 md:h-9 md:w-9" />
           </h2>
         </Reveal>
         <Reveal delayMs={120}>

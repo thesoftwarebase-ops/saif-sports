@@ -24,10 +24,10 @@ export default async function RegisterPage() {
   const [page, questions] = await Promise.all([getRegisterPage(), getSecurityQuestions()])
 
   return (
-    <div className="relative overflow-hidden">
+    <div data-public-page className="relative overflow-hidden">
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_35%_at_50%_0%,rgba(31,58,147,0.4),transparent_70%),radial-gradient(30%_25%_at_90%_40%,rgba(220,38,38,0.1),transparent_70%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_35%_at_50%_0%,rgba(31,58,147,0.4),transparent_70%),radial-gradient(30%_25%_at_90%_40%,rgba(37,99,235,0.12),transparent_70%)]"
       />
       <div className="relative mx-auto max-w-2xl px-4 py-12 md:py-20">
         <div className="mb-5 flex items-center justify-between gap-3">
@@ -54,7 +54,7 @@ export default async function RegisterPage() {
         <Reveal delayMs={200}>
           <span
             aria-hidden
-            className="mt-6 block h-[3px] w-28 rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red"
+            className="mt-6 block h-[3px] w-28 rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400"
           />
         </Reveal>
         <div className="mt-10">

@@ -17,11 +17,11 @@ export default async function EventsPage() {
   const photoCount = events.reduce((count, event) => count + event.photos.length, 0)
 
   return (
-    <div>
+    <div data-public-page>
       <section className="relative overflow-hidden">
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_25%,rgba(31,58,147,0.55),transparent_70%),radial-gradient(30%_30%_at_85%_75%,rgba(220,38,38,0.14),transparent_70%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_25%,rgba(31,58,147,0.55),transparent_70%),radial-gradient(30%_30%_at_85%_75%,rgba(37,99,235,0.14),transparent_70%)]"
         />
         <span
           aria-hidden
@@ -31,7 +31,7 @@ export default async function EventsPage() {
         </span>
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-[3px] max-w-5xl bg-gradient-to-r from-transparent via-red to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-[3px] max-w-5xl bg-gradient-to-r from-transparent via-blue-400 to-transparent"
         />
         <div className="relative mx-auto max-w-5xl px-4 pb-12 pt-16 md:pb-16 md:pt-24">
           <Reveal>
@@ -50,15 +50,15 @@ export default async function EventsPage() {
           <Reveal delayMs={200}>
             <span
               aria-hidden
-              className="mt-7 block h-[3px] w-32 rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red"
+              className="mt-7 block h-[3px] w-32 rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400"
             />
             <div className="mt-5 flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-extrabold text-white/55 ring-1 ring-white/10">
-                <CalendarDays aria-hidden className="h-3.5 w-3.5 text-red" />
+                <CalendarDays aria-hidden className="h-3.5 w-3.5 text-blue-400" />
                 {events.length} {page.eyebrow}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-extrabold text-white/55 ring-1 ring-white/10">
-                <Video aria-hidden className="h-3.5 w-3.5 text-red" />
+                <Video aria-hidden className="h-3.5 w-3.5 text-blue-400" />
                 {videoCount} {page.gallery.videosLabel}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-extrabold text-white/55 ring-1 ring-white/10">

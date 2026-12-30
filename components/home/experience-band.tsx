@@ -27,16 +27,16 @@ export function ExperienceBand({
       <div className="relative mx-auto grid max-w-5xl items-center gap-10 px-4 md:grid-cols-2 md:gap-14">
         <Reveal>
           <div className="group relative">
-            {/* Red offset edge — signature frame behind the photo block */}
+            {/* Blue offset edge — signature frame behind the photo block */}
             <div
               aria-hidden
-              className="absolute -inset-3 translate-x-3 translate-y-3 bg-gradient-to-br from-red/70 via-red/25 to-transparent"
+              className="absolute -inset-3 translate-x-3 translate-y-3 bg-gradient-to-br from-blue-400/70 via-blue-400/25 to-transparent"
               style={{ clipPath: 'polygon(6% 0, 100% 4%, 94% 100%, 0 96%)' }}
             />
             {/* Angular color block */}
             <div
               aria-hidden
-              className="absolute -inset-3 bg-[#0B1F4D] transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+              className="absolute -inset-3 bg-blue transition-transform duration-700 ease-out group-hover:scale-[1.02]"
               style={{ clipPath: 'polygon(6% 0, 100% 4%, 94% 100%, 0 96%)' }}
             />
             <div data-keep-dark className="relative aspect-[4/5] overflow-hidden bg-navy">
@@ -60,7 +60,7 @@ export function ExperienceBand({
                   className="absolute inset-0"
                   style={{
                     background:
-                      'radial-gradient(70% 60% at 30% 20%, rgba(31,58,147,0.95), transparent 70%), radial-gradient(60% 50% at 80% 90%, rgba(220,38,38,0.4), transparent 70%), linear-gradient(180deg, #1F3A93 0%, #0B1F4D 100%)',
+                      'radial-gradient(70% 60% at 30% 20%, rgba(31,58,147,0.95), transparent 70%), radial-gradient(60% 50% at 80% 90%, rgba(37,99,235,0.45), transparent 70%), linear-gradient(180deg, #1F3A93 0%, #0B1F4D 100%)',
                   }}
                 />
               )}
@@ -88,7 +88,7 @@ export function ExperienceBand({
           <ul className="mt-6 space-y-3">
             {section.points.map((point) => (
               <li key={point} className="flex items-center gap-3 text-sm font-semibold text-white/85">
-                <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red/15 text-xs font-extrabold text-red ring-1 ring-red/40">
+                <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-400/15 text-xs font-extrabold text-blue-400 ring-1 ring-blue-400/40">
                   ✓
                 </span>
                 {point}

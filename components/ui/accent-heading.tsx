@@ -16,7 +16,7 @@ export function AccentHeading({
   return (
     <h2 className={`${size} font-extrabold leading-[1.05] tracking-tight ${dark ? 'text-white' : ''}`}>
       {before}
-      <span className="text-red">{accent}</span>
+      <span className="text-blue-400">{accent}</span>
       {after}
     </h2>
   )

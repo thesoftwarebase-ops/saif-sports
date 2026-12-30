@@ -97,10 +97,10 @@ type Step = 'details' | 'otp' | 'done'
 type Status = 'idle' | 'sending' | 'failure' | 'slow-down'
 
 function inputClass(hasError: boolean) {
-  return `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+  return `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 ${
     hasError
-      ? 'ring-red/70 focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.2)]'
-      : 'ring-white/12 hover:ring-white/25 focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.18)] focus-visible:bg-white/[0.06]'
+      ? 'ring-red/70 focus-visible:ring-red focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.2)]'
+      : 'ring-white/12 hover:ring-white/25 focus-visible:ring-blue-400 focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.18)] focus-visible:bg-white/[0.06]'
   }`
 }
 
@@ -312,15 +312,15 @@ export function RegisterForm({
 
   return (
     <Reveal>
-      <div className="rounded-[26px] bg-gradient-to-br from-blue/60 via-white/10 to-red/60 p-[1.5px] shadow-[0_20px_80px_rgba(31,58,147,0.45),0_0_60px_rgba(220,38,38,0.12)] ring-1 ring-white/10">
+      <div className="rounded-[26px] bg-gradient-to-br from-blue/60 via-white/10 to-blue-400/60 p-[1.5px] shadow-[0_20px_80px_rgba(31,58,147,0.45),0_0_60px_rgba(37,99,235,0.12)] ring-1 ring-white/10">
         <div className="relative overflow-hidden rounded-[24px] bg-card/90 p-5 backdrop-blur md:p-7">
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red/70 to-transparent"
+            className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-blue-400/70 to-transparent"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[radial-gradient(closest-side,rgba(220,38,38,0.14),transparent)] blur-2xl"
+            className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[radial-gradient(closest-side,rgba(37,99,235,0.14),transparent)] blur-2xl"
           />
           {taken && step === 'details' && (
             <p
@@ -330,7 +330,7 @@ export function RegisterForm({
               {outcome.takenLabel}{' '}
               <Link
                 href="/login"
-                className="underline decoration-red/70 decoration-2 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+                className="underline decoration-red/70 decoration-2 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
               >
                 {switchCopy.loginLinkLabel}
               </Link>
@@ -342,9 +342,9 @@ export function RegisterForm({
                   aria-hidden
                   className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold ring-1 ${
                     i < stepIndex
-                      ? 'bg-red text-white ring-red shadow-[0_0_14px_rgba(220,38,38,0.55)]'
+                      ? 'bg-blue text-white ring-blue shadow-[0_0_14px_rgba(31,58,147,0.5)]'
                       : i === stepIndex
-                        ? 'bg-red/15 text-white ring-red/60 shadow-[0_0_14px_rgba(220,38,38,0.35)]'
+                        ? 'bg-blue-400/15 text-white ring-blue-400/60 shadow-[0_0_14px_rgba(37,99,235,0.35)]'
                         : 'bg-white/[0.04] text-white/40 ring-white/12'
                   }`}
                 >
@@ -358,7 +358,7 @@ export function RegisterForm({
                     aria-hidden
                     className={`h-[2px] flex-1 rounded-full ${
                       i < stepIndex
-                        ? 'bg-gradient-to-r from-red/80 to-red/20'
+                        ? 'bg-gradient-to-r from-blue-400/80 to-blue-400/20'
                         : 'bg-white/10'
                     }`}
                   />
@@ -369,8 +369,8 @@ export function RegisterForm({
 
           {step === 'done' ? (
             <div className="py-4 text-center">
-              <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-red/10 ring-2 ring-red/60 shadow-[0_0_40px_rgba(220,38,38,0.45)]">
-                <ShieldCheck aria-hidden className="h-9 w-9 text-red" />
+              <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-blue-400/10 ring-2 ring-blue-400/60 shadow-[0_0_40px_rgba(37,99,235,0.45)]">
+                <ShieldCheck aria-hidden className="h-9 w-9 text-blue-400" />
               </span>
               <h2 className="mt-4 text-2xl font-extrabold text-white">{outcome.successHeading}</h2>
               <p className="mx-auto mt-2 max-w-sm text-[15px] leading-relaxed text-white/60">
@@ -473,7 +473,7 @@ export function RegisterForm({
                       suppressHydrationWarning
                       aria-label={showPassword ? form.hidePasswordLabel : form.showPasswordLabel}
                       aria-pressed={showPassword}
-                      className="absolute inset-y-0 right-1 flex w-12 items-center justify-center rounded-r-2xl text-white/45 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-95"
+                      className="absolute inset-y-0 right-1 flex w-12 items-center justify-center rounded-r-2xl text-white/45 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-95"
                     >
                       {showPassword ? (
                         <EyeOff aria-hidden className="h-5 w-5" />
@@ -547,7 +547,7 @@ export function RegisterForm({
                 type="submit"
                 disabled={busy}
                 suppressHydrationWarning
-                className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-b from-red to-[#a31212] px-8 text-[15px] font-bold text-white shadow-[0_10px_36px_rgba(220,38,38,0.55)] transition-all hover:scale-[1.01] hover:shadow-[0_10px_44px_rgba(220,38,38,0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
+                className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-blue px-8 text-[15px] font-bold text-white shadow-[0_10px_36px_rgba(31,58,147,0.5)] transition-all hover:scale-[1.01] hover:shadow-[0_10px_44px_rgba(37,99,235,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
               >
                 <span
                   aria-hidden
@@ -595,7 +595,7 @@ export function RegisterForm({
                 type="submit"
                 disabled={busy}
                 suppressHydrationWarning
-                className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-b from-red to-[#a31212] px-8 text-[15px] font-bold text-white shadow-[0_10px_36px_rgba(220,38,38,0.55)] transition-all hover:scale-[1.01] hover:shadow-[0_10px_44px_rgba(220,38,38,0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
+                className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-blue px-8 text-[15px] font-bold text-white shadow-[0_10px_36px_rgba(31,58,147,0.5)] transition-all hover:scale-[1.01] hover:shadow-[0_10px_44px_rgba(37,99,235,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
               >
                 <span
                   aria-hidden
@@ -613,7 +613,7 @@ export function RegisterForm({
                     setStatus('idle')
                   }}
                   suppressHydrationWarning
-                  className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
+                  className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-blue-400 ring-1 ring-blue-400/30 transition-all hover:bg-blue-400/10 hover:text-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-[0.99]"
                 >
                   <ArrowLeft aria-hidden className="h-4 w-4" />
                   {form.backLabel}
@@ -623,7 +623,7 @@ export function RegisterForm({
                   onClick={onResend}
                   disabled={busy}
                   suppressHydrationWarning
-                  className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99] disabled:opacity-70"
+                  className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-blue-400 ring-1 ring-blue-400/30 transition-all hover:bg-blue-400/10 hover:text-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-[0.99] disabled:opacity-70"
                 >
                   <RotateCcw aria-hidden className="h-4 w-4" />
                   {otpCopy.resendLabel}
@@ -636,7 +636,7 @@ export function RegisterForm({
               {switchCopy.loginPromptLabel}{' '}
               <Link
                 href="/login"
-                className="font-bold text-white underline decoration-red/70 decoration-2 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+                className="font-bold text-white underline decoration-blue-400/70 decoration-2 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
               >
                 {switchCopy.loginLinkLabel}
               </Link>

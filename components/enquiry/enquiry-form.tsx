@@ -75,10 +75,10 @@ function sendOwnerEmail(
 }
 
 function inputClass(hasError: boolean) {
-  return `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+  return `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 ${
     hasError
-      ? 'ring-red/70 focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.2)]'
-      : 'ring-white/12 hover:ring-white/25 focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.18)] focus-visible:bg-white/[0.06]'
+      ? 'ring-red/70 focus-visible:ring-red focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.2)]'
+      : 'ring-white/12 hover:ring-white/25 focus-visible:ring-blue-400 focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.18)] focus-visible:bg-white/[0.06]'
   }`
 }
 
@@ -168,7 +168,7 @@ export function EnquiryForm({
 
   return (
     <Reveal>
-      <div className="rounded-[26px] bg-gradient-to-br from-blue/60 via-white/10 to-red/60 p-[1.5px] shadow-[0_20px_70px_rgba(31,58,147,0.35)]">
+      <div className="rounded-[26px] bg-gradient-to-br from-blue/60 via-white/10 to-blue-400/60 p-[1.5px] shadow-[0_20px_70px_rgba(31,58,147,0.35)]">
       <form
         onSubmit={onSubmit}
         noValidate
@@ -266,7 +266,7 @@ export function EnquiryForm({
           type="submit"
           disabled={busy}
           suppressHydrationWarning
-          className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-red px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(220,38,38,0.5)] transition-all hover:scale-[1.01] hover:shadow-[0_8px_40px_rgba(220,38,38,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
+          className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-blue px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(31,58,147,0.45)] transition-all hover:scale-[1.01] hover:shadow-[0_8px_40px_rgba(37,99,235,0.5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
         >
           <span
             aria-hidden

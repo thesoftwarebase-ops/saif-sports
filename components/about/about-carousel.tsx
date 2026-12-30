@@ -75,7 +75,7 @@ function AboutSlide({ slide, active, position }: { slide: AboutSlide; active: bo
         loading={active ? 'eager' : 'lazy'}
         fetchPriority={active ? 'high' : undefined}
         decoding="async"
-        className="absolute inset-0 h-full w-full object-cover [object-position:center_20%]"
+        className="hero-media absolute inset-0 h-full w-full object-cover [object-position:center_20%]"
       />
       {/* Readability scrims: sheer wash + floor + side anchors */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-navy/10" />
@@ -163,10 +163,9 @@ export function AboutCarousel({
   return (
     <section
       ref={rootRef}
-      data-keep-dark
       aria-roledescription="carousel"
       aria-label={carouselLabel}
-      className="relative overflow-hidden bg-navy text-white"
+      className="public-hero about-hero relative overflow-hidden bg-canvas text-white"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
@@ -185,7 +184,7 @@ export function AboutCarousel({
             {pre}{' '}
             <span
               aria-hidden
-              className="relative inline-block text-left align-bottom text-red"
+              className="relative inline-block text-left align-bottom text-blue-400"
             >
               {slides.map((slide, i) => (
                 <span
@@ -230,11 +229,11 @@ export function AboutCarousel({
                       <>
                         <span
                           aria-hidden
-                          className="absolute inset-0 rounded-full bg-gradient-to-r from-blue/70 via-[#7aa2ff]/70 to-red/70"
+                          className="absolute inset-0 rounded-full bg-gradient-to-r from-blue/70 via-[#7aa2ff]/70 to-blue-400/70"
                         />
                         <span
                           key={`bar-${index}-${held}-${autoOK}`}
-                          className="hero-progress absolute inset-0 block origin-left rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red"
+                          className="hero-progress absolute inset-0 block origin-left rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400"
                           style={{
                             animationDuration: `${slideSeconds}s`,
                             animationPlayState: held || !autoOK || !motionOK ? 'paused' : 'running',

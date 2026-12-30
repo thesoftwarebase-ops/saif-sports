@@ -207,16 +207,16 @@ export function RouteLoader({ label, brandName }: { label: string; brandName: st
       >
         <div className="absolute inset-0 bg-veil/70 backdrop-blur-[6px]" />
         <div className="absolute inset-x-0 top-0 h-[42vh] bg-[radial-gradient(70%_100%_at_50%_0%,rgba(31,58,147,0.5),transparent_72%)]" />
-        <div className="absolute inset-x-0 top-0 h-[42vh] bg-[radial-gradient(45%_85%_at_16%_0%,rgba(220,38,38,0.3),transparent_70%)]" />
+        <div className="route-veil-accent absolute inset-x-0 top-0 h-[42vh] bg-[radial-gradient(45%_85%_at_16%_0%,rgba(220,38,38,0.3),transparent_70%)]" />
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6">
           <div className="relative">
             <span className="absolute inset-3 rounded-full bg-red/25 blur-2xl motion-reduce:animate-none route-loader-halo" />
             <svg viewBox="0 0 100 100" className="relative h-24 w-24 motion-reduce:animate-none route-loader-ring">
               <defs>
                 <linearGradient id={RING_ID} x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#dc2626" />
+                  <stop offset="0%" stopColor="#dc2626" className="route-loader-stop" />
                   <stop offset="55%" stopColor="#1f3a93" />
-                  <stop offset="100%" stopColor="#dc2626" />
+                  <stop offset="100%" stopColor="#dc2626" className="route-loader-stop" />
                 </linearGradient>
               </defs>
               <circle className="route-loader-frame-1" cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />

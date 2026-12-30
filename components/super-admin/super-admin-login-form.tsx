@@ -135,19 +135,19 @@ export function SuperAdminLoginForm({
   }
 
   const inputClass = (hasError: boolean) =>
-    `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+    `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 ${
       hasError
-        ? 'ring-red/70 focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.2)]'
-        : 'ring-white/12 hover:ring-white/25 focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.18)] focus-visible:bg-white/[0.06]'
+        ? 'ring-red/70 focus-visible:ring-red focus-visible:shadow-[0_0_0_4px_rgba(220,38,38,0.2)]'
+        : 'ring-white/12 hover:ring-white/25 focus-visible:ring-blue-400 focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.18)] focus-visible:bg-white/[0.06]'
     }`
 
   return (
     <Reveal>
-      <div className="rounded-[26px] bg-gradient-to-br from-blue/60 via-white/10 to-red/60 p-[1.5px] shadow-[0_20px_80px_rgba(31,58,147,0.45),0_0_60px_rgba(220,38,38,0.12)] ring-1 ring-white/10">
+      <div className="rounded-[26px] bg-gradient-to-br from-blue/60 via-white/10 to-blue-400/60 p-[1.5px] shadow-[0_20px_80px_rgba(31,58,147,0.45),0_0_60px_rgba(37,99,235,0.12)] ring-1 ring-white/10">
         <div className="relative overflow-hidden rounded-[24px] bg-card/90 p-5 backdrop-blur md:p-7">
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red/70 to-transparent"
+            className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-blue-400/70 to-transparent"
           />
           <form onSubmit={onSubmit} noValidate aria-busy={busy}>
             <label className="block">
@@ -208,7 +208,7 @@ export function SuperAdminLoginForm({
                   aria-label={showPassword ? form.hidePasswordLabel : form.showPasswordLabel}
                   aria-pressed={showPassword}
                   suppressHydrationWarning
-                  className="absolute inset-y-0 right-1 flex w-12 items-center justify-center rounded-r-2xl text-white/45 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-95"
+                  className="absolute inset-y-0 right-1 flex w-12 items-center justify-center rounded-r-2xl text-white/45 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-95"
                 >
                   {showPassword ? <EyeOff aria-hidden className="h-5 w-5" /> : <Eye aria-hidden className="h-5 w-5" />}
                 </button>
@@ -241,7 +241,7 @@ export function SuperAdminLoginForm({
               disabled={busy}
               aria-busy={busy}
               suppressHydrationWarning
-              className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-b from-red to-[#a31212] px-8 text-[15px] font-bold text-white shadow-[0_10px_36px_rgba(220,38,38,0.55)] transition-all hover:scale-[1.01] hover:shadow-[0_10px_44px_rgba(220,38,38,0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
+              className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-blue px-8 text-[15px] font-bold text-white shadow-[0_10px_36px_rgba(31,58,147,0.5)] transition-all hover:scale-[1.01] hover:shadow-[0_10px_44px_rgba(37,99,235,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
             >
               <span
                 aria-hidden

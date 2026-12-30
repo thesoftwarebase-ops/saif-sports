@@ -16,7 +16,7 @@ export default async function AboutPage() {
   ])
 
   return (
-    <div>
+    <div data-public-page>
       <AboutCarousel
         eyebrow={hero.eyebrow}
         pre={hero.pre}

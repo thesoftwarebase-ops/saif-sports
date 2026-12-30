@@ -50,7 +50,7 @@ function FaqRow({
   return (
     <div
       className={`overflow-hidden rounded-2xl ring-1 transition-all duration-300 ${
-        open ? 'bg-white/[0.06] ring-white/15' : 'bg-white/[0.02] ring-white/8 hover:ring-white/20'
+        open ? 'bg-blue-400/[0.08] ring-blue-400/30' : 'bg-panel ring-white/8 hover:ring-blue-400/25'
       }`}
     >
       <button
@@ -59,7 +59,7 @@ function FaqRow({
         aria-expanded={open}
         suppressHydrationWarning
         aria-controls={`faq-panel-${item.id}`}
-        className="flex min-h-[60px] w-full items-center gap-3 px-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red md:px-5"
+        className="flex min-h-[60px] w-full items-center gap-3 px-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 md:px-5"
       >
         <span
           aria-hidden
@@ -70,7 +70,7 @@ function FaqRow({
         <span
           aria-hidden
           className={`h-5 w-1 shrink-0 rounded-full transition-all duration-300 ${
-            open ? 'bg-red shadow-[0_0_12px_rgba(220,38,38,0.9)]' : 'bg-white/15'
+            open ? 'bg-blue-400 shadow-[0_0_12px_rgba(37,99,235,0.9)]' : 'bg-white/15'
           }`}
         />
         <span className="flex-1 text-[15px] font-extrabold tracking-tight text-white md:text-base">
@@ -79,7 +79,7 @@ function FaqRow({
         <span
           aria-hidden
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-300 ${
-            open ? 'rotate-45 bg-red text-white shadow-[0_0_20px_rgba(220,38,38,0.5)]' : 'bg-white/5 text-white/60 ring-1 ring-white/15'
+            open ? 'rotate-45 bg-blue text-white shadow-[0_0_20px_rgba(31,58,147,0.45)]' : 'bg-white/5 text-white/60 ring-1 ring-white/15'
           }`}
         >
           <Plus className="h-4 w-4" />

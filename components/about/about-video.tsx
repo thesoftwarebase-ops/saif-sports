@@ -73,17 +73,17 @@ function CenterPlay({ label, onPlay }: { label: string; onPlay: () => void }) {
       <span className="relative flex h-24 w-24 items-center justify-center">
         <span
           aria-hidden
-          className="absolute inset-0 animate-ping rounded-full bg-red/30 [animation-duration:2.4s]"
+          className="absolute inset-0 animate-ping rounded-full bg-blue-400/30 [animation-duration:2.4s]"
         />
         <span
           aria-hidden
-          className="absolute inset-2 animate-ping rounded-full bg-red/20 [animation-duration:2.4s] [animation-delay:0.4s]"
+          className="absolute inset-2 animate-ping rounded-full bg-blue-400/20 [animation-duration:2.4s] [animation-delay:0.4s]"
         />
         <span
           aria-hidden
-          className="absolute inset-0 rounded-full bg-gradient-to-br from-blue via-[#7aa2ff] to-red p-[2px] shadow-[0_0_60px_rgba(220,38,38,0.5)]"
+          className="absolute inset-0 rounded-full bg-gradient-to-br from-blue via-[#7aa2ff] to-blue-400 p-[2px] shadow-[0_0_60px_rgba(37,99,235,0.5)]"
         >
-          <span className="flex h-full w-full items-center justify-center rounded-full bg-red transition-transform duration-300 group-hover:scale-105 group-active:scale-95" />
+          <span className="flex h-full w-full items-center justify-center rounded-full bg-blue transition-transform duration-300 group-hover:scale-105 group-active:scale-95" />
         </span>
         <Play aria-hidden className="relative ml-1 h-9 w-9 fill-white text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]" />
       </span>
@@ -159,7 +159,7 @@ export function AboutVideo({ section }: { section: AboutVideoSection }) {
       {/* Ambient stage */}
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_40%_at_85%_20%,rgba(31,58,147,0.4),transparent_70%),radial-gradient(35%_30%_at_10%_85%,rgba(220,38,38,0.12),transparent_70%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_40%_at_85%_20%,rgba(31,58,147,0.4),transparent_70%),radial-gradient(35%_30%_at_10%_85%,rgba(37,99,235,0.14),transparent_70%)]"
       />
       <div className="relative mx-auto grid max-w-5xl items-center gap-10 px-4 md:grid-cols-2 md:gap-12">
         {/* Copy column */}
@@ -195,7 +195,7 @@ export function AboutVideo({ section }: { section: AboutVideoSection }) {
                   </span>
                   <span
                     aria-hidden
-                    className="h-5 w-1 shrink-0 rounded-full bg-red shadow-[0_0_12px_rgba(220,38,38,0.9)]"
+                    className="h-5 w-1 shrink-0 rounded-full bg-blue-400 shadow-[0_0_12px_rgba(37,99,235,0.9)]"
                   />
                   {point}
                 </li>
@@ -212,7 +212,7 @@ export function AboutVideo({ section }: { section: AboutVideoSection }) {
               aria-hidden
               className="absolute -inset-2 rotate-2 rounded-[30px] bg-gradient-to-br from-[#16295e] to-chrome ring-1 ring-white/10 transition-transform duration-500 group-hover/frame:rotate-3"
             />
-            <div className="relative rounded-[26px] bg-gradient-to-br from-blue via-[#7aa2ff] to-red p-[2px] shadow-[0_20px_80px_rgba(31,58,147,0.45)] transition-transform duration-500 group-hover/frame:scale-[1.01]">
+            <div className="relative rounded-[26px] bg-gradient-to-br from-blue via-[#7aa2ff] to-blue-400 p-[2px] shadow-[0_20px_80px_rgba(31,58,147,0.45)] transition-transform duration-500 group-hover/frame:scale-[1.01]">
               <div className="relative overflow-hidden rounded-[24px] bg-black">
                 <video
                   ref={videoRef}
@@ -239,7 +239,7 @@ export function AboutVideo({ section }: { section: AboutVideoSection }) {
                     aria-hidden
                     className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-extrabold tabular-nums text-white backdrop-blur ring-1 ring-white/20"
                   >
-                    <Clock className="h-3.5 w-3.5 text-red" />
+                    <Clock className="h-3.5 w-3.5 text-blue-400" />
                     {formatTime(total)}
                   </span>
                 )}
@@ -252,11 +252,11 @@ export function AboutVideo({ section }: { section: AboutVideoSection }) {
                     onKeyDown={onSeekKey}
                     suppressHydrationWarning
                     aria-label={`${section.seekLabel}, ${formatTime(elapsed)} of ${formatTime(total)}`}
-                    className="mb-3 block h-5 w-full cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+                    className="mb-3 block h-5 w-full cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
                   >
                     <span aria-hidden className="block h-1 overflow-hidden rounded-full bg-white/20">
                       <span
-                        className="block h-full origin-left rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red"
+                        className="block h-full origin-left rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400"
                         style={{ transform: `scaleX(${progress})` }}
                       />
                     </span>

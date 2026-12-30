@@ -43,15 +43,8 @@ export function BookingSteps({
   bookCtaLabel: string
 }) {
   return (
-    <section data-keep-dark className="relative overflow-hidden bg-navy py-16 text-white md:py-24">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(50% 40% at 50% 0%, rgba(31,58,147,0.7), transparent 70%)',
-        }}
-      />
+    <section className="relative overflow-hidden bg-canvas py-16 text-white md:py-24">
+      <div aria-hidden className="steps-wash pointer-events-none absolute inset-0" />
       <div className="relative mx-auto max-w-5xl px-4">
         <Reveal>
           <SectionEyebrow>{meta.eyebrow}</SectionEyebrow>
@@ -75,16 +68,16 @@ export function BookingSteps({
             return (
               <Reveal key={step.id} delayMs={i * 120}>
                 <article
-                  className="group relative h-full bg-white/[0.04] p-6 ring-1 ring-white/10 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:bg-white/[0.07] hover:ring-white/25 hover:shadow-[0_16px_48px_rgba(31,58,147,0.35)] md:p-7"
+                  className="group relative h-full bg-panel p-6 ring-1 ring-blue/15 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:bg-card hover:ring-blue/35 hover:shadow-[0_16px_48px_rgba(31,58,147,0.25)] md:p-7"
                   style={{ clipPath: 'polygon(0 0, calc(100% - 1.75rem) 0, 100% 1.75rem, 100% 100%, 0 100%)' }}
                 >
                   <div className="flex items-start justify-between">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue to-[#0B1F4D] ring-1 ring-white/20 shadow-[0_0_24px_rgba(31,58,147,0.6)]">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue ring-1 ring-blue-400/40 shadow-[0_0_24px_rgba(31,58,147,0.6)]">
                       <Icon className="h-6 w-6 text-white" aria-hidden />
                     </span>
                     <span
                       aria-hidden
-                      className="mt-1 h-2.5 w-2.5 rounded-full bg-red shadow-[0_0_16px_rgba(220,38,38,0.9)]"
+                      className="mt-1 h-2.5 w-2.5 rounded-full bg-blue-400 shadow-[0_0_16px_rgba(37,99,235,0.9)]"
                     />
                   </div>
                   <h3 className="mt-5 text-xl font-bold">{step.heading}</h3>
@@ -96,19 +89,18 @@ export function BookingSteps({
           {/* 4th card: Visit — the destination, since the last option is to play */}
           <Reveal delayMs={360}>
             <article
-              className="relative flex h-full flex-col p-6 text-white md:p-7"
+              className="visit-card relative flex h-full flex-col p-6 text-white ring-1 ring-blue/20 md:p-7"
               style={{
-                background: 'linear-gradient(150deg, #1F3A93 0%, #0B1F4D 70%)',
                 clipPath: 'polygon(0 0, calc(100% - 1.75rem) 0, 100% 1.75rem, 100% 100%, 0 100%)',
               }}
             >
               <div className="flex items-start justify-between">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/25">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-400/15 ring-1 ring-blue-400/30">
                   <MapPin className="h-6 w-6 text-white" aria-hidden />
                 </span>
                 <span
                   aria-hidden
-                  className="mt-1 h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_16px_rgba(255,255,255,0.9)]"
+                  className="mt-1 h-2.5 w-2.5 rounded-full bg-blue-400 shadow-[0_0_16px_rgba(37,99,235,0.9)]"
                 />
               </div>
               <h3 className="mt-5 text-xl font-bold">{visit.heading}</h3>
@@ -119,13 +111,13 @@ export function BookingSteps({
               <div className="mt-5 flex flex-wrap gap-2.5 pt-1">
                 <Link
                   href="/enquiry"
-                  className="rounded-full border border-white/30 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/10"
+                  className="rounded-full border border-blue-400/50 px-4 py-2 text-xs font-bold text-blue-400 transition-colors hover:bg-blue-400/10"
                 >
                   {visit.enquiryCtaLabel}
                 </Link>
                 <Link
                   href="/dashboard"
-                  className="rounded-full bg-white px-4 py-2 text-xs font-bold text-navy transition-transform hover:scale-[1.03] active:scale-[0.98]"
+                  className="rounded-full bg-white px-4 py-2 text-xs font-bold text-navy shadow-[0_4px_20px_rgba(31,58,147,0.35)] transition-transform hover:scale-[1.03] active:scale-[0.98]"
                 >
                   {bookCtaLabel}
                 </Link>

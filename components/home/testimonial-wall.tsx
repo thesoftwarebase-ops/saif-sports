@@ -30,7 +30,7 @@ function Quote({ text, mention }: { text: string; mention: string }) {
 
 function Card({ t, mention }: { t: WallItem; mention: string }) {
   return (
-    <figure className="rounded-2xl bg-wall-card p-6 ring-1 ring-white/5">
+    <figure className="rounded-2xl bg-wall-card p-6 shadow-[0_10px_30px_rgba(31,58,147,0.10)] ring-1 ring-blue-400/15">
       <div className="flex items-baseline gap-2">
         <span className="text-sm font-bold text-white">{t.name}</span>
         <span className="truncate text-xs text-white/40">{t.handle}</span>

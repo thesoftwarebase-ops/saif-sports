@@ -79,10 +79,10 @@ type Mode = 'login' | 'forgot-phone' | 'forgot-reset' | 'forgot-done'
 type Status = 'idle' | 'sending' | 'failure' | 'slow-down'
 
 function inputClass(hasError: boolean) {
-  return `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red ${
+  return `min-h-[52px] w-full rounded-2xl bg-white/[0.04] px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 ${
     hasError
-      ? 'ring-red/70 focus-visible:shadow-[0_0_4px_rgba(220,38,38,0.2)]'
-      : 'ring-white/12 hover:ring-white/25 focus-visible:shadow-[0_0_4px_rgba(220,38,38,0.18)] focus-visible:bg-white/[0.06]'
+      ? 'ring-red/70 focus-visible:ring-red focus-visible:shadow-[0_0_4px_rgba(220,38,38,0.2)]'
+      : 'ring-white/12 hover:ring-white/25 focus-visible:ring-blue-400 focus-visible:shadow-[0_0_4px_rgba(37,99,235,0.18)] focus-visible:bg-white/[0.06]'
   }`
 }
 
@@ -258,15 +258,15 @@ export function LoginForm({
 
   return (
     <Reveal>
-      <div className="rounded-[26px] bg-gradient-to-br from-blue/60 via-white/10 to-red/60 p-[1.5px] shadow-[0_20px_80px_rgba(31,58,147,0.45),0_0_60px_rgba(220,38,38,0.12)] ring-1 ring-white/10">
+      <div className="rounded-[26px] bg-gradient-to-br from-blue/60 via-white/10 to-blue-400/60 p-[1.5px] shadow-[0_20px_80px_rgba(31,58,147,0.45),0_0_60px_rgba(37,99,235,0.12)] ring-1 ring-white/10">
         <div className="relative overflow-hidden rounded-[24px] bg-card/90 p-5 backdrop-blur md:p-7">
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-red/70 to-transparent"
+            className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-blue-400/70 to-transparent"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[radial-gradient(closest-side,rgba(220,38,38,0.14),transparent)] blur-2xl"
+            className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[radial-gradient(closest-side,rgba(37,99,235,0.14),transparent)] blur-2xl"
           />
           {mode === 'login' && (
             <form onSubmit={onLogin} noValidate>
@@ -315,7 +315,7 @@ export function LoginForm({
                     suppressHydrationWarning
                     aria-label={showLoginPw ? form.hidePasswordLabel : form.showPasswordLabel}
                     aria-pressed={showLoginPw}
-                    className="absolute inset-y-0 right-1 flex w-12 items-center justify-center rounded-r-2xl text-white/45 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-95"
+                    className="absolute inset-y-0 right-1 flex w-12 items-center justify-center rounded-r-2xl text-white/45 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-95"
                   >
                     {showLoginPw ? (
                       <EyeOff aria-hidden className="h-5 w-5" />
@@ -347,7 +347,7 @@ export function LoginForm({
                 type="submit"
                 disabled={busy}
                 suppressHydrationWarning
-                className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-b from-red to-[#a31212] px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(220,38,38,0.5)] transition-all hover:scale-[1.01] hover:shadow-[0_8px_40px_rgba(220,38,38,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
+                className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-blue px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(31,58,147,0.45)] transition-all hover:scale-[1.01] hover:shadow-[0_8px_40px_rgba(37,99,235,0.5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
               >
                 <LogIn aria-hidden className="relative h-4 w-4" />
                 <span className="relative">{busy ? form.sendingLabel : form.submitLabel}</span>
@@ -356,7 +356,7 @@ export function LoginForm({
                 type="button"
                 onClick={() => toMode('forgot-phone')}
                 suppressHydrationWarning
-                className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
+                className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-blue-400 ring-1 ring-blue-400/30 transition-all hover:bg-blue-400/10 hover:text-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-[0.99]"
               >
                 <KeyRound aria-hidden className="h-4 w-4" />
                 {forgotCopy.linkLabel}
@@ -406,7 +406,7 @@ export function LoginForm({
                 type="submit"
                 disabled={busy}
                 suppressHydrationWarning
-                className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-b from-red to-[#a31212] px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(220,38,38,0.5)] transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
+                className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-blue px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(31,58,147,0.45)] transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
               >
                 <span className="relative">{busy ? forgotCopy.sendingLabel : forgotCopy.continueLabel}</span>
               </button>
@@ -414,7 +414,7 @@ export function LoginForm({
                 type="button"
                 onClick={() => toMode('login')}
                 suppressHydrationWarning
-                className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
+                className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-blue-400 ring-1 ring-blue-400/30 transition-all hover:bg-blue-400/10 hover:text-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-[0.99]"
               >
                 <ArrowLeft aria-hidden className="h-4 w-4" />
                 {forgotCopy.backLabel}
@@ -464,7 +464,7 @@ export function LoginForm({
                     suppressHydrationWarning
                     aria-label={showNewPw ? form.hidePasswordLabel : form.showPasswordLabel}
                     aria-pressed={showNewPw}
-                    className="absolute inset-y-0 right-1 flex w-12 items-center justify-center rounded-r-2xl text-white/45 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-95"
+                    className="absolute inset-y-0 right-1 flex w-12 items-center justify-center rounded-r-2xl text-white/45 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-95"
                   >
                     {showNewPw ? (
                       <EyeOff aria-hidden className="h-5 w-5" />
@@ -484,7 +484,7 @@ export function LoginForm({
                 type="submit"
                 disabled={busy}
                 suppressHydrationWarning
-                className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-b from-red to-[#a31212] px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(220,38,38,0.5)] transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
+                className="group relative mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-blue px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(31,58,147,0.45)] transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100"
               >
                 <KeyRound aria-hidden className="relative h-4 w-4" />
                 <span className="relative">{busy ? forgotCopy.resettingLabel : forgotCopy.resetLabel}</span>
@@ -493,7 +493,7 @@ export function LoginForm({
                 type="button"
                 onClick={() => toMode('login')}
                 suppressHydrationWarning
-                className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-white/70 ring-1 ring-white/15 transition-all hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red active:scale-[0.99]"
+                className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-blue-400 ring-1 ring-blue-400/30 transition-all hover:bg-blue-400/10 hover:text-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-[0.99]"
               >
                 <ArrowLeft aria-hidden className="h-4 w-4" />
                 {forgotCopy.backLabel}
@@ -503,8 +503,8 @@ export function LoginForm({
 
           {mode === 'forgot-done' && (
             <div className="py-4 text-center">
-              <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-red/10 ring-2 ring-red/60 shadow-[0_0_40px_rgba(220,38,38,0.45)]">
-                <KeyRound aria-hidden className="h-9 w-9 text-red" />
+              <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-blue-400/10 ring-2 ring-blue-400/60 shadow-[0_0_40px_rgba(37,99,235,0.45)]">
+                <KeyRound aria-hidden className="h-9 w-9 text-blue-400" />
               </span>
               <h2 className="mt-4 text-2xl font-extrabold text-white">{forgotCopy.successHeading}</h2>
               <p className="mx-auto mt-2 max-w-sm text-[15px] leading-relaxed text-white/60">
@@ -514,7 +514,7 @@ export function LoginForm({
                 type="button"
                 onClick={() => toMode('login')}
                 suppressHydrationWarning
-                className="mx-auto mt-6 flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-red px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(220,38,38,0.5)] transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99]"
+                className="mx-auto mt-6 flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-blue px-8 text-[15px] font-bold text-white shadow-[0_8px_32px_rgba(31,58,147,0.45)] transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.99]"
               >
                 <ArrowLeft aria-hidden className="h-4 w-4" />
                 {forgotCopy.backLabel}
@@ -528,7 +528,7 @@ export function LoginForm({
           {switchCopy.registerPromptLabel}{' '}
           <Link
             href="/register"
-            className="font-bold text-white underline decoration-red/70 decoration-2 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
+            className="font-bold text-white underline decoration-blue-400/70 decoration-2 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
           >
             {switchCopy.registerLinkLabel}
           </Link>

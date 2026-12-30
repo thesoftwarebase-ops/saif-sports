@@ -86,3 +86,19 @@ export const SOCIAL_GLOW: Record<SocialId, string> = {
   youtube: 'group-hover/social:shadow-[0_0_28px_rgba(255,90,90,0.4)]',
   facebook: 'group-hover/social:shadow-[0_0_28px_rgba(122,162,255,0.4)]',
 }
+
+/**
+ * Public-pages variants: strict white + blue, no per-network red/pink
+ * accents. Dashboards/consoles keep the maps above untouched.
+ */
+export const SOCIAL_HOVER_PUBLIC: Record<SocialId, string> = {
+  instagram: 'group-hover/social:text-blue-400',
+  youtube: 'group-hover/social:text-blue-400',
+  facebook: 'group-hover/social:text-blue-400',
+}
+
+export const SOCIAL_GLOW_PUBLIC: Record<SocialId, string> = {
+  instagram: 'group-hover/social:shadow-[0_0_28px_rgba(37,99,235,0.35)]',
+  youtube: 'group-hover/social:shadow-[0_0_28px_rgba(37,99,235,0.35)]',
+  facebook: 'group-hover/social:shadow-[0_0_28px_rgba(37,99,235,0.35)]',
+}

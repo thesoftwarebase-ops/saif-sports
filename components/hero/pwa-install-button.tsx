@@ -89,7 +89,7 @@ export function PwaInstallButton({
 
   if (deferred) {
     return (
-      <span className="block rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red p-[1.5px] shadow-[0_8px_32px_rgba(31,58,147,0.55)]">
+      <span className="block rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400 p-[1.5px] shadow-[0_8px_32px_rgba(31,58,147,0.55)]">
         <button
           type="button"
           onClick={async () => {
@@ -108,7 +108,7 @@ export function PwaInstallButton({
   }
 
   return (
-    <span className="block rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-red p-[1.5px] shadow-[0_8px_32px_rgba(31,58,147,0.55)]">
+    <span className="block rounded-full bg-gradient-to-r from-blue via-[#7aa2ff] to-blue-400 p-[1.5px] shadow-[0_8px_32px_rgba(31,58,147,0.55)]">
       <Link
         href="/about#install-app"
         aria-label={title}
