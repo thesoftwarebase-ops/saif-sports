@@ -1305,6 +1305,30 @@ h3 {
   background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 55%, #eaf2ff 100%);
 }
 
+/* Staff dashboards: in light mode, the right-side neutral panels and small
+   boxes stay pure white instead of the ink-tinted translucent washes.
+   Dark mode is untouched. */
+:root[data-theme='light'] .staff-pure-white [class*='bg-white/['],
+:root[data-theme='light'] .staff-pure-white [class~='bg-black/20'],
+:root[data-theme='light'] .staff-pure-white [class~='bg-black/30'],
+:root[data-theme='light'] .staff-pure-white [class*='bg-black/['],
+:root[data-theme='light'] .staff-pure-white [class~='bg-card-deep'] {
+  background-color: #ffffff;
+}
+
+:root[data-theme='light'] .staff-pure-white [class*='from-white/['],
+:root[data-theme='light'] .staff-pure-white .surface-browser-card,
+:root[data-theme='light'] .staff-pure-white .surface-week-order {
+  background-image: none;
+  background-color: #ffffff;
+}
+
+:root[data-theme='light'] .staff-pure-white [class~='bg-black/25'][class~='text-white'],
+:root[data-theme='light'] .staff-pure-white [class~='bg-white/15'] {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
 /* Home hero fallback gradient: dark navy in dark mode, bright white/blue
    wash in light mode. Real hero media sits above it with a white scrim. */
 .hero-slide-fallback {

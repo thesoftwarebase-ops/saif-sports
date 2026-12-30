@@ -623,7 +623,7 @@ export function WeekBoard({
   }
 
   return (
-    <section className="mx-auto max-w-[1600px] px-4 py-6">
+    <section className="staff-pure-white mx-auto max-w-[1600px] px-4 py-6">
       <div className="rounded-[26px] bg-gradient-to-br from-blue/50 via-white/[0.06] to-red/40 p-[1.5px] shadow-[0_18px_60px_rgba(31,58,147,0.28)] ring-1 ring-white/10">
         <div className="rounded-[24px] bg-elevated/95 p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">

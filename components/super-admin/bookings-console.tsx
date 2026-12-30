@@ -118,7 +118,7 @@ export async function BookingsConsole({
   const pages = firstPages
   const { BookingsBrowser } = await import('@/components/super-admin/bookings-browser')
   return (
-    <section className="mx-auto max-w-5xl px-4 py-6">
+    <section className="staff-pure-white mx-auto max-w-5xl px-4 py-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-3xl font-black tracking-tight text-white">{heading}</h1>

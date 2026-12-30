@@ -509,7 +509,7 @@ export function MoneyBrowser({
   }
 
   return (
-    <div>
+    <div className="staff-pure-white">
       <MoneyBoard
         date={date}
         today={today}
